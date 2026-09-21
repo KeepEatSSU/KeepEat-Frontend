@@ -4,6 +4,7 @@ import {
   AppSearchChipsHeader,
   type ChipConfig,
 } from "@/components/AppSearchChipsHeader";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import { FridgeCategorySheet } from "@/components/FridgeCategorySheet";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { IngredientIcon } from "@/components/IngredientIcon";
@@ -27,7 +28,7 @@ import {
   fetchAllIngredients,
   searchIngredients,
 } from "@/services/userIngredients";
-import { getErrorMessage } from "@/services/api";
+import { getErrorStatus } from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import { getDDayBadgeColor, getDDayInfo } from "@/utils/dateUtils";
@@ -279,7 +280,9 @@ export default function FridgeScreen() {
 
   // ── Async data state ──
   // `ingredients` = full fridge (refetched on focus). `searchResults` is the
-  // server-side search hit list, only consulted when query is non-empty.
+  // server-side search hit list, only consulted when query is non-empty —
+  // and only for *which ids* matched; card data always comes from
+  // `ingredients` (see `displayedIngredients`).
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [searchResults, setSearchResults] = useState<Ingredient[] | null>(null);
   const categories = FRIDGE_FILTER_CHIPS;
@@ -303,6 +306,14 @@ export default function FridgeScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // "비우기"는 영구 삭제 — 확인 모달을 거치고, 진행 중에는 재진입을 막는다.
+  // ref는 같은 틱 연타 가드, state는 버튼 disabled/스피너 렌더용.
+  const [clearConfirmVisible, setClearConfirmVisible] = useState(false);
+  // 모달을 연 시점의 선택 개수 — 삭제가 모달 fade-out보다 빨리 끝나 selectedIds가
+  // 비워져도 닫히는 중인 문구가 "0개"로 바뀌지 않게 따로 잡아 둔다.
+  const [clearConfirmCount, setClearConfirmCount] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const isDeletingRef = useRef(false);
   const searchInputRef = useRef<TextInput>(null);
   const hasLoadedOnceRef = useRef(false);
 
@@ -326,9 +337,9 @@ export default function FridgeScreen() {
       setSelectMode(false);
     } else {
       setSelectMode(true);
-      // 선택 모드 진입 시 열려 있던 검색은 닫는다 — 칩 줄의 "삭제" 칩이
-      // 현재 모드의 주체이므로 두 UI가 동시에 살아 있으면 헷갈린다.
-      setSearchOpen(false);
+      // 열려 있던 검색창은 닫지 않는다 — 입력창만 닫고 searchQuery를 남기면
+      // 목록은 검색어로 걸러진 채인데 이유가 화면에서 사라지고, 검색어까지
+      // 지우면 고르려던 검색 결과가 흩어진다. 키보드만 내린다.
       Keyboard.dismiss();
     }
   };
@@ -356,64 +367,112 @@ export default function FridgeScreen() {
         const data = await fetchAllIngredients(snapshot);
         setIngredients(data);
         setError(null);
-      } catch (e) {
-        setError(e);
-      } finally {
-        setIsLoading(false);
+        // 성공했을 때만 "로드된 적 있음"으로 친다 — 실패까지 포함하면 최초 로드
+        // 실패가 ErrorScreen 대신 "냉장고가 비어있어요"로 보인다.
         hasLoadedOnceRef.current = true;
         setHasLoadedOnce(true);
+      } catch (e) {
+        // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject된 경우는 곧
+        // /login으로 교체된다 — 그 위에 실패 안내를 겹쳐 띄우지 않는다.
+        if (getErrorStatus(e) !== 401) {
+          if (!hasLoadedOnceRef.current) {
+            setError(e);
+          } else if (!opts.silent) {
+            // 기존 목록은 유지하되 최신이 아닐 수 있음을 알린다. focus와
+            // snapshot 변경으로 연달아 도는 재조회가 같은 실패를 두 번 띄우지
+            // 않도록 dedupeKey로 묶는다.
+            showTopToast({
+              message: "냉장고를 새로고침하지 못했어요",
+              variant: "error",
+              dedupeKey: "fridge-refresh:error",
+            });
+          }
+        }
+      } finally {
+        setIsLoading(false);
       }
     },
-    [snapshot],
+    [snapshot, showTopToast],
   );
 
-  const handleClearSelected = async () => {
-    if (selectedIds.size === 0) return;
+  const handleRequestClear = () => {
+    if (selectedIds.size === 0 || isDeletingRef.current) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-
-    const targets = Array.from(selectedIds);
-    const results = await Promise.allSettled(
-      targets.map((id) => deleteIngredient(Number(id))),
-    );
-    const failed = results.filter((r) => r.status === "rejected").length;
-    const succeeded = targets.length - failed;
-
-    // Drop the items we know are gone, immediately.
-    if (succeeded > 0) {
-      const succeededIds = new Set(
-        results.flatMap((r, i) =>
-          r.status === "fulfilled" ? [targets[i]] : [],
-        ),
-      );
-      setIngredients((prev) => prev.filter((it) => !succeededIds.has(it.id)));
-    }
-    setSelectedIds(new Set());
-    setSelectMode(false);
-
-    if (failed === targets.length) {
-      showTopToast({
-        message: "삭제하지 못했어요. 잠시 후 다시 시도해 주세요",
-        variant: "error",
-      });
-    } else if (failed > 0) {
-      showTopToast({
-        message: `${succeeded}개 삭제, ${failed}개 실패`,
-        variant: "warning",
-      });
-    } else {
-      showTopToast({
-        message: `${succeeded}개를 비웠어요`,
-        variant: "success",
-      });
-    }
-
-    // Refetch to re-sync with server (cleans up any drift).
-    fetchFridgeData({ silent: true });
+    // 선택 모드에서도 검색창이 남아 있으므로 키보드가 떠 있을 수 있다 — 가운데
+    // 뜨는 확인 모달의 버튼을 가리지 않게 먼저 내린다.
+    Keyboard.dismiss();
+    setClearConfirmCount(selectedIds.size);
+    setClearConfirmVisible(true);
   };
 
-  // The list shown to the user — server-search results take precedence over
-  // the full list when the user has typed something.
-  const displayedIngredients = searchResults ?? ingredients;
+  const handleClearSelected = async () => {
+    if (selectedIds.size === 0 || isDeletingRef.current) return;
+    isDeletingRef.current = true;
+    setIsDeleting(true);
+    setClearConfirmVisible(false);
+
+    try {
+      const targets = Array.from(selectedIds);
+      const results = await Promise.allSettled(
+        targets.map((id) => deleteIngredient(Number(id))),
+      );
+      const failed = results.filter((r) => r.status === "rejected").length;
+      const succeeded = targets.length - failed;
+
+      // Drop the items we know are gone, immediately.
+      if (succeeded > 0) {
+        const succeededIds = new Set(
+          results.flatMap((r, i) =>
+            r.status === "fulfilled" ? [targets[i]] : [],
+          ),
+        );
+        setIngredients((prev) =>
+          prev.filter((it) => !succeededIds.has(it.id)),
+        );
+      }
+      setSelectedIds(new Set());
+      setSelectMode(false);
+
+      if (failed === targets.length) {
+        showTopToast({
+          message: "삭제하지 못했어요. 잠시 후 다시 시도해 주세요",
+          variant: "error",
+        });
+      } else if (failed > 0) {
+        showTopToast({
+          message: `${succeeded}개 삭제, ${failed}개 실패`,
+          variant: "warning",
+        });
+      } else {
+        showTopToast({
+          message: `${succeeded}개를 비웠어요`,
+          variant: "success",
+        });
+      }
+
+      // Refetch to re-sync with server (cleans up any drift).
+      fetchFridgeData({ silent: true });
+    } finally {
+      isDeletingRef.current = false;
+      setIsDeleting(false);
+    }
+  };
+
+  // The list shown to the user. When the user has typed something, the server
+  // search decides *which* items show (by id) but the card data itself always
+  // comes from the latest `ingredients` — so bulk delete, detail edit/delete
+  // and focus refetch are reflected without re-running the search.
+  const searchIdSet = useMemo(
+    () => (searchResults ? new Set(searchResults.map((it) => it.id)) : null),
+    [searchResults],
+  );
+  const displayedIngredients = useMemo(
+    () =>
+      searchIdSet
+        ? ingredients.filter((it) => searchIdSet.has(it.id))
+        : ingredients,
+    [searchIdSet, ingredients],
+  );
 
   // 카테고리별 식재료 수 — 시트의 카테고리 칩에 표시/비활성화 판단에 쓰임.
   // searchResults가 아닌 전체 ingredients 기준 (시트는 카테고리 필터 전용이고
@@ -550,28 +609,43 @@ export default function FridgeScreen() {
       try {
         const hits = await searchIngredients(trimmed, snapshot);
         if (!cancelled) setSearchResults(hits);
-      } catch {
-        // Keep prior results on transient failure — interceptor logs the error.
+      } catch (e) {
+        // Keep prior results on transient failure, but say so — otherwise the
+        // old hits sit under the new query looking current. 401(세션 만료)은
+        // 곧 /login으로 교체되므로 생략한다.
+        if (cancelled || getErrorStatus(e) === 401) return;
+        showTopToast({
+          message: "검색 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요",
+          variant: "error",
+          dedupeKey: "fridge-search:error",
+        });
       }
     }, 300);
     return () => {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery, snapshot]);
+  }, [searchQuery, snapshot, showTopToast]);
 
   // Show the dedicated error page only when we have nothing to display —
   // a refetch failure on top of an existing list shouldn't blank out the UI.
   if (error && !hasLoadedOnce) {
+    // 여기가 곧 냉장고 홈이라 ErrorScreen 기본 CTA("냉장고로 돌아가기")는 갈 곳이
+    // 없다 — 주 버튼 자체를 재시도로 쓴다. 문구는 고정(서버 원문 미노출).
+    // 탭 바는 화면 위에 떠 있고(absolute) ErrorScreen은 버튼을 화면 맨 아래에
+    // 두므로, 감싸는 View의 paddingBottom으로 버튼을 탭 바 위로 올린다.
     return (
-      <ErrorScreen
-        message={getErrorMessage(error, "냉장고를 열지 못했어요")}
-        subMessage="네트워크 상태를 확인하고 다시 시도해 주세요"
-        onRetry={() => {
-          setError(null);
-          fetchFridgeData();
-        }}
-      />
+      <View style={styles.errorWrap}>
+        <ErrorScreen
+          message="냉장고를 열지 못했어요"
+          subMessage="네트워크 상태를 확인하고 다시 시도해 주세요"
+          buttonLabel="다시 시도하기"
+          onPressHome={() => {
+            setError(null);
+            fetchFridgeData();
+          }}
+        />
+      </View>
     );
   }
 
@@ -702,25 +776,34 @@ export default function FridgeScreen() {
             {selectedIds.size}개 선택됨
           </Text>
           <Pressable
-            onPress={handleClearSelected}
-            disabled={selectedIds.size === 0}
+            onPress={handleRequestClear}
+            disabled={selectedIds.size === 0 || isDeleting}
             accessibilityRole="button"
             accessibilityLabel="선택한 식재료 비우기"
-            accessibilityState={{ disabled: selectedIds.size === 0 }}
+            accessibilityState={{
+              disabled: selectedIds.size === 0 || isDeleting,
+              busy: isDeleting,
+            }}
             style={({ pressed }) => [
               styles.actionBtn,
               selectedIds.size === 0 && styles.actionBtnDisabled,
               pressed && selectedIds.size > 0 && { opacity: 0.85 },
             ]}
           >
-            <Ionicons
-              name="trash-outline"
-              size={16}
-              color={
-                selectedIds.size === 0 ? Colors.outline : Colors.onPrimary
-              }
-              style={{ marginRight: 6 }}
-            />
+            {isDeleting ? (
+              <View style={styles.actionBtnSpinner}>
+                <ActivityIndicator size="small" color={Colors.onPrimary} />
+              </View>
+            ) : (
+              <Ionicons
+                name="trash-outline"
+                size={16}
+                color={
+                  selectedIds.size === 0 ? Colors.outline : Colors.onPrimary
+                }
+                style={{ marginRight: 6 }}
+              />
+            )}
             <Text
               style={[
                 styles.actionBtnText,
@@ -745,6 +828,20 @@ export default function FridgeScreen() {
           if (categories.length > 0) setSelectedFilter("전체");
         }}
         onClose={() => setFilterSheetVisible(false)}
+      />
+
+      {/* 비우기 확인 — 선택 후 필터/검색을 바꾸면 화면에 안 보이는 항목도
+          selectedIds에 남아 있으므로 실제로 지워질 개수를 여기서 보여준다. */}
+      <ConfirmModal
+        visible={clearConfirmVisible}
+        title="식재료 비우기"
+        subtitle={`${clearConfirmCount}개 식재료를 냉장고에서 비울까요?\n비운 식재료는 되돌릴 수 없어요`}
+        confirmLabel="비우기"
+        cancelLabel="취소"
+        destructive
+        onConfirm={handleClearSelected}
+        onCancel={() => setClearConfirmVisible(false)}
+        onRequestClose={() => setClearConfirmVisible(false)}
       />
     </View>
   );
@@ -789,6 +886,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  // 최초 로드 실패 ErrorScreen 래퍼. 80 = 선택 모드 액션 바와 같은 탭 바 회피
+  // 높이(ErrorScreen이 insets.bottom은 직접 더한다). 배경은 ErrorScreen과 맞춘다.
+  errorWrap: {
+    flex: 1,
+    backgroundColor: Colors.surfaceSubtle,
+    paddingBottom: 80,
+  },
+
   // 검색 닫기 (×) — 펼쳐진 검색 입력창 오른쪽에 붙는 toggle-off.
   searchCloseBtn: {
     marginLeft: Spacing.xs,
@@ -827,6 +932,16 @@ const styles = StyleSheet.create({
   },
   actionBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
+  },
+  // 휴지통 아이콘(16pt + marginRight 6)과 같은 자리를 차지해 삭제 중에도
+  // 버튼 크기가 변하지 않게 한다. small 인디케이터(20pt)는 scale로 맞춘다.
+  actionBtnSpinner: {
+    width: 16,
+    height: 16,
+    marginRight: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ scale: 0.8 }],
   },
   actionBtnText: {
     fontSize: FontSize.bodyMd,
