@@ -1,0 +1,36 @@
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      # 테스트 하네스(scripts/test)는 Node 자체 TS type stripping 에 의존한다.
+      # package.json engines(>=22.18)와 로컬 개발 버전(24.x)에 맞춘다.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # lint -> typecheck -> test (scripts/verify.sh).
+      # .env 와 시크릿 없이 돈다: expo lint / tsc 는 환경 변수를 읽지 않고,
+      # 테스트는 scripts/test/setup.mjs 가 EXPO_PUBLIC_API_URL 기본값을 주입한다.
+      - run: npm run verify
