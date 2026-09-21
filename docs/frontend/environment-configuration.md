@@ -22,6 +22,10 @@ EXPO_PUBLIC_API_URL_DEMO=<demo-api-url>
 `EXPO_PUBLIC_API_URL`로 주입한다. `constants/config.ts`는 최종 주입값만 읽으며,
 값이 없거나 HTTP(S) URL이 아니면 명확한 설정 오류를 낸다.
 
+약관/개인정보처리방침 링크를 로컬에서 확인하려면 `.env`에
+`EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL`(https)도 넣는다. 선택
+값이며 동작은 아래 "약관·개인정보처리방침 URL"을 따른다.
+
 - iOS Simulator 로컬 API: 일반적으로 `http://localhost:8080`
 - Android Emulator 로컬 API: 일반적으로 `http://10.0.2.2:8080`
 - 두 emulator에서 같은 `localhost`를 쓰려면 Android에
@@ -59,7 +63,7 @@ EAS 클라우드 빌드는 Git에서 제외된 `.env`를 읽지 않는다. 원�
 | EAS Environment | 필수 값 | 사용 profile/channel |
 | --- | --- | --- |
 | `preview` | `APP_ENV=demo`, `EXPO_PUBLIC_API_URL=<demo-api-url>` | profile `demo`, channel `demo` |
-| `production` | `APP_ENV=prod`, `EXPO_PUBLIC_API_URL=<production-api-url>` | profile `production`, channel `production` |
+| `production` | `APP_ENV=prod`, `EXPO_PUBLIC_API_URL=<production-api-url>`, `EXPO_PUBLIC_PRIVACY_POLICY_URL=<https-url>`, `EXPO_PUBLIC_TERMS_URL=<https-url>` | profile `production`, channel `production` |
 
 여기서 `preview`는 Expo가 제공하는 원격 환경변수 저장소 이름이다. 앱의 Build
 profile과 Update channel 이름은 `demo`다. Android Demo 빌드에서 푸시를 사용하려면
@@ -100,10 +104,42 @@ EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
   워커에서 실패한다.
 - 가드는 값의 존재와 https 여부만 본다. 올바른 서버 주소인지는 확인하지 못한다.
 
+## 약관·개인정보처리방침 URL
+
+스토어 심사(App Store 5.1.1, Google Play User Data 정책)는 앱 내부에서 열 수 있는
+개인정보처리방침 링크를 요구한다. 두 URL은 환경변수로 주입하고 번들 시점에 인라인된다.
+
+| 변수 | 쓰는 곳 |
+| --- | --- |
+| `EXPO_PUBLIC_TERMS_URL` | 회원가입 2단계 "[필수] 이용약관 동의"의 "보기", 로그인 화면 Google 버튼 아래 고지의 "이용약관" |
+| `EXPO_PUBLIC_PRIVACY_POLICY_URL` | 회원가입 2단계 "[필수] 개인정보 수집·이용 동의"의 "보기", 로그인 화면 고지의 "개인정보처리방침" |
+
+- 값은 `docs/legal/README.md` 3번의 호스팅 절차(GitHub Pages 또는 Notion 공개
+  페이지)를 마친 뒤 얻는 공개 주소다. 플레이스홀더(`{{ }}`)가 남은 문서나 임시 주소를
+  넣지 않는다 — 깨진 링크는 그 자체로 리젝 사유다.
+- `constants/config.ts`의 `LEGAL_URLS`는 값이 없거나 `https://`로 시작하지 않으면
+  `null`을 준다. `null`이면 회원가입 화면은 "보기"만 숨기고 체크박스는 유지하며,
+  로그인 화면은 링크 없는 고지가 남지 않도록 고지 문구째 숨긴다. local/demo는 미설정을
+  허용한다.
+- prod 릴리스 번들은 `app.config.ts`가 API URL 가드와 같은 조건
+  (`EAS_BUILD=true` 또는 `NODE_ENV=production`, `development` profile 제외)에서
+  `APP_ENV=prod`(미설정 포함)일 때 두 값이 https가 아니면 throw한다. `expo start`,
+  `expo config`, `expo lint`와 demo/local 번들은 영향받지 않는다.
+- EAS `production` Environment에 `EXPO_PUBLIC_API_URL`과 같은 방식으로 등록한다.
+  `EXPO_PUBLIC_` 값은 번들에 그대로 들어가는 공개 값이다. 로컬 prod release 빌드나
+  `expo export`는 셸에 두 값을 함께 준다.
+- URL은 JS 번들에 인라인되므로 주소가 바뀌면 `eas update`(OTA)로 반영할 수 있다.
+  페이지 내용만 고치는 경우에는 주소가 그대로라 앱 변경이 필요 없다.
+- 링크는 `utils/openExternalUrl.ts`로 연다(인앱 브라우저 → 실패 시 시스템 브라우저).
+  둘 다 실패하면 error TopToast를 띄운다.
+
 ### 출시 전 확인
 
 - [ ] `eas env:list --environment production`에 `EXPO_PUBLIC_API_URL`(https)과
   `APP_ENV=prod`가 등록되어 있다. 등록 여부는 코드로 확인할 수 없다(확인 필요).
+- [ ] 같은 목록에 `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL`(https)이
+  등록되어 있고, 로그아웃한 브라우저에서 두 주소가 열린다(확인 필요). 빠지면 production
+  profile 빌드와 production channel update가 가드에서 실패한다.
 - [ ] `eas env:list --environment preview`에 `EXPO_PUBLIC_API_URL`과 `APP_ENV=demo`가
   등록되어 있다. URL이 비어 있으면 `demo` profile 빌드와 `demo` channel update가 가드에서
   실패한다. `eas update`는 `eas.json`의 profile `env`를 읽지 않으므로 `APP_ENV`가 빠지면
@@ -133,17 +169,19 @@ Android 알림 채널은 id `default`를 유지하고 표시 이름만 `기본 �
 
 | 파일 | 책임 |
 | --- | --- |
-| `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환. 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증 |
+| `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환. 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증, prod 릴리스 번들의 약관/개인정보처리방침 URL 검증 |
 | `scripts/start-variant.mjs` | Metro 명령별 API URL 선택과 환경 주입 |
-| `constants/config.ts` | 최종 `EXPO_PUBLIC_API_URL` 검증과 `API_BASE_URL` 제공 |
+| `constants/config.ts` | 최종 `EXPO_PUBLIC_API_URL` 검증과 `API_BASE_URL` 제공. `LEGAL_URLS`(https가 아니면 `null`) 제공 |
 | `eas.json` | development/demo/production build profile과 Update channel 설정 |
 | `.env.example` | 로컬 `.env` 작성 예시 |
 
 설정 변경 후에는 local/demo/prod 각각의 `npx expo config` 결과와
 `npm run verify`를 확인한다. 실제 EAS Build와 배포는 별도 승인 없이 실행하지 않는다.
 
-- 가드 확인: `EAS_BUILD=true APP_ENV=prod npx expo config`는 URL이 없거나 http이면
-  실패하고, `EXPO_PUBLIC_API_URL=https://...`를 주면 통과해야 한다.
+- 가드 확인: `EAS_BUILD=true APP_ENV=prod npx expo config`는 `EXPO_PUBLIC_API_URL`,
+  `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL` 중 하나라도 없거나 http이면
+  실패하고, 셋 모두 `https://...`를 주면 통과해야 한다. `APP_ENV=demo`에서는 API URL만
+  있으면 통과한다.
 - 네이티브 결과 확인: `APP_ENV=prod npx expo config --type introspect --json`의
   `_internal.modResults`에서 AndroidManifest 권한과 Info.plist 값을 볼 수 있다. 로컬
   `ios/`, `android/`가 있으면 그 파일을 기준으로 읽고, 없으면 Expo의 내장 fallback을

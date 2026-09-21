@@ -13,13 +13,15 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { getErrorMessage } from "@/services/api";
+import { LEGAL_URLS } from "@/constants/config";
+import { openExternalUrl } from "@/utils/openExternalUrl";
 import {
   Colors,
   FontSize,
@@ -44,6 +46,10 @@ import {
 // 집합이 서버보다 넓고 화이트리스트 검사 없음)은 "체크리스트는 초록인데
 // 서버는 400"을 만들었으므로 재도입 금지.
 
+// 약관/처리방침 URL — https가 아니거나 미설정이면 null(constants/config.ts).
+const TERMS_URL = LEGAL_URLS.termsOfService;
+const PRIVACY_URL = LEGAL_URLS.privacyPolicy;
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 // Step 2 of signup: nickname + password, with the verified email coming in as
 // a route param. Lives in its own route specifically to mirror the proven
@@ -54,12 +60,15 @@ import {
 
 export default function SignupProfileScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { showTopToast } = useToast();
   const { signUp } = useAuth();
 
+  // 정상 경로는 signup.tsx가 인증을 마친 email.trim()을 넘긴다. param 없이
+  // 들어온 경우(조작된 딥링크 등)는 빈 문자열 — canSubmit에서 막는다.
   const params = useLocalSearchParams<{ email?: string }>();
-  const email = typeof params.email === "string" ? params.email : "";
+  const email = typeof params.email === "string" ? params.email.trim() : "";
 
   // login.tsx pattern: one ref for next-field focus chaining. Same prop
   // surface (returnKeyType + onSubmitEditing). DO NOT replicate the broken
@@ -77,6 +86,12 @@ export default function SignupProfileScreen() {
   // 가입 그만두기 확인 팝업 — 헤더 ← 와 안드 하드웨어 뒤로가기 양쪽에서
   // 띄움. 확인 시 router.replace("/login")으로 스택 깔끔 정리.
   const [leaveModalVisible, setLeaveModalVisible] = useState(false);
+  // 필수 동의 2종 — 둘 다 체크해야 가입 가능. 가입 요청 본문에는 싣지 않는다
+  // (서버 SignUpRequest에 동의 필드가 있는지는 확인 필요).
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [agreedPrivacy, setAgreedPrivacy] = useState(false);
+  // 약관 "보기" 연타 가드 — 인앱 브라우저가 뜨는 중의 두 번째 탭을 버린다.
+  const legalOpeningRef = useRef(false);
 
   const isPwLengthOk = PW_LENGTH_REGEX.test(password);
   const isPwComplexOk =
@@ -90,12 +105,22 @@ export default function SignupProfileScreen() {
     passwordConfirm.length > 0 && password !== passwordConfirm;
   const isNicknameValid = nickname.trim().length > 0;
   const canSubmit =
+    email.length > 0 &&
     isNicknameValid &&
     isPwLengthOk &&
     isPwComplexOk &&
     isPwCharsetOk &&
     isPwMatch &&
+    agreedTerms &&
+    agreedPrivacy &&
     !submitting;
+
+  // iOS 엣지 스와이프백은 헤더 ←/하드웨어 뒤로가기의 leave 모달을 건너뛰고
+  // signup 화면으로 돌아가는데, 그 화면에는 인증 완료 후 다시 진행할 버튼이
+  // 없다. 이 화면에서는 제스처를 끄고 이탈을 leave 모달 한 길로 모은다.
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: false });
+  }, [navigation]);
 
   // 안드 하드웨어 뒤로가기 가로채기 — 헤더 ←와 동일하게 leave 모달로 라우팅.
   // 모달이 열려있을 땐 가로채지 않아 모달 자체의 onRequestClose 기본 동작
@@ -112,6 +137,22 @@ export default function SignupProfileScreen() {
   const handleLeaveConfirm = () => {
     setLeaveModalVisible(false);
     router.replace("/login");
+  };
+
+  const handleOpenLegal = async (url: string) => {
+    if (legalOpeningRef.current) return;
+    legalOpeningRef.current = true;
+    try {
+      const opened = await openExternalUrl(url);
+      if (!opened) {
+        showTopToast({
+          message: "페이지를 열 수 없어요. 잠시 후 다시 시도해주세요",
+          variant: "error",
+        });
+      }
+    } finally {
+      legalOpeningRef.current = false;
+    }
   };
 
   const handleSignup = async () => {
@@ -194,12 +235,20 @@ export default function SignupProfileScreen() {
                 <Text style={styles.readonlyText} numberOfLines={1}>
                   {email}
                 </Text>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={18}
-                  color={Colors.primary}
-                />
+                {email !== "" && (
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={18}
+                    color={Colors.primary}
+                  />
+                )}
               </View>
+              {email === "" && (
+                <Text style={styles.fieldError}>
+                  인증된 이메일을 찾을 수 없어요. 이메일 인증부터 다시
+                  진행해주세요
+                </Text>
+              )}
             </View>
 
             {/* Nickname */}
@@ -247,7 +296,14 @@ export default function SignupProfileScreen() {
                   returnKeyType="next"
                   onSubmitEditing={() => passwordConfirmRef.current?.focus()}
                 />
-                <Pressable onPress={() => setShowPassword((v) => !v)}>
+                <Pressable
+                  onPress={() => setShowPassword((v) => !v)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword ? "비밀번호 숨기기" : "비밀번호 보기"
+                  }
+                >
                   <Ionicons
                     name={showPassword ? "eye-off-outline" : "eye-outline"}
                     size={18}
@@ -326,6 +382,11 @@ export default function SignupProfileScreen() {
                 />
                 <Pressable
                   onPress={() => setShowPasswordConfirm((v) => !v)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPasswordConfirm ? "비밀번호 숨기기" : "비밀번호 보기"
+                  }
                 >
                   <Ionicons
                     name={
@@ -341,6 +402,76 @@ export default function SignupProfileScreen() {
                   비밀번호가 일치하지 않아요
                 </Text>
               )}
+            </View>
+
+            {/* 필수 동의 — 스토어 심사(앱 내 방침 링크)와 가입 시 수집·이용
+                동의 고지. URL이 없는 환경(local/demo)에서는 "보기"만 숨기고
+                체크박스는 유지한다. */}
+            <View style={styles.agreementList}>
+              <View style={styles.agreementRow}>
+                <Pressable
+                  onPress={() => setAgreedTerms((v) => !v)}
+                  disabled={submitting}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: agreedTerms }}
+                  testID="signup-profile.terms-checkbox"
+                  style={styles.agreementCheck}
+                >
+                  <Ionicons
+                    name={agreedTerms ? "checkbox" : "square-outline"}
+                    size={22}
+                    color={agreedTerms ? Colors.primary : Colors.outline}
+                  />
+                  <Text style={styles.agreementText}>
+                    [필수] 이용약관 동의
+                  </Text>
+                </Pressable>
+                {TERMS_URL !== null && (
+                  <Pressable
+                    onPress={() => {
+                      void handleOpenLegal(TERMS_URL);
+                    }}
+                    hitSlop={12}
+                    accessibilityRole="link"
+                    accessibilityLabel="이용약관 보기"
+                    testID="signup-profile.terms-link"
+                  >
+                    <Text style={styles.agreementLink}>보기</Text>
+                  </Pressable>
+                )}
+              </View>
+              <View style={styles.agreementRow}>
+                <Pressable
+                  onPress={() => setAgreedPrivacy((v) => !v)}
+                  disabled={submitting}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: agreedPrivacy }}
+                  testID="signup-profile.privacy-checkbox"
+                  style={styles.agreementCheck}
+                >
+                  <Ionicons
+                    name={agreedPrivacy ? "checkbox" : "square-outline"}
+                    size={22}
+                    color={agreedPrivacy ? Colors.primary : Colors.outline}
+                  />
+                  <Text style={styles.agreementText}>
+                    [필수] 개인정보 수집·이용 동의
+                  </Text>
+                </Pressable>
+                {PRIVACY_URL !== null && (
+                  <Pressable
+                    onPress={() => {
+                      void handleOpenLegal(PRIVACY_URL);
+                    }}
+                    hitSlop={12}
+                    accessibilityRole="link"
+                    accessibilityLabel="개인정보처리방침 보기"
+                    testID="signup-profile.privacy-link"
+                  >
+                    <Text style={styles.agreementLink}>보기</Text>
+                  </Pressable>
+                )}
+              </View>
             </View>
 
             {submitError !== "" && (
@@ -392,6 +523,7 @@ export default function SignupProfileScreen() {
           destructive
           onConfirm={handleLeaveConfirm}
           onCancel={() => setLeaveModalVisible(false)}
+          onRequestClose={() => setLeaveModalVisible(false)}
         />
       </KeyboardAvoidingView>
     </TouchableWithoutFeedback>
@@ -516,6 +648,35 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.error,
     marginTop: Spacing.xs,
+  },
+
+  // 필수 동의 체크박스 — 행 높이 44로 터치 영역 확보
+  agreementList: {
+    gap: Spacing.xs,
+  },
+  agreementRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  agreementCheck: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    minHeight: 44,
+  },
+  agreementText: {
+    flex: 1,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.medium,
+    color: Colors.onSurface,
+  },
+  agreementLink: {
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.outline,
+    textDecorationLine: "underline",
   },
 
   // Submit error

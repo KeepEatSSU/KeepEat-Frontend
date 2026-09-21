@@ -136,10 +136,13 @@ export default function ChangePasswordScreen() {
       // code 없는 401 = 토큰 만료/세션 폐기({ error, message } 포맷).
       // 인터셉터가 이미 refresh를 시도했고 실패해 로그아웃을 진행 중이므로,
       // 폼에 에러를 남겨도 화면이 곧 사라진다. 이유만 토스트로 넘긴다.
+      // AuthGate(app/_layout.tsx)의 전역 만료 안내와 문구/variant/dedupeKey를
+      // 맞춰 배너가 두 번 뜨지 않고 하나로 합쳐지게 한다.
       if (status === 401 && code === null) {
         showTopToast({
-          message: "로그인이 만료되었어요. 다시 로그인해주세요",
-          variant: "error",
+          message: "로그인이 만료되었어요. 다시 로그인해 주세요.",
+          variant: "warning",
+          dedupeKey: "auth:session-expired",
         });
         return;
       }
@@ -197,6 +200,8 @@ export default function ChangePasswordScreen() {
           <View style={styles.headerRow}>
             <Pressable
               onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="뒤로 가기"
               style={({ pressed }) => [
                 styles.backBtn,
                 pressed && { opacity: 0.6 },
@@ -243,7 +248,14 @@ export default function ChangePasswordScreen() {
                   returnKeyType="next"
                   onSubmitEditing={() => newRef.current?.focus()}
                 />
-                <Pressable onPress={() => setShowCurrent((v) => !v)}>
+                <Pressable
+                  onPress={() => setShowCurrent((v) => !v)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showCurrent ? "비밀번호 숨기기" : "비밀번호 보기"
+                  }
+                >
                   <Ionicons
                     name={showCurrent ? "eye-off-outline" : "eye-outline"}
                     size={18}
@@ -281,7 +293,14 @@ export default function ChangePasswordScreen() {
                   returnKeyType="next"
                   onSubmitEditing={() => confirmRef.current?.focus()}
                 />
-                <Pressable onPress={() => setShowNew((v) => !v)}>
+                <Pressable
+                  onPress={() => setShowNew((v) => !v)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showNew ? "비밀번호 숨기기" : "비밀번호 보기"
+                  }
+                >
                   <Ionicons
                     name={showNew ? "eye-off-outline" : "eye-outline"}
                     size={18}
@@ -366,7 +385,14 @@ export default function ChangePasswordScreen() {
                   returnKeyType="done"
                   onSubmitEditing={handleSubmit}
                 />
-                <Pressable onPress={() => setShowConfirm((v) => !v)}>
+                <Pressable
+                  onPress={() => setShowConfirm((v) => !v)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showConfirm ? "비밀번호 숨기기" : "비밀번호 보기"
+                  }
+                >
                   <Ionicons
                     name={showConfirm ? "eye-off-outline" : "eye-outline"}
                     size={18}

@@ -1,4 +1,5 @@
 import { AppHeaderLogo } from "@/components/AppHeaderLogo";
+import { LEGAL_URLS } from "@/constants/config";
 import {
   Colors,
   FontSize,
@@ -12,6 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "@/services/api";
 import { startGoogleLogin } from "@/services/googleAuth";
 import { useToast } from "@/components/Toast";
+import { openExternalUrl } from "@/utils/openExternalUrl";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -30,11 +32,17 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+// 약관/처리방침 URL — https가 아니거나 미설정이면 null(constants/config.ts).
+const TERMS_URL = LEGAL_URLS.termsOfService;
+const PRIVACY_URL = LEGAL_URLS.privacyPolicy;
+
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<TextInput>(null);
   const googleSubmittingRef = useRef(false);
+  // 약관 링크 연타 가드 — 인앱 브라우저가 뜨는 중의 두 번째 탭을 버린다.
+  const legalOpeningRef = useRef(false);
   const { login, loginWithTokens } = useAuth();
   const { showTopToast } = useToast();
 
@@ -79,14 +87,37 @@ export default function LoginScreen() {
       }
       await loginWithTokens(tokens.accessToken, tokens.refreshToken);
       router.replace("/(tabs)");
-    } catch {
+    } catch (e) {
+      // 오프라인/타임아웃/5xx는 getErrorMessage가 공용 문구로 바꾸고, 4xx는
+      // 서버 message(탈퇴 계정 등)를 우선한다. callback에 code가 없는 경우처럼
+      // axios 에러가 아닌 실패는 항상 폴백이 나오므로 폴백은 원인을 단정하지
+      // 않는 중립 문구로 둔다.
       showTopToast({
-        message: "Google 로그인 정보가 만료되었어요. 다시 로그인해 주세요.",
+        message: getErrorMessage(
+          e,
+          "Google 로그인에 실패했어요. 다시 시도해주세요",
+        ),
         variant: "error",
       });
     } finally {
       googleSubmittingRef.current = false;
       setGoogleSubmitting(false);
+    }
+  };
+
+  const handleOpenLegal = async (url: string) => {
+    if (legalOpeningRef.current) return;
+    legalOpeningRef.current = true;
+    try {
+      const opened = await openExternalUrl(url);
+      if (!opened) {
+        showTopToast({
+          message: "페이지를 열 수 없어요. 잠시 후 다시 시도해주세요",
+          variant: "error",
+        });
+      }
+    } finally {
+      legalOpeningRef.current = false;
     }
   };
 
@@ -122,7 +153,7 @@ export default function LoginScreen() {
           <View style={styles.formCard}>
             {/* Email */}
             <View style={styles.inputWrap}>
-              <Text style={styles.inputLabel}>아이디</Text>
+              <Text style={styles.inputLabel}>이메일</Text>
               <View style={styles.inputRow}>
                 <Ionicons
                   name="person-outline"
@@ -136,10 +167,13 @@ export default function LoginScreen() {
                     setEmail(v);
                     setError("");
                   }}
-                  placeholder="아이디 또는 이메일"
+                  placeholder="이메일"
                   placeholderTextColor={Colors.outline}
                   style={styles.input}
                   testID="login.email.input"
+                  keyboardType="email-address"
+                  autoComplete="email"
+                  textContentType="username"
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="next"
@@ -170,10 +204,19 @@ export default function LoginScreen() {
                   style={styles.input}
                   testID="login.password.input"
                   secureTextEntry={!showPassword}
+                  autoComplete="current-password"
+                  textContentType="password"
                   returnKeyType="done"
                   onSubmitEditing={handleLogin}
                 />
-                <Pressable onPress={() => setShowPassword((v) => !v)}>
+                <Pressable
+                  onPress={() => setShowPassword((v) => !v)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword ? "비밀번호 숨기기" : "비밀번호 보기"
+                  }
+                >
                   <Ionicons
                     name={showPassword ? "eye-off-outline" : "eye-outline"}
                     size={18}
@@ -273,6 +316,48 @@ export default function LoginScreen() {
                 </>
               )}
             </Pressable>
+
+            {/* Google 최초 로그인은 서버에서 계정이 자동 생성되므로 이 고지가
+                동의 경로다. URL이 둘 다 없으면(local/demo) 링크 없는 고지가
+                남지 않도록 문구째 숨긴다. */}
+            {(TERMS_URL !== null || PRIVACY_URL !== null) && (
+              <View style={styles.legalNotice}>
+                <Text style={styles.legalNoticeText}>
+                  계속하면 이용약관 및 개인정보처리방침에 동의하는 것으로 봐요
+                </Text>
+                <View style={styles.legalLinkRow}>
+                  {TERMS_URL !== null && (
+                    <Pressable
+                      onPress={() => {
+                        void handleOpenLegal(TERMS_URL);
+                      }}
+                      hitSlop={Spacing.sm}
+                      accessibilityRole="link"
+                      testID="login.terms-link"
+                      style={{ padding: Spacing.xs }}
+                    >
+                      <Text style={styles.legalLinkText}>이용약관</Text>
+                    </Pressable>
+                  )}
+                  {TERMS_URL !== null && PRIVACY_URL !== null && (
+                    <Text style={styles.linkDivider}>|</Text>
+                  )}
+                  {PRIVACY_URL !== null && (
+                    <Pressable
+                      onPress={() => {
+                        void handleOpenLegal(PRIVACY_URL);
+                      }}
+                      hitSlop={Spacing.sm}
+                      accessibilityRole="link"
+                      testID="login.privacy-link"
+                      style={{ padding: Spacing.xs }}
+                    >
+                      <Text style={styles.legalLinkText}>개인정보처리방침</Text>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -439,5 +524,30 @@ const styles = StyleSheet.create({
     fontSize: FontSize.bodyLg,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
+  },
+
+  // Legal notice (Google 버튼 아래 동의 고지)
+  legalNotice: {
+    alignItems: "center",
+    marginTop: Spacing.base,
+    gap: Spacing.xs,
+  },
+  legalNoticeText: {
+    fontSize: FontSize.labelMd,
+    fontWeight: FontWeight.medium,
+    color: Colors.outline,
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  legalLinkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  legalLinkText: {
+    fontSize: FontSize.labelMd,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurfaceVariant,
+    textDecorationLine: "underline",
   },
 });

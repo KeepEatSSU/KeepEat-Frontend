@@ -51,6 +51,25 @@ function assertBundledApiUrl(environment: AppEnvironment): void {
       "[app.config] Production EXPO_PUBLIC_API_URL must start with https://.",
     );
   }
+
+  // 약관/개인정보처리방침 URL도 번들에 인라인된다(constants/config.ts LEGAL_URLS).
+  // 값이 없거나 https가 아니면 앱은 링크를 숨길 뿐 빌드는 성공하므로, 스토어에
+  // 올라가는 prod 번들만 여기서 막는다 — 앱 내 방침 링크 부재는 심사 리젝 사유.
+  // local/demo는 미설정을 허용한다(가입 화면은 "보기"만, 로그인은 고지째 숨김).
+  if (environment === "prod") {
+    for (const key of [
+      "EXPO_PUBLIC_PRIVACY_POLICY_URL",
+      "EXPO_PUBLIC_TERMS_URL",
+    ]) {
+      if (!/^https:\/\//i.test(process.env[key]?.trim() ?? "")) {
+        throw new Error(
+          `[app.config] Production ${key} must be set to an https:// URL. ` +
+            "Host the pages first (docs/legal/README.md), then register the URL " +
+            "in the EAS production Environment.",
+        );
+      }
+    }
+  }
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => {
