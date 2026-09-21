@@ -10,7 +10,7 @@
 - 카메라: 권한 확인/요청 후 `ImagePicker.launchCameraAsync()` 후 `/crop?uri=...`
 - 직접 추가: `/add-confirm?mode=manual`
 
-`app/(tabs)/add.tsx`는 실제 입력 화면이 아니라 중앙 FAB를 위한 탭 라우트로 보인다.
+`app/(tabs)/add.tsx`는 실제 입력 화면이 아니라 중앙 FAB 자리를 만들기 위한 탭 라우트다. `FloatingTabBar`가 `route.name === "add"` 자리에 FAB를 그리므로 `Tabs.Screen name="add"`와 파일은 유지해야 한다. FAB는 시트만 열고 이 라우트로 이동하지 않는다. 딥링크(`keepeat://add`) 등으로 직접 진입하면 `<Redirect href="/(tabs)" />`로 냉장고 홈에 돌려보낸다.
 
 ## 수동 등록
 
@@ -29,6 +29,16 @@
 - non-custom draft는 `ingredientId`가 필요하다.
 - 확인 시 `mapIngredientToCreateRequest(draft, purchaseDate)`로 DTO를 만들고 `createIngredients(requests)`를 호출한다.
 - 성공 시 navigation stack을 `"(tabs)"`로 reset한다.
+
+## 식재료 선택 피커의 마스터 로딩 상태
+
+`components/IngredientPickerSheet.tsx`에서 확인된 동작:
+
+- `IngredientMasterContext`의 `snapshot`은 첫 `fetchMaster()`가 끝날 때까지 null이다(느린 회선에서는 요청 타임아웃까지 걸릴 수 있다).
+- `snapshot`이 null인 동안 카테고리 영역과 검색 결과 영역은 빈 그리드/`찾으시는 식재료가 없나요?` 대신 스피너와 `식재료 목록을 불러오는 중이에요`를 보여 준다. 이 동안 `"…" 직접 추가하기` 버튼은 노출하지 않는다(로딩을 '결과 없음'으로 오인해 레시피 추천에 쓰이지 않는 커스텀 재료를 만들지 않게 하기 위함).
+- context `status`가 `error`이면 `식재료 목록을 불러오지 못했어요` + `다시 시도`(context `refresh()`)를 보여 준다. 현재 `fetchMaster()`는 throw하지 않고 seed로 fallback하므로 이 분기는 방어용이다.
+- `최근 선택` 목록은 마스터와 무관하게 AsyncStorage에서 읽으므로 로딩 중에도 선택할 수 있다.
+- `snapshot`이 채워진 뒤의 '검색 결과 없음' 상태는 `찾으시는 식재료가 없나요?` + `직접 추가하기`만 보여 준다. 동작이 없던 `KeepEat 팀에 알리기` 문구는 제거했다.
 
 ## 제출/이탈 가드
 
@@ -55,7 +65,7 @@
 1. FAB
 2. 갤러리 또는 카메라
 3. `/crop?uri=...`
-4. crop 후 `parseReceiptImage()`
+4. `식재료 인식하기` 버튼(구 `OCR 하기`)으로 crop 후 `parseReceiptImage()`
 5. `ocrPending.set(candidates)`
 6. `/add-confirm`
 7. `ocrPending.consume()` 후 draft 목록으로 변환

@@ -1,28 +1,9 @@
-import { StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Redirect } from "expo-router";
 
+// Not a real screen. The "add" tab route exists only so FloatingTabBar
+// (app/(tabs)/_layout.tsx) has a slot to draw the center FAB in — keep the
+// route. The FAB opens AddMenuSheet and never navigates here, so the only way
+// in is a direct link (keepeat://add); send that to the fridge home.
 export default function AddScreen() {
-  return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        <Text style={styles.placeholder}>재료 추가 화면</Text>
-      </View>
-    </SafeAreaView>
-  );
+  return <Redirect href="/(tabs)" />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
-  content: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  placeholder: {
-    fontSize: 16,
-    color: "#666",
-  },
-});

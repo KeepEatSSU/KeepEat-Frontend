@@ -155,6 +155,8 @@ export function IngredientEditCard({
               pressed && { opacity: 0.7 },
             ]}
             hitSlop={6}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: item.isCustom === true }}
           >
             <View
               style={[
@@ -182,6 +184,8 @@ export function IngredientEditCard({
           <Pressable
             onPress={() => setInfoOpen(true)}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="내 재료 안내"
             style={styles.infoButton}
           >
             <Ionicons
@@ -192,7 +196,11 @@ export function IngredientEditCard({
           </Pressable>
         </View>
         {!hideDelete && onDelete && (
-          <Pressable onPress={onDelete} style={{ padding: Spacing.xs }}>
+          <Pressable
+            onPress={onDelete}
+            accessibilityRole="button"
+            style={{ padding: Spacing.xs }}
+          >
             <Text style={styles.deleteText}>삭제하기</Text>
           </Pressable>
         )}
@@ -227,6 +235,7 @@ export function IngredientEditCard({
           <Pressable
             onPress={onCategoryPress}
             disabled={!onCategoryPress}
+            accessibilityRole={onCategoryPress ? "button" : undefined}
             style={({ pressed }) => [
               styles.cardNameBtn,
               nameNeedsAction && styles.cardNameBtnNeedsAction,
@@ -323,9 +332,9 @@ export function IngredientEditCard({
             let accessibilityHint: string | undefined;
             if (!supported) {
               accessibilityHint =
-                "선택한 식재료에서 지원하지 않는 보관 방법입니다";
+                "선택한 식재료에서는 지원하지 않는 보관 방법이에요";
             } else if (storageNeedsAction) {
-              accessibilityHint = "필수 입력입니다";
+              accessibilityHint = "꼭 선택해야 해요";
             }
             return (
               <Pressable

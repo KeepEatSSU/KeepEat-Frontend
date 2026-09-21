@@ -85,7 +85,7 @@ function ProcessingOverlay({
         <Pressable
           onPress={onCancel}
           accessibilityRole="button"
-          accessibilityLabel="OCR 취소"
+          accessibilityLabel="인식 취소"
           style={({ pressed }) => [
             styles.overlayCancelBtn,
             pressed && { opacity: 0.6 },
@@ -141,7 +141,7 @@ export default function CropScreen() {
         },
         () => {
           showTopToast({
-            message: "이미지 크기를 불러오는데 실패했습니다.",
+            message: "사진을 불러오지 못했어요. 다시 선택해주세요",
             variant: "error",
           });
         }
@@ -268,7 +268,7 @@ export default function CropScreen() {
       return;
     }
     if (imageSize.width === 0 || layout.width === 0) {
-      setInlineError("이미지 로딩 중입니다. 잠시만 기다려주세요.");
+      setInlineError("사진을 불러오는 중이에요. 잠시만 기다려주세요");
       return;
     }
     if (isProcessing) return;
@@ -353,7 +353,10 @@ export default function CropScreen() {
       const cropHeight = endY - originY;
 
       if (cropWidth <= 0 || cropHeight <= 0) {
-        throw new Error("크롭 영역이 유효하지 않습니다.");
+        // OcrParseError so the catch below toasts this message as-is.
+        throw new OcrParseError(
+          "사진이 영역 안에 들어오도록 다시 맞춰주세요",
+        );
       }
 
       // 2. Manipulate Image
@@ -401,10 +404,12 @@ export default function CropScreen() {
       setProgress(0);
       setTipIndex(0);
       if (e instanceof OcrParseError && e.cancelled) return;
+      // Non-OcrParseError (e.g. a native ImageManipulator failure) carries a
+      // raw, often English message — never show it.
       const msg =
         e instanceof OcrParseError
           ? e.message
-          : e.message || "OCR을 처리하지 못했어요. 잠시 후 다시 시도해주세요";
+          : "사진을 처리하지 못했어요. 다시 시도해주세요";
       showTopToast({ message: msg, variant: "error" });
     }
   };
@@ -519,7 +524,7 @@ export default function CropScreen() {
               isProcessing && styles.ocrButtonTextDisabled,
             ]}
           >
-            OCR 하기
+            식재료 인식하기
           </Text>
         </Pressable>
       </View>

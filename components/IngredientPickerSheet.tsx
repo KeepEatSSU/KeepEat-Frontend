@@ -7,6 +7,7 @@ import {
   TextInput,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
   Platform,
   KeyboardAvoidingView,
   Keyboard,
@@ -58,7 +59,7 @@ export function IngredientPickerSheet({
   initialQuery,
 }: IngredientPickerSheetProps) {
   const insets = useSafeAreaInsets();
-  const { snapshot } = useIngredientMaster();
+  const { snapshot, status, refresh } = useIngredientMaster();
   const [search, setSearch] = useState("");
   const [recents, setRecents] = useState<RecentEntry[]>([]);
   // Stage-3 anchor: when set, the placeholder category modal is open and
@@ -181,6 +182,42 @@ export function IngredientPickerSheet({
     return hits;
   }, [trimmed, snapshot]);
 
+  // The provider's snapshot stays null until the first master fetch settles
+  // (up to the request timeout on a slow link). Until then an empty category
+  // grid / "no results" would be a lie — and would nudge the user into a
+  // custom ingredient that recipe recommendations ignore — so both panes
+  // show this block instead and "직접 추가하기" stays hidden.
+  const masterStateBlock = !snapshot ? (
+    <View style={styles.placeholderBlock}>
+      {status === "error" ? (
+        <>
+          <Text style={styles.placeholderText}>
+            식재료 목록을 불러오지 못했어요
+          </Text>
+          <Pressable
+            onPress={() => {
+              refresh();
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.customAddButton,
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <Text style={styles.customAddText}>다시 시도</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <ActivityIndicator color={Colors.primary} />
+          <Text style={styles.placeholderHint}>
+            식재료 목록을 불러오는 중이에요
+          </Text>
+        </>
+      )}
+    </View>
+  ) : null;
+
   return (
     <Modal
       visible={visible}
@@ -204,6 +241,8 @@ export function IngredientPickerSheet({
             <Pressable
               testID="ingredient-picker.close-button"
               onPress={handleClose}
+              accessibilityRole="button"
+              accessibilityLabel="뒤로"
               style={({ pressed }) => [
                 styles.backButton,
                 pressed && { opacity: 0.6 },
@@ -235,7 +274,12 @@ export function IngredientPickerSheet({
                 returnKeyType="search"
               />
               {search.length > 0 && (
-                <Pressable onPress={() => setSearch("")}>
+                <Pressable
+                  onPress={() => setSearch("")}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="검색어 지우기"
+                >
                   <Ionicons
                     name="close-circle"
                     size={20}
@@ -268,6 +312,7 @@ export function IngredientPickerSheet({
                         <Pressable
                           key={`recent-${entry.id}`}
                           onPress={() => handlePick(entry)}
+                          accessibilityRole="button"
                           style={({ pressed }) => [
                             styles.recentRow,
                             pressed && { opacity: 0.6 },
@@ -302,6 +347,7 @@ export function IngredientPickerSheet({
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                   >
+                    {masterStateBlock}
                     <View style={styles.categoryGrid}>
                       {categories.map((cat) => {
                         const iconId = categoryIconIds.get(cat.id) ?? null;
@@ -309,6 +355,7 @@ export function IngredientPickerSheet({
                           <Pressable
                             key={cat.id}
                             onPress={() => setActiveCategory(cat)}
+                            accessibilityRole="button"
                             style={({ pressed }) => [
                               styles.categoryCell,
                               pressed && { opacity: 0.7 },
@@ -342,7 +389,9 @@ export function IngredientPickerSheet({
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
               >
-                {searchResults.length > 0 ? (
+                {masterStateBlock ? (
+                  masterStateBlock
+                ) : searchResults.length > 0 ? (
                   searchResults.map((entry) => (
                     <PickerRow
                       key={`hit-${entry.id}`}
@@ -366,6 +415,7 @@ export function IngredientPickerSheet({
                       <Pressable
                         testID="ingredient-picker.custom-add.button"
                         onPress={handlePickCustom}
+                        accessibilityRole="button"
                         style={({ pressed }) => [
                           styles.customAddButton,
                           pressed && { opacity: 0.8 },
@@ -376,9 +426,6 @@ export function IngredientPickerSheet({
                         </Text>
                       </Pressable>
                     )}
-                    <Text style={styles.placeholderRequest}>
-                      KeepEat 팀에 알리기
-                    </Text>
                   </View>
                 )}
               </ScrollView>
@@ -501,6 +548,8 @@ function CategoryGridModal({
       >
         <Pressable
           onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.backButton,
             pressed && { opacity: 0.6 },
@@ -533,7 +582,12 @@ function CategoryGridModal({
             returnKeyType="search"
           />
           {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")}>
+            <Pressable
+              onPress={() => setSearch("")}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
+            >
               <Ionicons
                 name="close-circle"
                 size={20}
@@ -562,6 +616,8 @@ function CategoryGridModal({
                 key={cat.id}
                 onPress={() => handleTabPress(idx)}
                 onLayout={onTabLayout(idx)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
                 style={styles.tab}
               >
                 <Text
@@ -609,6 +665,7 @@ function CategoryGridModal({
                       <Pressable
                         key={ing.id}
                         onPress={() => onPickIngredient(ing)}
+                        accessibilityRole="button"
                         style={({ pressed }) => [
                           styles.itemCell,
                           pressed && { opacity: 0.7 },
@@ -653,6 +710,8 @@ function PickerRow({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
       style={({ pressed }) => [
         styles.categoryItem,
         isSelected && styles.categoryItemSelected,
@@ -970,13 +1029,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.outline,
     textAlign: "center",
-  },
-  placeholderRequest: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    textAlign: "center",
-    marginTop: Spacing.xs,
   },
   customAddButton: {
     marginTop: Spacing.lg,
