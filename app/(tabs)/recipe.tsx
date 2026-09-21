@@ -8,11 +8,13 @@
  *     세 모드 모두 즉시 가능.
  *   • 카드 길게 누르기 → ConfirmModal → DELETE /api/v1/my-recipes (벌크 API
  *     단건 호출). 성공 시 로컬 state에서 제거.
+ *   • 최초 로드 실패 → ErrorScreen(+재시도). 한 번이라도 로드에 성공한 뒤의
+ *     재조회(포커스/당겨서 새로고침) 실패 → 목록 유지 + error TopToast.
  *
  * "레시피 추천" 버튼 + RecipeRecommendationContext 연동은 기존 동작 유지.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -55,7 +57,7 @@ import {
 } from "@/constants/theme";
 import type { ReactionType } from "@/constants/domain";
 import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import {
   deleteMyRecipes,
   getMyRecipes,
@@ -103,19 +105,42 @@ export default function RecipeScreen() {
   const [deleting, setDeleting] = useState(false);
   const [recommendInfoVisible, setRecommendInfoVisible] = useState(false);
 
-  const fetchRecipes = useCallback(async (opts: { silent?: boolean } = {}) => {
-    if (!opts.silent) setIsLoading(true);
-    try {
-      const list = await getMyRecipes();
-      setRecipes(list);
-      setError(null);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setIsLoading(false);
-      setHasLoadedOnce(true);
-    }
-  }, []);
+  // Mirror of `hasLoadedOnce` for `fetchRecipes` — its identity stays stable
+  // across loads, so the state value read inside it would be stale.
+  const hasLoadedOnceRef = useRef(false);
+
+  const fetchRecipes = useCallback(
+    async (opts: { silent?: boolean } = {}) => {
+      if (!opts.silent) setIsLoading(true);
+      try {
+        const list = await getMyRecipes();
+        setRecipes(list);
+        setError(null);
+        // Success path only. A failed first load must leave this `false` so
+        // the ErrorScreen branch below is reachable — otherwise the failure
+        // renders as the "아직 내 레시피가 없어요" empty state.
+        hasLoadedOnceRef.current = true;
+        setHasLoadedOnce(true);
+      } catch (e) {
+        setError(e);
+        // Once a load has succeeded the list stays on screen, so report the
+        // failed re-fetch as a toast. dedupeKey: this runs on every tab focus,
+        // and hopping tabs while offline would otherwise queue a banner each.
+        // Skip 401 — the session is gone (refresh failed → forced logout), and
+        // the toast would linger over the /login screen that replaces this.
+        if (hasLoadedOnceRef.current && getErrorStatus(e) !== 401) {
+          showTopToast({
+            message: "목록을 새로고침하지 못했어요",
+            variant: "error",
+            dedupeKey: "my-recipes:refresh-error",
+          });
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [showTopToast],
+  );
 
   // Re-fetch on every focus so reactions/deletes done elsewhere reflect.
   // Silent after the first load so the user doesn't see the full spinner
@@ -291,15 +316,20 @@ export default function RecipeScreen() {
   };
 
   if (error && !hasLoadedOnce) {
+    // The tab bar floats over the screen (absolute) and ErrorScreen pins its
+    // buttons to the very bottom — the wrapper's paddingBottom lifts them
+    // clear of the bar.
     return (
-      <ErrorScreen
-        message={getErrorMessage(error, "레시피를 불러오지 못했어요")}
-        subMessage="네트워크 상태를 확인하고 다시 시도해 주세요"
-        onRetry={() => {
-          setError(null);
-          fetchRecipes();
-        }}
-      />
+      <View style={styles.errorWrap}>
+        <ErrorScreen
+          message="레시피를 불러오지 못했어요"
+          subMessage="네트워크 상태를 확인하고 다시 시도해 주세요"
+          onRetry={() => {
+            setError(null);
+            fetchRecipes();
+          }}
+        />
+      </View>
     );
   }
 
@@ -607,6 +637,14 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface,
+  },
+  // First-load ErrorScreen wrapper. 80 = floating tab bar clearance, the same
+  // value the fridge tab uses (ErrorScreen adds insets.bottom itself).
+  // Background matches ErrorScreen's.
+  errorWrap: {
+    flex: 1,
+    backgroundColor: Colors.surfaceSubtle,
+    paddingBottom: 80,
   },
 
   // Header — same shape as explore.tsx for visual continuity. In selection

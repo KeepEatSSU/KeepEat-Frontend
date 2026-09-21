@@ -9,6 +9,15 @@
  *   5. 카테고리 칩(전체 + 9개 조리법) → 클라이언트 측 `cookingMethod` 필터.
  *
  * 좋아요/싫어요는 카드에서 인라인 토글, 낙관적 업데이트 + 실패 시 원본 롤백.
+ *
+ * 실패 처리:
+ *   • 최초 로드 실패 → ErrorScreen(+재시도).
+ *   • 로드 성공 이후 같은 검색어 재조회(포커스/새로고침) 실패 → 목록 유지 +
+ *     error TopToast.
+ *   • 다른 검색어 요청 실패 → 이전 검색 결과를 비우고 목록 영역에 오류 +
+ *     재시도를 보여 준다(이전 결과가 새 검색 결과처럼 남지 않게).
+ *   • 다음 페이지 실패 → error TopToast + 푸터 "다시 시도하기". 자동 재요청은
+ *     새 드래그/새 첫 페이지/푸터 재시도 전까지 멈춘다.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,7 +52,7 @@ import {
   Spacing,
 } from "@/constants/theme";
 import type { ReactionType, RecipeListItem } from "@/constants/domain";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { searchRecipes, toggleReaction } from "@/services/recipes";
 
 const PAGE_SIZE = 20;
@@ -64,6 +73,9 @@ export default function ExploreScreen() {
   const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Footer "다시 시도하기" visibility after a failed next-page request. The
+  // guard itself is `nextPageFailedRef` below.
+  const [nextPageFailed, setNextPageFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -80,6 +92,20 @@ export default function ExploreScreen() {
   // responses (slower previous fetch resolving after a newer one) get dropped.
   const requestIdRef = useRef(0);
 
+  // Mirror of `hasLoadedOnce` for `loadFirstPage` — its identity stays stable
+  // across loads, so the state value read inside it would be stale.
+  const hasLoadedOnceRef = useRef(false);
+
+  // Trimmed keyword that produced the current `recipes` (null = none). A
+  // failed request for a *different* keyword must not leave the previous
+  // keyword's results on screen as if they were the new search's.
+  const loadedKeywordRef = useRef<string | null>(null);
+
+  // Latch set when a next-page request fails — holds further automatic
+  // `onEndReached` calls (see the catch in `loadNextPage`). A ref so a drag
+  // can release it without re-rendering the footer.
+  const nextPageFailedRef = useRef(false);
+
   // Mirror of the latest `searchQuery` for callbacks whose identity must stay
   // stable across keystrokes (focus effect below). Reading from this ref
   // avoids a stale closure without adding `searchQuery` to those deps —
@@ -93,10 +119,17 @@ export default function ExploreScreen() {
   const loadFirstPage = useCallback(
     async (keyword: string, opts: { refreshing?: boolean } = {}) => {
       const myRequestId = ++requestIdRef.current;
+      const trimmed = keyword.trim();
       if (opts.refreshing) setRefreshing(true);
       else setLoading(true);
+      // A new first page supersedes any in-flight or failed next-page request.
+      // The superseded `loadNextPage` skips its own cleanup (request id
+      // mismatch), so reset its flags here — otherwise `loadingMore` stays
+      // true and pagination is blocked for the rest of the session.
+      setLoadingMore(false);
+      nextPageFailedRef.current = false;
+      setNextPageFailed(false);
       try {
-        const trimmed = keyword.trim();
         const res = await searchRecipes({
           keyword: trimmed === "" ? undefined : trimmed,
           size: PAGE_SIZE,
@@ -106,24 +139,56 @@ export default function ExploreScreen() {
         setCursor(res.nextCursor);
         setHasNext(res.hasNext);
         setError(null);
+        loadedKeywordRef.current = trimmed;
+        // Success path only. A failed first load must leave this `false` so
+        // the ErrorScreen branch below is reachable — otherwise the failure
+        // renders as the "아직 레시피가 없어요" empty state.
+        hasLoadedOnceRef.current = true;
+        setHasLoadedOnce(true);
       } catch (e) {
         if (requestIdRef.current !== myRequestId) return;
         setError(e);
+        // Before the first successful load, `error` alone drives the
+        // ErrorScreen branch below — nothing else to do here.
+        if (!hasLoadedOnceRef.current) return;
+        if (loadedKeywordRef.current !== trimmed) {
+          // Search for another keyword failed: drop the previous keyword's
+          // results. ListEmptyComponent shows the error + retry instead.
+          loadedKeywordRef.current = null;
+          setRecipes([]);
+          setCursor(null);
+          setHasNext(false);
+        } else if (getErrorStatus(e) !== 401) {
+          // Same-keyword re-fetch (focus / pull-to-refresh): keep the list.
+          // dedupeKey: this runs on every tab focus, and hopping tabs while
+          // offline would otherwise queue a banner each time.
+          // 401 is skipped — the session is gone (refresh failed → forced
+          // logout), and the toast would linger over the /login screen.
+          showTopToast({
+            message: "목록을 새로고침하지 못했어요",
+            variant: "error",
+            dedupeKey: "explore:refresh-error",
+          });
+        }
       } finally {
         if (requestIdRef.current === myRequestId) {
           setLoading(false);
           setRefreshing(false);
-          setHasLoadedOnce(true);
         }
       }
     },
-    [],
+    [showTopToast],
   );
 
   const loadNextPage = useCallback(async () => {
-    if (!hasNext || loadingMore || loading) return;
+    // `refreshing` too: a pull-to-refresh doesn't set `loading`, and a page
+    // requested during it would pin the refresh's own request id — so it
+    // could append an old-cursor page on top of the refreshed first page.
+    if (!hasNext || loadingMore || loading || refreshing) return;
     if (cursor == null) return;
+    if (nextPageFailedRef.current) return;
     const myRequestId = requestIdRef.current; // pin to current search session
+    setNextPageFailed(false);
     setLoadingMore(true);
     try {
       const trimmed = searchQuery.trim();
@@ -134,19 +199,48 @@ export default function ExploreScreen() {
       });
       // Discard stale paged responses if a new search started mid-flight.
       if (requestIdRef.current !== myRequestId) return;
-      setRecipes((prev) => [...prev, ...res.recipes]);
+      // Drop rows already in the list — duplicate recipeIds would collide as
+      // FlatList keys.
+      setRecipes((prev) => {
+        const seen = new Set(prev.map((r) => r.recipeId));
+        return [...prev, ...res.recipes.filter((r) => !seen.has(r.recipeId))];
+      });
       setCursor(res.nextCursor);
       setHasNext(res.hasNext);
     } catch (e) {
       if (requestIdRef.current !== myRequestId) return;
-      showTopToast({
-        message: getErrorMessage(e, "다음 페이지를 불러오지 못했어요"),
-        variant: "error",
-      });
+      // Latch. Hiding the footer spinner changes the content length, which
+      // makes VirtualizedList call onEndReached again right away — sitting at
+      // the list end while offline would loop request → toast. Released by a
+      // new drag, a new first page, or the footer retry.
+      // Failure path only: on success that same re-fire is what keeps paging
+      // when client-side filters leave the screen unfilled.
+      nextPageFailedRef.current = true;
+      setNextPageFailed(true);
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: "다음 페이지를 불러오지 못했어요",
+          variant: "error",
+          dedupeKey: "explore:next-page-error",
+        });
+      }
     } finally {
       if (requestIdRef.current === myRequestId) setLoadingMore(false);
     }
-  }, [hasNext, loadingMore, loading, cursor, searchQuery, showTopToast]);
+  }, [
+    hasNext,
+    loadingMore,
+    loading,
+    refreshing,
+    cursor,
+    searchQuery,
+    showTopToast,
+  ]);
+
+  const handleRetryNextPage = () => {
+    nextPageFailedRef.current = false;
+    loadNextPage();
+  };
 
   // Debounced search-on-typing. Also drives the initial mount load (empty
   // query → first page without keyword). Cleanup cancels pending fires
@@ -223,15 +317,23 @@ export default function ExploreScreen() {
   };
 
   if (error && !hasLoadedOnce) {
+    // The tab bar floats over the screen (absolute) and ErrorScreen pins its
+    // buttons to the very bottom — the wrapper's paddingBottom lifts them
+    // clear of the bar.
+    // onRetry is the only way out of this state: the focus effect above is
+    // guarded by `hasLoadedOnce`, so it never re-fetches after a failed first
+    // load.
     return (
-      <ErrorScreen
-        message={getErrorMessage(error, "레시피를 불러오지 못했어요")}
-        subMessage="네트워크 상태를 확인하고 다시 시도해 주세요"
-        onRetry={() => {
-          setError(null);
-          loadFirstPage(searchQuery);
-        }}
-      />
+      <View style={styles.errorWrap}>
+        <ErrorScreen
+          message="레시피를 불러오지 못했어요"
+          subMessage="네트워크 상태를 확인하고 다시 시도해 주세요"
+          onRetry={() => {
+            setError(null);
+            loadFirstPage(searchQuery);
+          }}
+        />
+      </View>
     );
   }
 
@@ -326,6 +428,10 @@ export default function ExploreScreen() {
           showsVerticalScrollIndicator={false}
           onEndReached={loadNextPage}
           onEndReachedThreshold={0.4}
+          onScrollBeginDrag={() => {
+            // Footer stays as is; the next onEndReached may retry.
+            nextPageFailedRef.current = false;
+          }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -338,10 +444,51 @@ export default function ExploreScreen() {
               <View style={styles.footerLoader}>
                 <ActivityIndicator size="small" color={Colors.primary} />
               </View>
+            ) : nextPageFailed ? (
+              <View style={styles.footerLoader}>
+                <Text style={styles.emptyText}>
+                  다음 페이지를 불러오지 못했어요
+                </Text>
+                <Pressable
+                  onPress={handleRetryNextPage}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.retryBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.retryText}>다시 시도하기</Text>
+                </Pressable>
+              </View>
             ) : null
           }
           ListEmptyComponent={
-            hasLoadedOnce ? (
+            !hasLoadedOnce ? null : error && recipes.length === 0 ? (
+              // Nothing loaded for this keyword and the last request failed —
+              // an error, not "검색 결과가 없어요".
+              <View style={styles.emptyContainer}>
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={48}
+                  color={Colors.outlineVariant}
+                />
+                <Text style={styles.emptyText}>
+                  레시피를 불러오지 못했어요
+                </Text>
+                <Pressable
+                  onPress={handleRefresh}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.retryBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.retryText}>다시 시도하기</Text>
+                </Pressable>
+              </View>
+            ) : (
               <View style={styles.emptyContainer}>
                 <Ionicons
                   name={
@@ -358,7 +505,7 @@ export default function ExploreScreen() {
                     : "검색 결과가 없어요"}
                 </Text>
               </View>
-            ) : null
+            )
           }
         />
       )}
@@ -379,6 +526,14 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface,
+  },
+  // First-load ErrorScreen wrapper. 80 = floating tab bar clearance, the same
+  // value the fridge tab uses (ErrorScreen adds insets.bottom itself).
+  // Background matches ErrorScreen's.
+  errorWrap: {
+    flex: 1,
+    backgroundColor: Colors.surfaceSubtle,
+    paddingBottom: 80,
   },
   header: {
     flexDirection: "row",
@@ -453,6 +608,16 @@ const styles = StyleSheet.create({
   footerLoader: {
     paddingVertical: Spacing.xl,
     alignItems: "center",
+  },
+  // Text-link retry — same look as ErrorScreen's "다시 시도하기".
+  retryBtn: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.base,
+  },
+  retryText: {
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
   },
 
   // Empty
