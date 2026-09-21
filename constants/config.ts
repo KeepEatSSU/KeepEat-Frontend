@@ -35,6 +35,21 @@ export const AUTH_ENDPOINTS = {
 // Network defaults.
 export const API_TIMEOUT_MS = 15_000;
 
+// ─── Legal documents ─────────────────────────────────────────────────────────
+// In-app links required by store review (App Store 5.1.1, Google Play User
+// Data policy). Hosted pages live outside the app (drafts: docs/legal/).
+// A prod build without these fails fast in app.config.ts; in local/demo they
+// may be unset, in which case the link UI is hidden rather than left broken.
+function optionalHttpsUrl(value: string | undefined): string | null {
+  const url = value?.trim();
+  return url && /^https:\/\//i.test(url) ? url : null;
+}
+
+export const LEGAL_URLS = {
+  privacyPolicy: optionalHttpsUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL),
+  termsOfService: optionalHttpsUrl(process.env.EXPO_PUBLIC_TERMS_URL),
+} as const;
+
 // ─── Dev-only auth bypass ────────────────────────────────────────────────────
 // Set to `true` to skip real login and boot the app with a mock user, ONLY
 // when the backend is unreachable (e.g. IP-whitelisted server, offline UI work).
