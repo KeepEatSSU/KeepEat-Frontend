@@ -473,19 +473,26 @@ api.interceptors.response.use(
 
     original._retry = true;
 
+    let newAccessToken: string;
     try {
-      return await refreshCoordinator.retryAfterRefresh(
-        async (newAccessToken) => {
-          const headers = AxiosHeaders.from(original.headers);
-          headers.set("Authorization", `Bearer ${newAccessToken}`);
-          original.headers = headers;
-
-          return api.request(original);
-        },
-      );
+      newAccessToken = await refreshCoordinator.refresh();
     } catch (refreshError) {
-      return Promise.reject(refreshError);
+      // 일시적 실패(오프라인·5xx)는 원인을 그대로 넘겨 화면이 네트워크 안내를
+      // 하게 한다. 확정 만료라면 호출부가 받아야 할 것은 "내 요청이 401로
+      // 거절됨"이다 — refresh 요청의 400/403이나 'No refresh token' plain Error를
+      // 넘기면 화면들의 `status === 401 → 토스트/ErrorScreen 생략` 가드에 걸리지
+      // 않아, 강제 로그아웃과 함께 실패 토스트·오류 화면이 /login 위에 겹친다.
+      return Promise.reject(
+        isTransientRefreshError(refreshError) ? refreshError : error,
+      );
     }
+
+    // 재시도한 요청 자체의 실패는 그 응답이 진짜 결과이므로 그대로 전달된다.
+    const headers = AxiosHeaders.from(original.headers);
+    headers.set("Authorization", `Bearer ${newAccessToken}`);
+    original.headers = headers;
+
+    return api.request(original);
   },
 );
 

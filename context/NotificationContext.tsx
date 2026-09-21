@@ -24,7 +24,7 @@ import {
   useState,
 } from "react";
 import * as Notifications from "expo-notifications";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { AppState, type AppStateStatus } from "react-native";
 
 import type {
@@ -557,6 +557,13 @@ export function NotificationProvider({
     return () => sub.remove();
   }, [isAuthenticated, refresh]);
 
+  // 현재 경로. handler의 identity를 흔들지 않도록(리스너 재구독 방지) ref로 읽는다.
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+
   // 알림함 카드, foreground dropdown, OS push response가 공유하는 유일한 탭
   // handler. 개별 읽음 실패는 내부에서 rollback하며 navigation을 막지 않는다.
   // notificationId가 없는 구형 push는 읽음 API 없이 type route만 수행한다.
@@ -567,6 +574,9 @@ export function NotificationProvider({
       }
       if (type !== undefined) {
         const route = routeForNotificationType(type);
+        // 스와이프 화면 위에 같은 화면을 한 겹 더 쌓으면 두 인스턴스가 각자의
+        // 선택 버퍼를 저장해 같은 레시피가 중복 저장된다. 이미 보고 있으면 그대로 둔다.
+        if (route === "/recipe-swipe" && pathnameRef.current === route) return;
         if (route) router.push(route);
       }
     },

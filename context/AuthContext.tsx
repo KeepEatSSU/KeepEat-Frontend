@@ -218,11 +218,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!isStale()) setBootError(true);
         return;
       }
-      try {
-        await tokenStorage.clearTokens();
-      } catch {
-        // Best-effort — the boot flow must still resolve to logged-out.
-      }
+      // Same local cleanup as clearLocalSession (which can't be called here — it
+      // sets user state without the stale-attempt guard). The interceptor's
+      // logout event covers a rejected refresh, but not "/me keeps 401ing after
+      // a good refresh" or a 403 — without this the previous user's recent
+      // searches and push-registration record would survive into the next login.
+      // allSettled: best-effort — the boot flow must still resolve to logged-out.
+      await Promise.allSettled([
+        tokenStorage.clearTokens(),
+        clearPushTokenRegistrationState(),
+        clearRecentIngredients(),
+      ]);
       if (!isStale()) {
         setUser(null);
         // A stored session was rejected (e.g. refresh succeeded but /me still

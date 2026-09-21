@@ -418,3 +418,48 @@ test("10b. a late 401 after the tokens are already gone stays silent", async () 
   assert.equal(t.refreshAttempts.length, 0, "no refresh token to send");
   assert.deepEqual(t.logoutReasons, ["silent"]);
 });
+
+// 화면들의 `status === 401 → 토스트/ErrorScreen 생략` 가드가 의존하는 계약.
+for (const status of [400, 401, 403]) {
+  test(`11a. refresh가 ${status}로 확정 거절되면 호출부는 refresh 에러가 아니라 원래 요청의 401을 받는다`, async () => {
+    install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ status, data: EXPIRED_401 }),
+    });
+
+    const error = await expectRejection(api.get(ME_PATH));
+
+    assert.equal(error.response?.status, 401);
+    assert.equal(error.config?.url, ME_PATH, "rejection must be the original request's error");
+  });
+}
+
+test("11b. refresh token이 없어 refresh를 보내지도 못한 경우에도 호출부는 원래 요청의 401을 받는다", async () => {
+  // coordinator가 axios 에러가 아닌 plain Error('No refresh token…')를 던지는 경로.
+  await tokenStorage.clearTokens();
+  const t = install({ routes: { [ME_PATH]: fail401(EXPIRED_401) } });
+
+  const error = await expectRejection(api.get(ME_PATH));
+
+  assert.equal(t.refreshAttempts.length, 0);
+  assert.equal(error.response?.status, 401);
+});
+
+test("11c. refresh는 성공했지만 재시도한 요청이 실패하면 그 재시도의 응답이 그대로 전달된다", async () => {
+  let calls = 0;
+  install({
+    routes: {
+      [ME_PATH]: () => {
+        calls += 1;
+        return calls === 1
+          ? { status: 401, data: EXPIRED_401 }
+          : { status: 503, data: { message: "maintenance" } };
+      },
+    },
+  });
+
+  const error = await expectRejection(api.get(ME_PATH));
+
+  assert.equal(calls, 2);
+  assert.equal(error.response?.status, 503);
+});
