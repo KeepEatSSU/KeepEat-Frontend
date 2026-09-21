@@ -6,13 +6,17 @@
 
 - 로그인: `app/login.tsx`
 - 회원가입 이메일 인증: `app/signup.tsx`
-- 회원가입 프로필/비밀번호: `app/signup-profile.tsx`
+- 회원가입 프로필/비밀번호/약관 동의: `app/signup-profile.tsx`
+- 비밀번호 찾기(재설정): `app/find-password.tsx`
 - 비밀번호 변경: `app/change-password.tsx`
 - 마이페이지/로그아웃/탈퇴: `app/(tabs)/mypage.tsx`
 - 인증 전역 상태: `context/AuthContext.tsx`
 - API 클라이언트와 인증 helper: `services/api.ts`
 - Google OAuth: `services/googleAuth.ts`
 - 토큰 저장: `services/tokenStorage.ts`
+- 토큰 파싱/refresh coordinator: `services/authSession.ts`
+- 약관 URL: `constants/config.ts`의 `LEGAL_URLS`, 링크 열기: `utils/openExternalUrl.ts`
+- 약관·개인정보처리방침 초안과 호스팅 절차: `docs/legal/README.md`
 
 ## 인증 상태
 
@@ -93,23 +97,29 @@
 
 `app/login.tsx`:
 
-- 이메일/비밀번호 로그인은 `AuthContext.login()`을 호출한다.
+- 이메일/비밀번호 로그인은 `AuthContext.login()`을 호출한다. 입력 라벨은 "이메일"이다.
 - 성공 시 `router.replace("/(tabs)")`.
-- 비밀번호 찾기는 `findPassword(email)`을 호출하고 서버의 plain string 메시지를 toast로 보여준다.
-- 구글 로그인은 `startGoogleLogin()` 후 `loginWithTokens()`로 이어진다.
+- 비밀번호 찾기 링크는 `/find-password` 화면으로 push한다(아래 "비밀번호 찾기").
+- 구글 로그인은 `startGoogleLogin()` 후 `loginWithTokens()`로 이어진다. 사용자가 취소했거나 이미 처리된 callback이면 `null`이 돌아오고 추가 UI 없이 끝난다.
+- 구글 로그인 실패 문구는 `getErrorMessage(e, "Google 로그인에 실패했어요. 다시 시도해주세요")`다. 오프라인/타임아웃/5xx는 공용 문구, 4xx는 서버 `message`(탈퇴 계정 등) 우선이고, fallback은 원인을 단정하지 않는 중립 문구다.
+- Google 버튼 아래에 "계속하면 이용약관 및 개인정보처리방침에 동의하는 것으로 봐요" 고지와 두 링크가 있다. Google 최초 로그인은 서버에서 계정이 자동 생성되므로 이 고지가 동의 경로다. `LEGAL_URLS` 두 값이 모두 null이면(local/demo 미설정) 링크 없는 고지가 남지 않도록 문구째 숨긴다. 링크는 `openExternalUrl()`로 열고 실패하면 error TopToast를 띄운다.
 
 ## 회원가입
 
 `app/signup.tsx`:
 
-- 이메일 형식 검증 후 `sendEmailCode(email)` 호출.
-- 6자리 인증번호 입력 완료 시 `verifyEmailCode(email, code)` 호출.
-- 성공하면 `/signup-profile?email=...`로 이동한다.
+- 이메일 형식 검증 후 `sendEmailCode(email)` 호출. 검증과 전송 모두 `email.trim()` 기준이다.
+- 6자리 인증번호 입력 완료 시 `verifyEmailCode(email, code)`를 자동 호출한다. 실패하면 "다시 확인" 버튼(`signup.verify-retry-button`)으로 같은 검증을 다시 돌릴 수 있다. 네트워크/타임아웃/5xx는 `getErrorMessage` 공용 문구로 나와 "인증번호 불일치"와 구분된다.
+- 전송/재전송이 429로 거절되고 `Retry-After` 헤더(초)가 있을 때만 그 초만큼 버튼을 잠그고 남은 시간을 보여준다. 헤더가 없으면 잠그지 않는다. 이메일을 바꾸면 잠금을 풀고, 여전히 제한이면 서버가 다시 429를 준다.
+- 성공하면 `/signup-profile?email=...`(trim된 값)로 이동한다.
 
 `app/signup-profile.tsx`:
 
 - nickname, password, password confirm을 입력한다.
 - 비밀번호 길이/복잡도/일치 여부를 클라이언트에서 검사한다.
+- 필수 동의 체크박스 2종("[필수] 이용약관 동의", "[필수] 개인정보 수집·이용 동의")을 둘 다 체크해야 제출할 수 있다. 각 항목의 "보기"는 `LEGAL_URLS` 값이 있을 때만 보이고(체크박스는 항상 유지) `openExternalUrl()`로 연다. 동의 값은 서버로 보내지 않는다 — `SignUpRequest`에 동의 필드가 있는지는 확인 필요.
+- `email` param이 비어 있으면(조작된 딥링크 등) 제출이 막힌다.
+- iOS 스와이프백은 꺼져 있다(`app/_layout.tsx` 정적 옵션 + 화면 내부 `setOptions`). 헤더 뒤로가기와 Android 하드웨어 뒤로가기는 이탈 확인 모달을 띄운다.
 - `signUp(email, password, nickname)` 호출 후 성공 시 `/(tabs)`로 이동한다.
 
 `AuthContext.signUp()`은 가입(`POST signup`) → 자동 로그인(`login` → `/me`) 순서로 진행한다. 가입은 성공했는데 자동 로그인 단계만 실패한 경우:
@@ -127,9 +137,29 @@
 - redirect URL은 현재 app variant의 Expo scheme으로 생성한다.
   - demo: `keepeat-demo://oauth2/redirect`
   - production: `keepeat://oauth2/redirect`
-- `WebBrowser.openAuthSessionAsync()` 결과 URL에서 `accessToken`, `refreshToken` query param을 파싱한다.
+- `WebBrowser.openAuthSessionAsync()` 결과 URL(`...://oauth2/redirect?code=...`)에서 일회용 `code`만 추출한다(`extractGoogleOAuthCode`). 토큰은 URL에 실려 오지 않는다.
+- `services/api.ts`의 `exchangeOAuthCode(code)`가 `POST /api/users/oauth2/exchange`로 code를 `{ accessToken, refreshToken }`과 교환한다. 이 경로는 refresh 제외 목록에 있다.
+- 같은 code는 한 번만 교환한다. 진행 중인 교환은 promise를 공유하고, 이미 처리한(실패 포함) code가 다시 오면 `null`을 돌려준다.
+- callback에 유효한 code가 없거나 교환이 실패하면 throw하고, 로그인 화면이 위 실패 문구로 안내한다.
+- state/PKCE는 없다. 백엔드 협업이 필요한 항목이며 1.0 수용 여부는 `docs/quality/prelaunch-open-items.md`의 B-2, C-5를 따른다.
 
-보안상 토큰 또는 redirect 전체 URL은 로그로 남기지 말라는 주석이 있다.
+보안상 토큰, code 또는 redirect 전체 URL은 로그로 남기지 않는다.
+
+iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고와 백엔드 계약 제안은 `docs/decisions/2026-09-21-sign-in-with-apple.md`에 있다(미확정).
+
+## 비밀번호 찾기
+
+`app/find-password.tsx`는 3단계(`email` → `code` → `password`) 화면이다.
+
+1. `findPassword(email)`로 인증번호를 보낸다. 429 + `Retry-After`는 `getRetryAfterSeconds`로 읽는다.
+2. `verifyPasswordResetCode(email, code)`가 `{ resetToken, expiresInSeconds }`를 준다. resetToken은 화면 메모리에만 두고 저장/로그하지 않는다.
+3. `resetPassword(resetToken, newPassword)`는 204로 끝난다. 새 비밀번호 규칙은 `utils/passwordPolicy.ts`(비밀번호 변경과 같은 서버 `@Pattern`)다.
+
+뒤로가기:
+
+- 헤더 뒤로가기와 Android 하드웨어 뒤로가기는 같은 `handleBack`을 쓴다. 1단계는 화면 pop, 2단계는 1단계로 후퇴, 3단계는 "처음으로 돌아갈까요?" 확인 모달(확정 시 토큰을 버리고 1단계로)이다. 요청 중에는 무시한다.
+- 화면을 벗어나면 resetToken이 사라지므로 Android 하드웨어 뒤로가기는 2·3단계에서만 가로챈다.
+- iOS 스와이프백은 1단계에서만 허용한다(`navigation.setOptions({ gestureEnabled: step === "email" })`).
 
 ## 계정 관리
 
@@ -185,7 +215,8 @@
 - 회원가입(`app/signup-profile.tsx`)의 비밀번호 regex는 아직 서버
   `SignUpRequest` 규칙과 대조하지 않았다. 확인 필요.
   (비밀번호 변경 화면은 서버 `PasswordChangeRequest`와 정렬 완료.)
-- 이메일 인증번호 만료 시간과 재전송 제한 정책.
+- 이메일 인증번호 만료 시간과 재전송 제한 정책. 프론트는 서버가 429 + `Retry-After`를 줄 때만 재전송을 잠근다.
+- `SignUpRequest`에 약관 동의 필드(동의 여부·시각·문서 버전)가 있는지. 현재 동의 값은 서버에 남지 않는다(`docs/quality/prelaunch-open-items.md`의 C-2).
 - `UserInfo.provider` casing 정책. 현재 코드는 `LOCAL`/`google` 혼재를 방어한다.
 - 서버의 알림 설정 API와 현재 마이페이지 OS 권한 중심 UX의 최종 정책.
 - 무효/만료 refresh token에 대한 `/api/users/refresh`의 응답 status. 5xx로 내려오면

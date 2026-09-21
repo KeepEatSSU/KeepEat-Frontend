@@ -47,7 +47,7 @@
 확인된 매핑 규칙:
 
 - API의 `quantity`와 `unit`은 프론트 `Ingredient.quantity` 문자열로 합쳐 표시한다.
-- API의 `purchaseDate`는 `MM.DD` 표시 문자열로 변환한다.
+- API의 `purchaseDate`는 `MM.DD` 표시 문자열(`Ingredient.purchaseDate`)로 변환하고, 서버 원문은 선택 필드 `Ingredient.purchaseDateISO`에 그대로 함께 싣는다(형식 검증은 소비처 몫). 회귀 테스트: `scripts/test/user-ingredients-mapping.test.mjs`.
 - API의 `expiryDate`는 `Date`로 파싱한다.
 - 커스텀 식재료는 `ingredientId: null`과 `customName`을 사용한다.
 - 등록 요청은 `{ items: [...] }` 형태로 감싼다.
@@ -63,7 +63,7 @@
 2. AsyncStorage 캐시
 3. `constants/ingredients-master.ts` 로컬 seed
 
-ETag를 `If-None-Match`로 보내고, `200`이면 snapshot을 갱신하며 `304`면 기존 snapshot을 유지한다.
+캐시 본문을 메모리 snapshot으로 복원했을 때만 ETag를 `If-None-Match`로 보낸다. 본문이 없거나 손상됐으면 조건 없이 요청해 `200`으로 전체를 다시 받는다(본문 없는 ETag로 `304`에 고착되는 것을 막는다). `200`이면 snapshot을 갱신하며 `304`면 기존 snapshot을 유지한다.
 
 주의:
 
@@ -88,6 +88,7 @@ ETag를 `If-None-Match`로 보내고, `200`이면 snapshot을 갱신하며 `304`
 - 카테고리 필터는 다중 선택이고 보관 위치 필터와 mutex로 동작한다.
 - long press 또는 삭제 칩으로 선택 삭제 모드에 진입한다. 진입 시 열려 있던 검색창과 검색어는 그대로 유지하고 키보드만 내린다(검색창만 닫으면 목록이 걸러진 이유가 화면에서 사라진다).
 - "비우기"는 `ConfirmModal`(destructive, "N개 식재료를 냉장고에서 비울까요?")에서 확인한 뒤에만 실행한다. 선택 후 필터/검색을 바꾸면 화면에 안 보이는 항목도 선택에 남으므로 모달의 개수가 실제 삭제 대상 수다. 선택 모드에서도 검색창이 남아 키보드가 떠 있을 수 있으므로 모달을 열 때 키보드를 내린다. Android 뒤로가기는 모달만 닫는다(`onRequestClose`).
+- Android 하드웨어 뒤로가기는 선택 모드 해제, 그다음 검색 닫기(검색어 초기화) 순으로 동작하고, 둘 다 닫혀 있으면 기본 동작(앱 종료)이다. 비우기 진행 중에는 무시한다. 탭 화면은 다른 탭이나 push된 화면으로 옮겨도 mount된 채라 `useFocusEffect`로 focus 동안에만 등록한다(내 레시피 탭 `app/(tabs)/recipe.tsx`의 선택 모드 핸들러도 같은 패턴).
 - 삭제 진행 중에는 재진입을 막고(`isDeletingRef`) 버튼을 disabled + 스피너로 바꾼다.
 - 삭제는 현재 단건 API를 여러 번 호출하는 방식이다(`Promise.allSettled`, 전체 성공/일부 실패/전체 실패 3분기 토스트). 벌크 API(`DELETE /api/v1/user-ingredients`)로의 교체는 일부 id가 이미 없을 때의 백엔드 동작이 확인되지 않아 보류했다.
 
@@ -98,7 +99,8 @@ ETag를 `If-None-Match`로 보내고, `200`이면 snapshot을 갱신하며 `304`
   - 조회 실패(네트워크 등): `ErrorScreen` + "다시 시도하기"(`onRetry`). 재시도는 에러 상태를 먼저 내린 뒤 다시 조회해 스피너가 보인다.
   - `id` 없는 진입(딥링크 등) 또는 목록에 없는 id(이미 삭제됨): "식재료를 찾을 수 없어요" `ErrorScreen`. 재시도해도 소용없으므로 retry 버튼은 없다.
 - 헤더의 식재료 이름은 읽기 전용이다. 수정 API가 master `ingredientId` 변경을 지원하지 않아 식재료 종류는 상세에서 바꿀 수 없다(바꾸려면 삭제 후 재등록). 지원되기 전까지 선택 UI(chevron/피커)를 두지 않는다.
-- 구매일 복원: mapper가 구매일을 `"MM.DD"`(연도 없음)로만 넘겨주므로 올해로 복원하되, 그 날짜가 오늘보다 미래면 작년 구매로 본다. 빠른 소비기한 칩과 만료일 없는 항목의 fallback(구매일 + 14일)도 이 복원된 구매일을 기준으로 한다. 알려진 한계: 1년 넘게 보관한 항목의 연도는 복원하지 못한다 → 아래 TODO.
+- 구매일 복원(`deriveInit`): mapper가 함께 넘겨주는 서버 원문 `purchaseDateISO`가 `YYYY-MM-DD` 형식이고 달력에 있는 날짜면 그 연도·월·일을 그대로 쓴다(1년 넘게 보관한 항목도 정확히 복원). 원문이 없거나 형식이 다를 때만 표시용 `"MM.DD"`(연도 없음)로 추정한다: 올해로 복원하되, 그 날짜가 오늘보다 미래면 작년 구매로 본다. 빠른 소비기한 칩과 만료일 없는 항목의 fallback(구매일 + 14일)도 이 복원된 구매일을 기준으로 한다.
+  - 알려진 한계: 서버에 미래 구매일이 저장된 행(등록 플로우에는 구매일 상한이 없다 → 아래 TODO)은 이제 추정 없이 그 미래 날짜 그대로 보인다. 값이 달력 상한(오늘)보다 뒤인 상태로 열리지만, 구매일을 건드리기 전에는 dirty가 아니라 서버 값은 그대로다. 이때 달력 표시가 어떻게 보이는지는 실기 확인 필요.
 - 구매일은 오늘까지만 고를 수 있다(달력 `maximumDate` + 빠른 이동 `+1일/+7일` 결과도 오늘로 자름). 소비기한이 구매일보다 앞서는 입력은 막지 않는다(정책 확인 필요).
 - 저장 검증은 등록 플로우와 같은 규칙·문구(`utils/ingredientEntryRules.ts`의 `getIngredientDraftFieldErrors`)를 쓰되 **사용자가 손댄 필드에만** 적용한다. 과거에 수량 0/미입력으로 저장된 행도 다른 필드는 고칠 수 있어야 하기 때문이다.
   - 수량을 바꿨는데 0 이하이면 inline 오류 + "수정 완료" 비활성.
@@ -110,7 +112,7 @@ ETag를 `If-None-Match`로 보내고, `200`이면 snapshot을 갱신하며 `304`
 - 저장/삭제는 동기 가드(`actionLockRef`) + `submitting`으로 이중 제출을 막는다. 성공하면 화면을 떠나므로 잠금을 풀지 않고, 실패에서만 푼다. 제출 중에는 헤더의 닫기(X)/삭제 버튼과 Android 뒤로가기가 동작하지 않는다.
 - 화면을 떠날 때 뒤 스택이 없으면(딥링크 진입) `router.back()` 대신 `/(tabs)`로 replace 한다.
 - 나가기/삭제 확인 `ConfirmModal`에서 Android 뒤로가기는 모달만 닫는다(`onRequestClose`). 나가기 모달의 "나가기"(변경 버리고 이탈)로 취급하지 않는다.
-- 스크롤을 드래그하면 키보드가 내려가며(`keyboardDismissMode="on-drag"`) 수량 입력이 blur로 커밋된다.
+- 스크롤을 드래그하면 키보드가 내려가며(`keyboardDismissMode="on-drag"`) 수량 입력이 blur로 커밋된다. 수량 입력의 커밋 시점(blur·submit, Android 키보드 닫힘)은 등록 플로우와 같은 `CapacityInput` 동작이며 `docs/flows/ingredient-registration.md`의 "수량 입력 커밋 시점"에 정리돼 있다.
 
 등록 `app/add-confirm.tsx`:
 
@@ -129,6 +131,6 @@ ETag를 `If-None-Match`로 보내고, `200`이면 snapshot을 갱신하며 `304`
 - 유통기한 fallback `+7일`이 제품 정책인지 임시 안전망인지 확인.
 - 마스터 카탈로그 Stage 전환 완료 여부.
 - 삭제 실패 일부 성공 시 서버와 클라이언트 일관성 정책.
-- 상세 구매일 연도: `mapIngredientFromApi`가 서버 원문(`YYYY-MM-DD`)을 도메인 `Ingredient`에 함께 실어 주면(`constants/domain.ts` 선택 필드 추가) 상세의 연도 추정("미래면 작년")을 그 값으로 대체한다.
+- 등록 플로우 구매일 상한: `app/add-confirm.tsx`의 화면 단위 구매일 picker에는 `maximumDate`가 없어 미래 구매일 등록이 가능하다(`components/IngredientEditCard.tsx`에는 구매일 picker가 없고 소비기한 picker만 있다). 상세(`maximumDate` = 오늘 + 빠른 이동 결과 자르기)와 같은 방식으로 맞춰야 한다.
 - 이름/별명 길이 상한(`maxLength`): 백엔드 컬럼 길이 확인 후 등록·상세에 함께 적용. 현재는 어느 입력에도 상한이 없다.
 - 소비기한이 구매일보다 앞서는 입력을 허용할지 정책 확인.

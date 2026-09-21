@@ -1,6 +1,6 @@
 # 앱 환경과 실행 설정
 
-KeepEat 프론트엔드는 개발자가 아래 네 가지 명령만 선택하도록 구성한다.
+KeepEat 프론트엔드는 개발자가 아래 명령만 선택하도록 구성한다.
 
 | 명령 | API 값 위치 | 결과 |
 | --- | --- | --- |
@@ -8,6 +8,8 @@ KeepEat 프론트엔드는 개발자가 아래 네 가지 명령만 선택하도
 | `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + Demo 앱, 공용 demo API |
 | `eas build --profile demo` | EAS `preview` Environment의 `EXPO_PUBLIC_API_URL` | 설치 가능한 Demo 앱 |
 | `eas build --profile production` | EAS `production` Environment의 `EXPO_PUBLIC_API_URL` | 실제 Production 앱 |
+| `npm run update:demo` | EAS `preview` Environment | `demo` channel OTA update |
+| `npm run update:prod` | EAS `production` Environment | `production` channel OTA update |
 
 ## 로컬 Metro 설정
 
@@ -79,6 +81,36 @@ Android 앱을 추가하고 재발급한 파일(두 client 포함)을 레포 루
 EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 분리해 서로 다른 앱에 update가 적용되지 않게 한다.
 
+OTA update는 `eas update`를 직접 조합하지 말고 npm 스크립트를 쓴다. 스크립트가
+`APP_ENV`, `--channel`, `--environment` 세 값을 한 쌍으로 고정하므로 demo 번들을
+production channel에 올리거나 `--environment`를 빠뜨리는 실수를 막는다.
+
+```bash
+npm run update:demo -- --message "변경 요약"
+npm run update:prod -- --message "변경 요약"
+```
+
+| 스크립트 | 고정값 |
+| --- | --- |
+| `update:demo` | `APP_ENV=demo`, `--channel demo`, `--environment preview` |
+| `update:prod` | `APP_ENV=prod`, `--channel production`, `--environment production` |
+
+추가 인자는 `--` 뒤에 넘긴다. Build와 Update 모두 승인 없이 실행하지 않는다.
+
+### `.easignore`
+
+루트 `.easignore`는 EAS Build 업로드에서 빌드에 필요 없는 디렉터리를 뺀다. 이 파일이
+존재하는 동안 EAS CLI는 `.gitignore`를 전혀 읽지 않는다(하위 디렉터리 포함).
+
+- `.gitignore`에 규칙을 추가하면 `.easignore`의 (1) 구역에도 같은 규칙을 추가한다.
+- `/ios`, `/android`, `.env`, `node_modules/`는 `.easignore`에서 절대 빼지 않는다. 빠지면
+  로컬 prebuild 산출물이 업로드되어 EAS가 prebuild를 건너뛰고 오래된 Info.plist /
+  AndroidManifest로 빌드한다.
+- `google-services.json`은 빌드에 필요하므로 `.easignore`에 넣지 않는다.
+- 실제 EAS 빌드로 검증된 적은 아직 없다(확인 필요). 1.0 빌드 포함 여부는
+  `docs/quality/prelaunch-open-items.md`의 C-14 결정을 따르고, 포함하면 첫 demo 빌드
+  로그에서 prebuild 실행과 푸시 동작을 확인한다.
+
 ## 릴리스 번들 API URL 가드
 
 `EXPO_PUBLIC_API_URL`은 번들 시점에 인라인된다. 값이 빠져도 빌드는 성공하고 앱은
@@ -92,14 +124,14 @@ EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 | EAS `development` profile(`EAS_BUILD_PROFILE=development`) | 검사하지 않음. dev client는 JS를 Metro에서 받는다 |
 | 그 밖(`expo start`, `expo config`, `expo lint`, `expo prebuild`, `expo install`) | 검사하지 않음. Expo CLI가 `NODE_ENV=development`로 실행한다 |
 
-- 가드에 걸리는 로컬 명령: `expo export`, `eas update`, `expo run:android --variant release`,
+- 가드에 걸리는 로컬 명령: `expo export`, `eas update`(`npm run update:*` 포함), `expo run:android --variant release`,
   `expo run:ios --configuration Release`, `expo start --no-dev`. `.env`에는
   `_LOCAL`/`_DEMO` 이름만 있으므로 이 경우 `EXPO_PUBLIC_API_URL`을 셸에 직접 준다.
   `APP_ENV`를 생략하면 prod로 해석되어 https가 필요하므로, 로컬 http API로 release
   빌드를 확인할 때는 `APP_ENV=local` 또는 `APP_ENV=demo`를 함께 지정한다.
-- `eas update`는 반드시 `--environment`를 함께 준다
-  (`eas update --channel production --environment production`). 빠뜨리면 URL이 없어
-  export 단계에서 실패한다.
+- `eas update`는 반드시 `--environment`를 함께 줘야 한다. 빠뜨리면 URL이 없어 export
+  단계에서 실패한다. `npm run update:demo` / `npm run update:prod`는 이 값을 고정해 둔
+  스크립트이므로 직접 조합하지 말고 스크립트를 쓴다.
 - `eas build`가 로컬에서 config를 읽는 단계에는 `EAS_BUILD`가 없어 통과하고, 빌드
   워커에서 실패한다.
 - 가드는 값의 존재와 https 여부만 본다. 올바른 서버 주소인지는 확인하지 못한다.
@@ -111,16 +143,16 @@ EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 
 | 변수 | 쓰는 곳 |
 | --- | --- |
-| `EXPO_PUBLIC_TERMS_URL` | 회원가입 2단계 "[필수] 이용약관 동의"의 "보기", 로그인 화면 Google 버튼 아래 고지의 "이용약관" |
-| `EXPO_PUBLIC_PRIVACY_POLICY_URL` | 회원가입 2단계 "[필수] 개인정보 수집·이용 동의"의 "보기", 로그인 화면 고지의 "개인정보처리방침" |
+| `EXPO_PUBLIC_TERMS_URL` | 회원가입 2단계 "[필수] 이용약관 동의"의 "보기", 로그인 화면 Google 버튼 아래 고지의 "이용약관", 마이페이지 설정 카드의 "이용약관" 행 |
+| `EXPO_PUBLIC_PRIVACY_POLICY_URL` | 회원가입 2단계 "[필수] 개인정보 수집·이용 동의"의 "보기", 로그인 화면 고지의 "개인정보처리방침", 마이페이지 설정 카드의 "개인정보처리방침" 행 |
 
 - 값은 `docs/legal/README.md` 3번의 호스팅 절차(GitHub Pages 또는 Notion 공개
   페이지)를 마친 뒤 얻는 공개 주소다. 플레이스홀더(`{{ }}`)가 남은 문서나 임시 주소를
   넣지 않는다 — 깨진 링크는 그 자체로 리젝 사유다.
 - `constants/config.ts`의 `LEGAL_URLS`는 값이 없거나 `https://`로 시작하지 않으면
   `null`을 준다. `null`이면 회원가입 화면은 "보기"만 숨기고 체크박스는 유지하며,
-  로그인 화면은 링크 없는 고지가 남지 않도록 고지 문구째 숨긴다. local/demo는 미설정을
-  허용한다.
+  로그인 화면은 링크 없는 고지가 남지 않도록 고지 문구째 숨긴다. 마이페이지는 해당 행을
+  숨긴다. local/demo는 미설정을 허용한다.
 - prod 릴리스 번들은 `app.config.ts`가 API URL 가드와 같은 조건
   (`EAS_BUILD=true` 또는 `NODE_ENV=production`, `development` profile 제외)에서
   `APP_ENV=prod`(미설정 포함)일 때 두 값이 https가 아니면 throw한다. `expo start`,
@@ -128,7 +160,7 @@ EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 - EAS `production` Environment에 `EXPO_PUBLIC_API_URL`과 같은 방식으로 등록한다.
   `EXPO_PUBLIC_` 값은 번들에 그대로 들어가는 공개 값이다. 로컬 prod release 빌드나
   `expo export`는 셸에 두 값을 함께 준다.
-- URL은 JS 번들에 인라인되므로 주소가 바뀌면 `eas update`(OTA)로 반영할 수 있다.
+- URL은 JS 번들에 인라인되므로 주소가 바뀌면 OTA(`npm run update:prod`)로 반영할 수 있다.
   페이지 내용만 고치는 경우에는 주소가 그대로라 앱 변경이 필요 없다.
 - 링크는 `utils/openExternalUrl.ts`로 연다(인앱 브라우저 → 실패 시 시스템 브라우저).
   둘 다 실패하면 error TopToast를 띄운다.
@@ -143,7 +175,8 @@ EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 - [ ] `eas env:list --environment preview`에 `EXPO_PUBLIC_API_URL`과 `APP_ENV=demo`가
   등록되어 있다. URL이 비어 있으면 `demo` profile 빌드와 `demo` channel update가 가드에서
   실패한다. `eas update`는 `eas.json`의 profile `env`를 읽지 않으므로 `APP_ENV`가 빠지면
-  prod로 해석되어 https 검사와 prod runtimeVersion이 적용된다(확인 필요).
+  prod로 해석되어 https 검사와 prod runtimeVersion이 적용된다(확인 필요). `npm run update:*`
+  스크립트는 셸에서 `APP_ENV`를 직접 지정한다.
 
 ## 스토어 제출용 네이티브 설정
 
@@ -158,12 +191,22 @@ EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 | `ios.infoPlist.CFBundleDevelopmentRegion`, `CFBundleLocalizations`, `CFBundleAllowMixedLocalizations` | `ko`, `["ko"]`, `true` | 한국어 앱으로 선언해 카메라/사진 선택기 같은 시스템 UI와 App Store 지원 언어가 한국어로 표시되게 한다 |
 | `ios.infoPlist.ITSAppUsesNonExemptEncryption` | `false` | HTTPS와 OS 표준 암호화만 쓴다는 전제의 수출 규정 선언이다. 자체 암호화를 도입하면 다시 검토한다 |
 | `expo-secure-store` plugin `faceIDPermission` | `false` | Face ID를 쓰지 않아 기본 영문 `NSFaceIDUsageDescription`을 뺀다. SecureStore에 `requireAuthentication`을 도입하면 iOS에서 크래시하므로 그때는 한국어 목적 문구로 되돌린다 |
+| `android.allowBackup` | `false` | OS 자동 백업(Android Auto Backup)에서 앱 데이터를 뺀다. 네이티브 변경이라 새 빌드가 필요하다 |
 | `android.blockedPermissions` | `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` | 쓰지 않는 템플릿/라이브러리 권한을 release manifest에서 뺀다. `SYSTEM_ALERT_WINDOW`는 디버그 빌드의 Performance Monitor에만 쓰인다. `READ/WRITE_EXTERNAL_STORAGE`는 Android 9 이하 촬영 경로 회귀 가능성이 있어 그대로 둔다 |
 | `expo-notifications` plugin `icon`, `color` | `./assets/images/notification-icon.png`, `#006D37` | Android 상태바 small icon은 알파 마스크로 그려진다. 아이콘은 `android-icon-foreground.png`의 리프 실루엣을 정사각으로 잘라낸 96x96 흰색+투명 PNG이고, color는 theme primary와 같다 |
 
 Android 알림 채널은 id `default`를 유지하고 표시 이름만 `기본 알림`이다
 (`services/pushNotifications.ts`). 채널 id는 서버 푸시 payload와 묶여 있을 수 있어
 바꾸지 않는다.
+
+네이티브 의존성 변경(2026-09 하드닝). 모두 새 네이티브 빌드에서 링크/스모크 확인이
+필요하다(`docs/quality/prelaunch-qa-checklist.md`).
+
+- `expo-keep-awake`를 직접 의존성으로 등록했다. `expo`의 전이 의존성으로 이미 링크돼
+  있던 모듈이라 새 네이티브 모듈이 추가된 것은 아니다. 사용처는 `app/cooking-step.tsx`다.
+- 사용처가 없던 `@react-native-community/datetimepicker`(config plugin 포함),
+  `expo-device`, `expo-symbols`를 제거했다. 날짜 선택은 `react-native-calendars` 기반
+  `components/ExpandableDatePicker.tsx`가 담당한다.
 
 ## 설정 책임 파일
 
@@ -173,6 +216,8 @@ Android 알림 채널은 id `default`를 유지하고 표시 이름만 `기본 �
 | `scripts/start-variant.mjs` | Metro 명령별 API URL 선택과 환경 주입 |
 | `constants/config.ts` | 최종 `EXPO_PUBLIC_API_URL` 검증과 `API_BASE_URL` 제공. `LEGAL_URLS`(https가 아니면 `null`) 제공 |
 | `eas.json` | development/demo/production build profile과 Update channel 설정 |
+| `package.json` `update:demo`, `update:prod` | EAS Update의 `APP_ENV`/channel/environment 조합 고정 |
+| `.easignore` | EAS Build 업로드 제외 목록(`.gitignore`를 대체) |
 | `.env.example` | 로컬 `.env` 작성 예시 |
 
 설정 변경 후에는 local/demo/prod 각각의 `npx expo config` 결과와

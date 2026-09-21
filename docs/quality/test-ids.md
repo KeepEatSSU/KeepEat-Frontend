@@ -2,28 +2,91 @@
 
 ## 현재 상태
 
-`components/`에서 MCP 관찰 하네스용 최소 `testID`가 일부 확인된다.
-대부분의 화면과 컴포넌트에는 아직 `testID`가 없다.
+- E2E 도구는 Maestro다(`e2e/maestro/`). flow는 `testID`를 우선 셀렉터로 쓰고, `testID`가 없는 곳만 화면 텍스트로 찾는다(`e2e/maestro/README.md`).
+- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다. `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
+- `BottomGlassSurface`, `BottomGlassActions`, `GlassBottomBar`는 `testID` prop을 받아 그대로 전달하지만 현재 값을 넘기는 호출부는 없다.
 
 확인 명령:
 
 ```bash
-rg -n "testID|accessibilityLabel|accessibilityRole" app components -g "*.tsx"
+rg -n "testID" app components -g "*.tsx"
+rg -n "id:" e2e/maestro -g "*.yaml"
 ```
-
-결과:
-
-- `testID`: `IngredientPickerSheet`, `IngredientEditCard` 일부에 존재함.
-- `accessibilityLabel`, `accessibilityRole`: 일부 화면과 컴포넌트에 존재함.
 
 ## 현재 testID 목록
 
-| testID | 위치 | 의미 |
-| --- | --- | --- |
-| `ingredient-picker.sheet.root` | `components/IngredientPickerSheet.tsx` | 식재료 선택 시트 루트. 시트 렌더 여부 확인용. |
-| `ingredient-picker.close-button` | `components/IngredientPickerSheet.tsx` | 식재료 선택 시트 닫기 버튼. 닫기 흐름 확인용. |
-| `ingredient-picker.custom-add.button` | `components/IngredientPickerSheet.tsx` | 검색 결과가 없을 때 표시되는 직접 추가 버튼. 직접 추가 상태 전환 진입점. |
-| `ingredient-registration.custom-name.input` | `components/IngredientEditCard.tsx` | 직접 추가 전환 후 표시되는 커스텀 재료명 입력 영역. |
+"Maestro" 열은 2026-09-21 기준 `e2e/maestro/` flow가 그 id를 셀렉터로 쓰는지 여부다.
+
+### 루트 · 인증
+
+| testID | 위치 | 의미 | Maestro |
+| --- | --- | --- | --- |
+| `root-error-boundary.retry-button` | `app/_layout.tsx` (`ErrorBoundary`) | 렌더 예외 화면의 "다시 시도" | - |
+| `boot-error.login-link` | `app/_layout.tsx` (`AuthGate`) | 부팅 재시도 화면의 "로그인 화면으로 이동" | - |
+| `login.email.input` | `app/login.tsx` | 이메일 입력 | 사용 |
+| `login.password.input` | `app/login.tsx` | 비밀번호 입력 | 사용 |
+| `login.submit-button` | `app/login.tsx` | 로그인 버튼 | 사용 |
+| `login.find-password-link` | `app/login.tsx` | 비밀번호 찾기 진입 링크 | 사용 |
+| `login.terms-link` | `app/login.tsx` | Google 버튼 아래 고지의 "이용약관". `LEGAL_URLS`가 없으면 고지째 렌더되지 않는다 | - |
+| `login.privacy-link` | `app/login.tsx` | 같은 고지의 "개인정보처리방침" | - |
+| `signup.email.input` | `app/signup.tsx` | 가입 이메일 입력 | 사용 |
+| `signup.verify-retry-button` | `app/signup.tsx` | 인증번호 검증 실패 후 "다시 확인" | - |
+| `signup-profile.nickname.input` | `app/signup-profile.tsx` | 닉네임 입력 | 사용 |
+| `signup-profile.password.input` | `app/signup-profile.tsx` | 비밀번호 입력 | 사용 |
+| `signup-profile.password-confirm.input` | `app/signup-profile.tsx` | 비밀번호 확인 입력 | 사용 |
+| `signup-profile.terms-checkbox` | `app/signup-profile.tsx` | "[필수] 이용약관 동의" 체크박스 | - |
+| `signup-profile.privacy-checkbox` | `app/signup-profile.tsx` | "[필수] 개인정보 수집·이용 동의" 체크박스 | - |
+| `signup-profile.terms-link` | `app/signup-profile.tsx` | 이용약관 "보기". `LEGAL_URLS.termsOfService`가 없으면 렌더되지 않는다 | - |
+| `signup-profile.privacy-link` | `app/signup-profile.tsx` | 개인정보처리방침 "보기". URL이 없으면 렌더되지 않는다 | - |
+| `find-password.back-button` | `app/find-password.tsx` | 헤더 뒤로가기(2·3단계에서는 단계 후퇴) | 사용 |
+| `find-password.email.input` | `app/find-password.tsx` | 1단계 이메일 입력 | 사용 |
+| `find-password.submit-button` | `app/find-password.tsx` | 1단계 인증번호 전송 버튼 | 사용 |
+| `change-password.current.input` | `app/change-password.tsx` | 현재 비밀번호 입력 | - |
+| `change-password.new.input` | `app/change-password.tsx` | 새 비밀번호 입력 | 사용 |
+| `change-password.confirm.input` | `app/change-password.tsx` | 새 비밀번호 확인 입력 | 사용 |
+
+가입 완료까지 가는 Maestro flow를 새로 만들 때는 `signup-profile.terms-checkbox`와 `signup-profile.privacy-checkbox` 탭 단계가 필요하다. 둘 다 체크해야 제출 버튼이 활성화된다.
+
+### 탭 · 냉장고 · 마이페이지
+
+| testID | 위치 | 의미 | Maestro |
+| --- | --- | --- | --- |
+| `tabbar.add-button` | `app/(tabs)/_layout.tsx` | 중앙 FAB. 접근성 라벨은 "식재료 추가" | 사용 |
+| `add-menu.gallery-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "갤러리에서 선택". id는 `add-menu.${key}-button` 템플릿으로 만든다 | - |
+| `add-menu.camera-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "사진 찍기" | - |
+| `add-menu.manual-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "수동 입력" | - |
+| `home.ingredient-list` | `app/(tabs)/index.tsx` | 냉장고 목록 ScrollView | 사용 |
+| `home.ingredient-card` | `app/(tabs)/index.tsx` | 식재료 카드(여러 개가 같은 id) | 사용 |
+| `home.empty-state` | `app/(tabs)/index.tsx` | 빈 냉장고 상태 | - |
+| `header.notification-bell` | `components/NotificationBell.tsx` | 헤더 알림 벨 | 사용 |
+| `notification-popup.root` | `components/NotificationPopup.tsx` | 알림함 루트 | 사용 |
+| `notification-popup.close-button` | `components/NotificationPopup.tsx` | 알림함 닫기 | 사용 |
+| `mypage.nickname.text` | `app/(tabs)/mypage.tsx` | 닉네임 표시 | 사용 |
+| `mypage.email.text` | `app/(tabs)/mypage.tsx` | 이메일 표시 | 사용 |
+| `mypage.notification-toggle.switch` | `app/(tabs)/mypage.tsx` | 알림 스위치 | 사용 |
+| `mypage.terms.link` | `app/(tabs)/mypage.tsx` | 설정 카드 "이용약관" 행. URL이 없으면 행이 숨는다 | - |
+| `mypage.privacy-policy.link` | `app/(tabs)/mypage.tsx` | 설정 카드 "개인정보처리방침" 행. URL이 없으면 행이 숨는다 | - |
+| `mypage.logout-button` | `app/(tabs)/mypage.tsx` | 로그아웃. 진행 중에는 텍스트 대신 스피너가 보인다(접근성 라벨 "로그아웃") | 사용 |
+
+### 식재료 등록 · 레시피 · 조리
+
+| testID | 위치 | 의미 | Maestro |
+| --- | --- | --- | --- |
+| `ingredient-picker.sheet.root` | `components/IngredientPickerSheet.tsx` | 식재료 선택 시트 루트 | 사용 |
+| `ingredient-picker.close-button` | `components/IngredientPickerSheet.tsx` | 식재료 선택 시트 닫기 | 사용 |
+| `ingredient-picker.custom-add.button` | `components/IngredientPickerSheet.tsx` | 검색 결과가 없을 때의 직접 추가 버튼 | - |
+| `ingredient-registration.custom-name.input` | `components/IngredientEditCard.tsx` | 직접 추가 전환 후 커스텀 재료명 입력 | - |
+| `recipe-list.card` | `components/RecipeListCard.tsx` | 공용/내 레시피 카드(여러 개가 같은 id) | 사용 |
+| `recipe-list.like-button` | `components/RecipeListCard.tsx` | 카드의 좋아요 | - |
+| `recipe-list.dislike-button` | `components/RecipeListCard.tsx` | 카드의 싫어요 | - |
+| `cooking-step.prev-button` | `app/cooking-step.tsx` | 이전 단계 | - |
+| `cooking-step.next-button` | `app/cooking-step.tsx` | 다음 단계(마지막 단계가 아닐 때) | - |
+| `cooking-step.complete-button` | `app/cooking-step.tsx` | 마지막 단계의 "요리 완료". `next-button`과 같은 Pressable이 조건에 따라 id를 바꾼다 | - |
+
+`testID`가 없는 곳(출시 후 검토):
+
+- 알림함 조회 실패 재시도(빈 상태/ footer). e2e로 검증하려면 `notification-popup.retry`, `notification-popup.load-more-retry` 같은 id 추가가 필요하다.
+- `detail`, `add-confirm`, `crop`, `recipe-detail`, `recipe-swipe`, `cooking-ready`, `cooking-complete`. 현재 카탈로그 flow는 화면 텍스트로 찾는다.
 
 ## 접근성 라벨이 확인된 예
 
@@ -33,14 +96,20 @@ rg -n "testID|accessibilityLabel|accessibilityRole" app components -g "*.tsx"
 - 냉장고 검색/삭제 버튼: `app/(tabs)/index.tsx`
 - 레시피 추천 설명 버튼: `app/(tabs)/recipe.tsx`
 - 마이페이지 알림 행: `app/(tabs)/mypage.tsx`
+- 중앙 FAB("식재료 추가")와 탭 아이템(`accessibilityRole="tab"`): `app/(tabs)/_layout.tsx`. 탭 아이템은 Maestro가 텍스트로 찾으므로 `accessibilityLabel`로 덮어쓰지 않는다.
+- 인증 화면의 뒤로가기, 비밀번호 보기 토글, 약관 체크박스(`accessibilityRole="checkbox"`): `app/login.tsx`, `app/signup.tsx`, `app/signup-profile.tsx`, `app/find-password.tsx`
+- 레시피 카드 반응 버튼: `components/RecipeListCard.tsx`
+- 레시피 상세(뒤로 가기, 좋아요/싫어요, 인분 조절): `app/recipe-detail.tsx`
+- 스와이프 저장/넘기기, 닫기: `app/recipe-swipe.tsx`
+- 조리 3화면(닫기, 타이머 조작, 인분 칩, 완료 화면 재료 체크박스): `app/cooking-ready.tsx`, `app/cooking-step.tsx`, `app/cooking-complete.tsx`
+- 식재료 선택기와 등록 카드의 아이콘 버튼: `components/IngredientPickerSheet.tsx`, `components/IngredientEditCard.tsx`
 
-## 제안 규칙
+## 작성 규칙
 
-E2E 테스트를 추가할 때는 다음 규칙을 우선 검토한다.
-
-- 사용자에게 보이는 stable label이 있으면 접근성 쿼리를 우선한다.
-- 텍스트가 자주 바뀌거나 아이콘만 있는 제어는 `testID`를 추가한다.
+- Maestro flow의 셀렉터는 `testID`를 우선한다(`e2e/maestro/README.md`의 규약). 사용자 문구는 자주 바뀌므로 텍스트 셀렉터는 `testID`를 달 수 없는 곳에만 쓴다.
+- 아이콘만 있는 제어에는 `testID`와 별개로 `accessibilityLabel`을 단다.
 - `testID`는 화면/영역/역할 순으로 작성한다.
+- 새 `testID`를 추가하면 이 문서의 표와 `e2e/maestro/README.md`의 testID 표를 함께 갱신한다.
 
 예시:
 
@@ -52,7 +121,6 @@ testID="recipe-swipe.save-card"
 
 ## TODO / 확인 필요
 
-- 사용할 E2E 도구. Detox, Maestro, Appium 등 아직 확인되지 않았다.
-- `testID` naming convention 최종 확정.
-- 접근성 라벨을 테스트 selector로 사용할지 정책 결정.
-- 핵심 플로우별 최소 selector 목록 작성.
+- `e2e/maestro/README.md`의 testID 표에는 2026-09 하드닝에서 추가된 id(약관 링크/체크박스, `signup.verify-retry-button`, `mypage.terms.link`, `mypage.privacy-policy.link`, `recipe-list.like-button`, `recipe-list.dislike-button`, `cooking-step.*`, `boot-error.login-link`, `root-error-boundary.retry-button`)가 아직 없다. 이 문서의 표가 전수 기준이다.
+- 접근성 라벨을 Maestro 셀렉터로 쓸지 정책 결정.
+- iOS용 E2E 여부. 현재 suite는 Android demo 번들 전용이다.

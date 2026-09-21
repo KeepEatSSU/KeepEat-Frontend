@@ -69,7 +69,8 @@
 - Expo/Google/Apple 을 '수탁자'로 기재한 구성과 보유·이용 기간을 '각 사 처리방침에 따름'으로 둔 점, 처리 근거(동의 vs 계약 이행), 국외 이전을 제28조의8 제1항 제3호(계약 이행을 위한 처리위탁·보관)로 구성한 점은 법률 전문가 검토 권장.
 - 약관 제13조 3·4항은 경과실 면책 구조('고의 또는 중대한 과실이 없는 한'). 식품 섭취로 인한 신체 손해까지 경과실 면책이 유효한지는 약관규제법 제7조 제2호 관점에서 전문가 판단 필요(README 1번에 명시되어 있음).
 - Sign in with Apple 미구현(결정 문서 상태 '제안됨'). iOS 에서 Google 로그인만 노출되면 가이드라인 4.8 리젝 위험. 도입 시 {{Apple 로그인 도입 시 유지}} 행 유지 + 탈퇴 시 Apple 토큰 revoke 구현 확인, 미도입 시 해당 행 삭제.
-- 미확인이라 문서에 적지 않은 기술 사항: Android 자동 백업(allowBackup 미설정 → 기본 true, AsyncStorage 의 회원 식별번호+Expo 토큰이 백업될 수 있음), 업로드 사진의 EXIF(촬영 위치) 제거 여부, production 빌드의 실제 병합 권한/Info.plist(로컬 prebuild 에는 RECORD_AUDIO·NSMicrophone·NSFaceID 잔존), iOS 개인정보 manifest 의 NSPrivacyCollectedDataTypes 가 빈 배열인 점. 확인 결과에 따라 처리방침 2번 나.·8번과 스토어 양식 보완 필요.
+- 미확인이라 문서에 적지 않은 기술 사항: 업로드 사진의 EXIF(촬영 위치) 제거 여부, production 빌드 산출물의 실제 병합 권한/Info.plist 대조(설정상 RECORD_AUDIO·마이크·Face ID 문구는 제거됨 — 로컬의 낡은 prebuild 산출물에만 잔존), iOS 개인정보 manifest 의 NSPrivacyCollectedDataTypes 가 빈 배열인 점. 확인 결과에 따라 처리방침 2번 나.·8번과 스토어 양식 보완 필요.
 - bundleIdentifier/package 가 아직 com.anonymous.* 이고 운영 주체명·보호책임자·문의 이메일이 미정. 스토어 개발자명과 {{운영자명}}이 일치해야 하며, 문의 이메일은 10일 이내 회신 약속(처리방침 9번, 계정 삭제 2번)을 지킬 수 있는 실제 수신함이어야 함.
 - 처리방침 14번 구제 기관 전화번호·URL(1833-6972, 118, 1301, 182 / kopico·privacy.kisa·spo·ecrm.police)은 현행 정보와 대조하지 못함. 공개 전 확인 필요.
 - 다른 에이전트가 app/ 등을 계속 수정 중이므로, 이번에 코드로 재확인한 사실(동의 체크박스, 로그아웃 시 최근 식재료 삭제, LEGAL_URLS 연결 화면)이 출시 빌드에 실제 포함되는지 최종 확인 필요.
+- Android 자동 백업: `app.json` 의 `android.allowBackup=false` 로 OS 자동 백업에서 제외했다(새 네이티브 빌드부터 적용, `expo config --type introspect` 로 manifest 반영 확인). 실제 병합 manifest 는 Play Console 앱 번들 탐색기로 한 번 더 확인한다.

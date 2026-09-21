@@ -182,10 +182,10 @@ Mutation 실패 — 모두 optimistic update 후 실패 시 rollback한다.
 
 - web에서는 Expo push token을 발급하지 않는다.
 - 이미 OS 알림 권한이 granted일 때만 token을 발급한다.
-- Android는 `default` notification channel을 설정한다.
+- Android는 `default` notification channel을 설정한다. 채널 id는 `default`를 유지하고 표시 이름은 `기본 알림`이다. 상태바 small icon(`assets/images/notification-icon.png`)과 accent color `#006D37`은 `app.json`의 `expo-notifications` 플러그인 설정이라 네이티브 빌드가 필요하다(`docs/frontend/environment-configuration.md`).
 - EAS `projectId`는 `app.json`의 `extra.eas.projectId`에서 읽는다.
 - 로그인/부팅 복구 시 token을 서버에 등록한다.
-- 로그아웃/탈퇴 전 token을 서버에서 삭제한다.
+- 세션 종료 시 서버 token 해제: 로그아웃은 `/logout` body의 `deviceToken`으로 전달한다. 모든 기기 로그아웃과 탈퇴는 요청 전에 `clearPushTokenOnServer()`로 해제하고, 요청이 실패하면 `ensurePushTokenRegistered()`로 다시 등록한다. 강제 로그아웃(세션 만료)은 해제하지 않는다. 상세는 `docs/product/auth.md`의 "세션 종료와 push token".
 
 ## TODO / 확인 필요
 

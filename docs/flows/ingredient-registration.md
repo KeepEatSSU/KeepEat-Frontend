@@ -70,6 +70,8 @@
 6. `/add-confirm`
 7. `ocrPending.consume()` 후 draft 목록으로 변환
 
+crop 화면에서 OCR 처리 중에는 취소할 수 있다(오버레이 "취소", Android 뒤로가기, 화면 이탈). 취소하거나 이탈한 실행은 늦게 응답이 와도 `/add-confirm`으로 넘어가지 않는다.
+
 자세한 OCR 처리는 `ocr-flow.md`를 읽는다.
 
 ## 자동 보관/만료일 보정
@@ -97,6 +99,7 @@
 
 ## TODO / 확인 필요
 
+- 구매일 상한: `app/add-confirm.tsx`의 구매일 picker에는 `maximumDate`가 없어 미래 구매일을 등록할 수 있다. 상세(`app/detail.tsx`)는 오늘까지로 막혀 있고 서버 원문 날짜(`purchaseDateISO`)를 그대로 쓰므로, 미래 구매일로 등록된 행은 상세에서 그 미래 날짜 그대로 보인다. 등록 쪽에도 같은 상한을 거는 것을 권한다(`docs/product/ingredient.md` TODO).
 - 직접 추가 커스텀 식재료의 최종 제품 정책.
 - 등록 성공 후 항상 탭 루트로 reset하는 UX가 의도된 정책인지 확인.
 - OCR 후보가 0개일 때의 제품 UX.

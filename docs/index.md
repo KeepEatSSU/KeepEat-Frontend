@@ -41,10 +41,22 @@
 | 문서 | 목적 | 언제 읽나 |
 | --- | --- | --- |
 | `decisions/README.md` | ADR 작성 위치와 템플릿 | 구조적 결정 또는 정책 변경을 남길 때 |
+| `decisions/2026-09-21-sign-in-with-apple.md` | Sign in with Apple 도입 방식 권고와 백엔드 계약 제안(미확정) | iOS 소셜 로그인, App Store 가이드라인 4.8 대응 작업 |
+
+## Legal
+
+| 문서 | 목적 | 언제 읽나 |
+| --- | --- | --- |
+| `legal/README.md` | 개인정보처리방침·이용약관·계정삭제 안내 초안, 호스팅 절차, 스토어 개인정보 신고 답안 색인 | 약관 URL 등록, 스토어 개인정보 신고, 수집 항목이 바뀌는 작업 |
 
 ## Quality
 
 | 문서 | 목적 | 언제 읽나 |
 | --- | --- | --- |
-| `quality/verification.md` | 현재 검증 명령과 수동 확인 시나리오 | 작업 완료 전 검증 계획 작성 시 |
-| `quality/test-ids.md` | 테스트 식별자 현황과 제안 규칙 | E2E/컴포넌트 테스트 안정화 작업 |
+| `quality/verification.md` | 검증 명령(lint/typecheck/test), CI, E2E 자산, 수동 확인 시나리오 | 작업 완료 전 검증 계획 작성 시 |
+| `quality/test-ids.md` | 현재 `testID` 목록과 작성 규칙 | `testID`를 추가/변경하거나 Maestro flow를 고칠 때 |
+| `quality/prelaunch-audit-2026-09.md` | 출시 전 감사 finding 목록과 처리 상태. 근거는 같은 이름의 `.findings.json` | 감사 id가 붙은 수정, 남은 항목 확인 |
+| `quality/prelaunch-qa-checklist.md` | 하드닝 수정의 실기 확인 시나리오 | 기기 QA, 릴리스 빌드 스모크 |
+| `quality/store-submission-checklist.md` | App Store / Google Play 첫 제출 절차 | 스토어 제출 준비 |
+| `quality/prelaunch-open-items.md` | 백엔드 확인 질문, 1.0 known issue, 결정 대기 항목 | 미결 항목을 확인하거나 닫을 때 |
+| `quality/frontend-audit-2026-07.md`, `quality/notification-feedback-audit-2026-07.md`, `quality/ingredient-entry-unification-audit.md` | 과거 감사 기록. 상태 표기는 작성 시점 기준이다 | 과거 결정의 배경이 필요할 때 |

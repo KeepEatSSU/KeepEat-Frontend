@@ -45,9 +45,9 @@
 | 언어 | TypeScript |
 | 라우팅 | Expo Router |
 | 상태 관리 | React Context, 화면 로컬 상태 |
-| 네트워크 | REST API, Axios, multipart fetch |
+| 네트워크 | REST API, Axios (multipart 업로드 포함) |
 | 저장소 | AsyncStorage, Expo SecureStore |
-| 검증 | npm verify, Maestro |
+| 검증 | `npm run verify`(lint, typecheck, node:test), GitHub Actions, Maestro |
 
 ## 앱 Variant와 API 환경
 
@@ -92,9 +92,19 @@ eas build --profile development
 eas build --profile demo
 eas build --profile production
 
-eas update --channel demo --environment preview
-eas update --channel production --environment production
+npm run update:demo -- --message "변경 요약"
+npm run update:prod -- --message "변경 요약"
 ```
+
+`update:demo` / `update:prod` 스크립트는 `APP_ENV`, `--channel`, `--environment` 조합을
+고정합니다. `eas update`를 직접 조합하지 않습니다.
+
+`app.config.ts`의 빌드 타임 가드 때문에 릴리스 번들(EAS Build, `eas update`,
+`expo export`, 로컬 release 빌드)은 `EXPO_PUBLIC_API_URL`이 없으면 실패합니다. prod는
+`https://` URL과 약관·개인정보처리방침 URL(`EXPO_PUBLIC_TERMS_URL`,
+`EXPO_PUBLIC_PRIVACY_POLICY_URL`)도 필요합니다. `eas update`에서 `--environment`를
+빠뜨리면 같은 이유로 실패합니다. 로컬 release 빌드는 셸에 URL을 직접 줍니다. 상세는
+`docs/frontend/environment-configuration.md`를 확인합니다.
 
 Android demo 빌드가 푸시 토큰을 발급하려면 `google-services.json`에
 `.demo` package(`com.anonymous.keepeat_front.demo`) client 항목이 있어야 합니다.
@@ -114,7 +124,7 @@ variant별 runtimeVersion으로 분리합니다.
 | 냉장고 관리 | 소비기한 기준 정렬, 검색, 보관 방식 필터, 카테고리 필터, 상세 수정, 다중 삭제 |
 | AI 레시피 | 추천 요청 상태, 완료 알림, 스와이프 저장, 레시피 상세와 조리 모드 연결 |
 | 디자인 시스템 | 디자인 토큰과 공통 컴포넌트 기반 UI 일관성 관리 |
-| QA·검증 | `npm run verify`, Maestro YAML 기반 핵심 플로우 검증 |
+| QA·검증 | `npm run verify`(lint, typecheck, 회귀 테스트), GitHub Actions CI, Maestro YAML 기반 핵심 플로우 검증 |
 
 ## 디자인 시스템과 공통 컴포넌트
 
@@ -147,12 +157,14 @@ AI 코딩 도구가 필요한 맥락만 참조할 수 있도록 `AGENTS.md`를 �
 | --- | --- |
 | `AGENTS.md` | AI 작업 규칙 진입점 |
 | `ARCHITECTURE.md` | 앱 구조, 라우팅, Provider, API 경계 요약 |
-| `docs/` | 계층화 문서 17개 |
+| `docs/` | 계층화 문서. 색인은 `docs/index.md` |
 | `docs/frontend/design-system.md` | 디자인 토큰과 공통 UI 규칙 |
-| `docs/quality/verification.md` | 정적 검증과 수동 확인 시나리오 |
-| `.maestro/login.yaml` | 로그인 검증 플로우 |
-| `.maestro/ingredient-add-manual.yaml` | 식재료 수동 추가 검증 플로우 |
-| `.maestro/cooking-flow.yaml` | 조리 플로우 검증 YAML |
+| `docs/quality/verification.md` | 검증 명령, CI, E2E 자산, 수동 확인 시나리오 |
+| `scripts/test/` | `node:test` 회귀 테스트 하네스 (`npm test`) |
+| `.github/workflows/verify.yml` | PR과 `main` push에서 `npm run verify` 실행 |
+| `e2e/maestro/flows/` | Maestro 비파괴 기본 suite (로그인, 냉장고, 알림, 마이페이지, 알림 토글, 비밀번호 찾기 진입). 실행은 `bash e2e/maestro/run.sh` |
+| `e2e/maestro/flows-catalog/` | 화면 카탈로그 캡처 flow (식재료, 레시피, 인증, 비밀번호 변경 화면) |
+| `e2e/api-smoke/smoke.sh` | curl 기반 API 스모크 테스트 |
 
 ## 핵심 경로
 

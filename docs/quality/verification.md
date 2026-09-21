@@ -10,14 +10,52 @@ npm start
 npm run ios
 npm run android
 npm run web
+npm run start:local
+npm run start:demo
 npm run lint
 npm run typecheck
+npm test
 npm run verify
 ```
 
-`npm run verify`는 최소 정적 검증 하네스다. 내부에서 `npm run lint`를 먼저 실행하고, 성공하면 `npm run typecheck`를 실행한다. 실패 시 즉시 non-zero exit code로 종료한다.
+`npm run verify`(`scripts/verify.sh`)는 `npm run lint` → `npm run typecheck` → `npm run test` 순서로 실행한다. 앞 단계가 실패하면 즉시 non-zero exit code로 종료한다.
 
-현재 단위 테스트/E2E 테스트 전용 스크립트는 확인되지 않았다.
+`npm run update:demo`, `npm run update:prod`는 EAS Update 배포 명령이다. 검증 명령이 아니며 승인 없이 실행하지 않는다(`docs/frontend/environment-configuration.md`).
+
+## 회귀 테스트 하네스
+
+- 표준 이름은 `npm test`(= `npm run test`)다. `npm run test:auth`는 같은 명령의 별칭으로 남아 있다. 이름과 달리 auth 외 유틸 전반을 덮는다.
+- 대상은 `scripts/test/**/*.test.mjs`이고 `node:test`로 돈다. `scripts/test/setup.mjs`, `loader.mjs`, `stubs/`가 RN/Expo 모듈을 stub하고 `EXPO_PUBLIC_API_URL` 기본값을 주입하므로 `.env` 없이 실행된다.
+- TS 소스를 Node의 type stripping으로 직접 읽는다. Node >= 22.18이 필요하다(`package.json` engines).
+- 2026-09-21 기준 170건이다.
+
+| 파일 | 범위 |
+| --- | --- |
+| `api-auth.test.mjs`, `auth-session.test.mjs` | 인증 API helper, refresh coordinator(일시적 실패/확정적 거절 분기), logout reason, `getErrorMessage` 매핑 |
+| `signup-password-policy.test.mjs`, `password-reset.test.mjs` | 비밀번호 정책, 비밀번호 재설정 API |
+| `push-token-registration.test.mjs`, `notification-setting.test.mjs`, `notification-routing.test.mjs` | push token 등록/해제, 알림 설정, 알림 타입별 라우팅 |
+| `recipe-result-poller.test.mjs`, `recipe-servings.test.mjs` | AI 결과 poller, 인분 스케일링 `formatAmount` |
+| `date-utils.test.mjs`, `ingredient-entry-rules.test.mjs`, `user-ingredients-mapping.test.mjs` | 날짜 유틸, 식재료 등록 검증 규칙, 식재료 DTO 매핑(`purchaseDateISO` 포함) |
+
+한계:
+
+- 순수 로직(services/utils)만 덮는다. 화면/컴포넌트 렌더 테스트는 없다.
+- V8(Node)에서 돈다. Hermes의 `Date` 문자열 파싱 차이(마이크로초 6자리, 오프셋 없는 date-time의 로컬 해석 등)는 이 하네스로 검증되지 않는다. 날짜 관련 변경은 실기 확인이 따로 필요하다.
+
+## CI
+
+`.github/workflows/verify.yml`이 PR과 `main` push에서 Node 24로 `npm ci` 후 `npm run verify`를 실행한다. `.env`와 시크릿이 필요 없다. E2E(Maestro, API 스모크)는 CI에서 돌지 않는다.
+
+## E2E 자산
+
+자동 실행 대상이 아니며 기기/서버와 자격증명이 필요하다. 준비 절차와 함정은 각 README를 따른다.
+
+| 자산 | 실행 | 메모 |
+| --- | --- | --- |
+| Maestro UI 회귀 suite (`e2e/maestro/`) | `bash e2e/maestro/run.sh` | Android demo release 번들 전용. 셀렉터는 `testID` 우선. `flows/`는 비파괴 기본 suite, `flows-catalog/`는 화면 캡처, `flows-catalog-full/`은 이메일 발송 rate limit을 소모해 `--catalog-full`에서만 돌고, `flows-destructive/`는 상태를 파괴해 기본 suite에서 빠진 수동 실행 전용이다. 상세: `e2e/maestro/README.md` |
+| API 스모크 (`e2e/api-smoke/`) | `BASE_URL=... bash e2e/api-smoke/smoke.sh` | curl 기반 status code 대조. 자격증명은 셸에서 export. 상세: `e2e/api-smoke/README.md` |
+
+`testID`를 바꾸거나 지우면 Maestro flow가 깨진다. 변경 전에 `docs/quality/test-ids.md`를 확인한다.
 
 ## 개발 실행 주의
 
@@ -42,6 +80,13 @@ README 기준:
 4. 인증 만료 또는 401 영향을 받는 변경이면 refresh/logout 흐름 확인
 
 `npm run typecheck`는 `tsconfig.verify.json`을 사용한다. Expo 기본 `tsconfig.json`은 유지하고, 현재 앱 검증 대상이 아닌 `app-example/`, native 산출물, `node_modules`는 검증 범위에서 제외한다.
+
+릴리스 설정(`app.json`, `app.config.ts`, EAS 환경변수)을 바꾼 경우:
+
+- `EAS_BUILD=true APP_ENV=prod npx expo config`로 빌드 타임 가드를 확인한다. 기대 결과는 `docs/frontend/environment-configuration.md`의 "설정 책임 파일" 절에 있다.
+- 네이티브 설정은 OTA로 반영되지 않는다. 새 빌드 후 `docs/quality/prelaunch-qa-checklist.md`의 "Wave 1 — 릴리스 설정 (새 네이티브 빌드 필요)" 절을 실기에서 확인한다.
+
+출시 전 하드닝(2026-09) 수정의 실기 확인 시나리오는 `docs/quality/prelaunch-qa-checklist.md`에 따로 있다. 아래 "주요 수동 시나리오"는 그 체크리스트를 대체하지 않는 상시 목록이다.
 
 ## 주요 수동 시나리오
 
@@ -84,8 +129,8 @@ README 기준:
 
 ## TODO / 확인 필요
 
-- 단위 테스트 또는 E2E 테스트 도구 도입 여부.
-- CI에서 실행하는 명령 목록.
+- 화면/컴포넌트 단위 테스트 도입 여부.
+- E2E를 CI에 올릴지 여부. 현재 CI는 `npm run verify`만 실행한다.
 - QA 기기/OS 버전 기준.
 - API mock 또는 staging 환경 사용법.
 - 테스트 계정과 seed data 준비 방식.

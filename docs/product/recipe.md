@@ -20,6 +20,7 @@
 `services/recipes.ts`에서 확인된 엔드포인트:
 
 - `POST /api/v1/recipes/generate`
+- `GET /api/v1/recipes/result`
 - `POST /api/v1/recipes`
 - `GET /api/v1/recipes`
 - `GET /api/v1/recipes/detail/{recipeId}`
@@ -50,6 +51,18 @@
 - 커서 페이징 기반이다.
 - 카드에서 좋아요/싫어요를 누르면 `toggleReaction()`을 호출한다.
 - 상세 이동은 `/recipe-detail?id={recipeId}`다.
+- 다음 페이지를 append할 때 `recipeId` 중복을 제거한다.
+- 탭 포커스 시 첫 페이지를 재조회한다(최초 진입의 중복 요청은 없다). 단, 2페이지 이상 로드한 상태에서 이 목록이 연 상세에서 돌아온 경우에는 목록을 리셋하지 않고 `getRecipeDetail(recipeId)`로 그 행의 `likeCount`/`dislikeCount`/`myReaction`만 갱신한다. 이 갱신이 실패하면 전체 재조회로 폴백한다.
+- 카테고리 필터는 로드된 페이지에만 적용되는 클라이언트 필터다. 결과가 0건인데 `hasNext`면 "검색 결과가 없어요" 대신 "아직 조건에 맞는 레시피를 찾지 못했어요" + "더 찾아보기"(다음 페이지 로드)를 보여준다.
+
+실패 처리:
+
+| 상황 | 동작 |
+| --- | --- |
+| 최초 로드 실패 | `ErrorScreen` + 재시도. 포커스 재조회는 `hasLoadedOnce` 가드 뒤에 있어 재시도 버튼이 유일한 복구 경로다 |
+| 로드 성공 후 같은 검색어 재조회(포커스/새로고침) 실패 | 목록 유지 + error TopToast(`dedupeKey: "explore:refresh-error"`) |
+| 다른 검색어 요청 실패 | 이전 결과를 비우고 목록 영역에 오류 + "다시 시도하기" |
+| 다음 페이지 실패 | error TopToast(`dedupeKey: "explore:next-page-error"`) + 푸터 "다시 시도하기". 자동 재요청은 새 드래그, 새 첫 페이지, 푸터 재시도 전까지 멈춘다 |
 
 ## 내 레시피
 
@@ -58,7 +71,10 @@
 - focus될 때 `getMyRecipes()`를 호출한다.
 - 검색, 정렬, 필터는 현재 클라이언트의 `recipes` 배열 위에서 수행한다.
 - 좋아요/싫어요는 optimistic update 후 실패 시 rollback한다.
-- long press 또는 삭제 모드에서 여러 레시피를 선택하고 `deleteMyRecipes(ids[])`를 호출한다.
+- long press 또는 삭제 모드에서 여러 레시피를 선택하고 `deleteMyRecipes(ids[])`를 호출한다. 벌크 삭제 `ConfirmModal`은 삭제 진행 중 `confirmLoading`으로 잠기고, Android 뒤로가기는 모달만 닫는다(선택 유지).
+- 선택 모드에서 Android 하드웨어 뒤로가기는 선택 모드를 해제한다. `useFocusEffect`로 focus 동안에만 등록한다(냉장고 탭과 같은 패턴).
+- 최초 로드 실패는 `ErrorScreen` + 재시도다. 실패 상태에서 탭을 다시 포커스하면 non-silent로 재조회한다.
+- 로드 성공 후 포커스/당겨서 새로고침 재조회가 실패하면 목록을 유지하고 error TopToast(`dedupeKey: "my-recipes:refresh-error"`, 401은 생략)를 띄운다.
 - AI 추천 버튼은 `RecipeRecommendationContext`의 상태에 따라 생성 요청 또는 `/recipe-swipe` 이동을 수행한다.
 
 ## 레시피 상세과 조리
@@ -73,14 +89,18 @@
 - 추가에 성공하면 `getOwnedIngredientsByRecipe(recipeId)`만 다시 호출해 `isOwned`와 "보유 X/Y"를 갱신한다. 재조회가 실패하면 기존 값을 그대로 둔다. 연속 추가로 재조회가 겹치면 마지막 요청의 응답만 반영한다.
 - 재조회와 별개로, 이 화면에서 추가한 재료 행은 "추가" 버튼이 "추가됨"(비활성 표시)으로 바뀐다. 화면을 떠나면 사라지는 로컬 표시다. 서버가 커스텀("내 재료") 등록분을 보유로 매칭하지 않아 '없는 재료'에 남는 경우에도 같은 재료를 다시 등록하지 않게 하려는 장치다. 기준은 시트를 연 레시피 재료명이며, 시트에서 이름을 바꿔 등록해도 그 행에 표시된다.
 - 부족 재료 추가 시트는 제출 중에는 뒤로가기/배경 탭/취소로 닫히지 않는다.
+- 부족 재료 행의 "구매"는 `Linking.openURL`로 외부 쇼핑 검색 페이지를 연다. 열기에 실패하면(열 수 있는 브라우저 없음 등) error TopToast "구매 페이지를 열지 못했어요. 잠시 후 다시 시도해주세요"를 띄운다.
 - 초기 로드 실패는 `ErrorScreen` 하나로만 알린다(Toast 없음). "다시 시도하기"는 같은 `id`로 상세를 다시 받고, "이전으로 돌아가기"와 헤더 뒤로가기는 `router.canGoBack()`이 false면(딥링크 직접 진입 등) `/(tabs)`로 replace한다.
 - "내 레시피에서 제거" `ConfirmModal`은 Android 뒤로가기로 닫을 수 있고, 제거 요청 중에는 `confirmLoading`으로 버튼과 뒤로가기를 막는다.
 
 조리 흐름:
 
 - `cooking-ready`: 상세와 보유 재료를 불러와 보유/부족 재료를 분리한다. `servings` param을 받을 수 있다.
+  - by-recipe 조회가 **실패했을 때만** 상세 DTO의 `isOwned === true` 항목으로 대체한다. 정상 `[]` 응답은 그대로 "보유 재료 없음"이다. `recipe-detail`의 `isOwned !== false` 폴백과 규칙이 다른 이유는 필드가 없는 응답을 보유로 단정하지 않기 위해서다.
 - `cooking-step`: 단계별 instructions를 보여주고, 시간 표현을 감지해 타이머를 제공한다.
 - `cooking-complete`: `completeCooking(recipeId)`로 조리 완료를 기록하고, 선택한 보유 식재료를 `deleteUserIngredients(ids)`로 삭제할 수 있다.
+  - by-recipe 조회가 실패하면 재료 목록 자리에 "보유 재료를 불러오지 못했어요" + 인라인 "다시 시도하기"를 보여준다. 인라인 재시도는 상세와 보유 재료를 함께 다시 받는다. 정상 0건이면 "이 레시피에 사용한 보유 재료가 없어요"다.
+- 세 화면의 로드 실패 `ErrorScreen`에는 "다시 시도하기"가 있다(`reloadKey` 패턴). 뒤로가기/닫기는 `router.canGoBack()`이 false면 `router.replace("/(tabs)")`로 나간다(`handleBack`). `cooking-step`의 "조리 단계를 불러오지 못했어요"(단계가 비어 있는 경우) 화면에는 재시도가 없다.
 
 조리 중단 확인(`cooking-ready`, `cooking-step`):
 
@@ -129,16 +149,17 @@ AI 추천 상세 흐름은 `docs/flows/recipe-recommendation.md`에 따로 정�
 
 확인된 핵심:
 
-- 추천 요청은 `generateAiRecipes()`가 담당한다.
-- 생성 timeout은 120초다.
+- 추천 요청은 `requestAiRecipeGeneration()`(`POST /api/v1/recipes/generate`, 접수만)이고, 결과는 `getAiRecipeResult()`(`GET /api/v1/recipes/result`)를 `utils/recipeResultPoller.ts`가 polling해 받는다(3초 간격, 요청당 15초, 전체 deadline 2분).
 - 결과는 `RecipeRecommendationContext`에서 24시간 AsyncStorage 캐시된다.
-- 스와이프에서 저장한 원본 `GeneratedRecipeDto`는 `saveRecipes()`로 벌크 저장한다.
+- 스와이프에서 저장한 원본 `GeneratedRecipeDto`는 `saveRecipes()`로 벌크 저장한다. 저장이 실패하면 선택을 보존한 채 재시도할 수 있고, 성공 직후 추천 캐시를 지운다(`clearPersistedCache()`).
 
 ## TODO / 확인 필요
 
 - AI 추천 생성 기준과 백엔드가 사용하는 식재료 범위.
 - `GeneratedRecipeDto`의 `calories`, `cookingTime` 문자열 포맷 확정.
-- `POST /api/v1/recipes` 저장의 중복/멱등 정책.
+- `POST /api/v1/recipes` 저장의 중복/멱등 정책. 프론트는 이제 저장 실패 시 같은 DTO 묶음을 다시 POST하므로, 클라이언트 타임아웃 뒤 재시도에서 중복 레시피가 생길 수 있다. 백엔드 확인 우선순위가 높다.
+- `RecipeDetailDto.requiredIngredients[].isOwned`가 항상 내려오는지. 없으면 `cooking-ready`의 by-recipe 실패 폴백은 전부 "없이 진행하는 재료"가 된다.
+- `GET /api/v1/recipes`가 필터 파라미터(조리법 등)를 지원하는지. 지원하면 공용 레시피의 클라이언트 필터를 서버로 옮길 수 있다.
 - 조리 완료가 서버에서 어떤 통계나 히스토리를 갱신하는지.
 - `POST /api/v1/recipes/{recipeId}/cook`의 멱등 여부. 서버는 성공했는데 응답만 유실되면 `cooking-complete` 재시도가 기록을 한 번 더 만들 수 있다(클라이언트는 성공 응답을 받은 뒤에만 재전송을 막는다).
 - `deleteUserIngredients(ids)`가 이미 삭제된 id를 포함할 때의 응답(전체 실패인지 무시인지). 전체 실패라면 `cooking-complete`에서 재시도가 계속 실패하므로 선택 해제/헤더 X 탈출구에 의존한다.

@@ -121,6 +121,7 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - `save-failed` 뷰의 "저장하지 않고 나가기"는 종료 모달(저장 실패용 문구)을 거쳐 버퍼를 비운 뒤 떠난다. 버퍼를 비우지 않으면 `beforeRemove` 안전망이 나가는 길에 다시 POST한다.
 - `beforeRemove` 안전망은 유지한다. 핸들러를 거치지 않는 이탈에서 버퍼가 남아 있으면 POST를 시도하지만, 이 경로의 실패는 화면이 이미 사라진 뒤라 toast만 뜨고 재시도 수단이 없다.
 - 안전망은 context 정리도 맡는다. 핸들러가 시작한 이탈(`leavingRef`)은 핸들러가 직접 정리하므로 건드리지 않는다. 핸들러를 거치지 않은 이탈이고 덱이 살아 있으면(`ready`/`swiping`) POST가 끝난 뒤, 이번 진입에서 고른 레시피가 저장됐으면 `finishSwiping()`으로 덱을 소비하고(같은 덱 재진입으로 인한 중복 저장 방지), 저장에 실패했거나 고른 것이 없으면 `releaseSwiping()`으로 `swiping` → `ready`만 되돌려 덱·캐시를 보존한다. status가 `swiping`에 남으면 추천 버튼이 앱 재시작 전까지 잠기기 때문이다. 생성 결과 대기(`loading`) 중의 이탈은 poller를 취소하지 않도록 손대지 않는다.
+- `swiping` 고착 복구는 이 안전망과 `releaseSwiping()`만 맡는다. 내 레시피 탭(`app/(tabs)/recipe.tsx`)은 `status === "swiping"`이면 추천 버튼을 비활성화할 뿐 별도 복구 로직이 없다.
 
 닫기(헤더 X)와 Android 뒤로가기:
 
