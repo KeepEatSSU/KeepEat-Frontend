@@ -38,6 +38,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Dimensions,
   Keyboard,
   Pressable,
@@ -594,6 +595,32 @@ export default function FridgeScreen() {
       if (!isAuthenticated) return;
       fetchFridgeData();
     }, [isAuthenticated, fetchFridgeData]),
+  );
+
+  // Android 하드웨어 뒤로가기 — 선택 모드나 검색이 열려 있으면 앱을 나가는 대신
+  // 그 상태부터 닫는다(선택 모드 → 검색 순). 탭 화면은 다른 탭이나 위에 push된
+  // 화면으로 옮겨도 mount된 채라, 그쪽의 뒤로가기를 가로채지 않도록 focus
+  // 동안에만 등록한다. 닫을 게 없으면 등록하지 않아 기본 동작에 맡긴다.
+  // 확인 모달·카테고리 시트는 Modal이 뒤로가기를 직접 받으므로 여기로 오지 않는다.
+  useFocusEffect(
+    useCallback(() => {
+      if (!selectMode && !searchOpen) return;
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        // 비우기 진행 중에는 끝나면 선택 모드가 알아서 풀린다 — 나가지만 않게 삼킨다.
+        if (isDeletingRef.current) return true;
+        if (selectMode) {
+          setSelectedIds(new Set());
+          setSelectMode(false);
+        } else {
+          setSearchQuery("");
+          setSearchOpen(false);
+          Keyboard.dismiss();
+          searchInputRef.current?.blur();
+        }
+        return true;
+      });
+      return () => sub.remove();
+    }, [selectMode, searchOpen]),
   );
 
   // Server-side search with 300ms debounce. Empty query → fall back to the
