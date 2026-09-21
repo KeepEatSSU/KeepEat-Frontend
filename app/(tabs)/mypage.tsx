@@ -19,8 +19,9 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { DeletePasswordModal } from "@/components/DeletePasswordModal";
 import { getErrorMessage, updateNotificationSetting } from "@/services/api";
 import { ensurePushTokenRegistered } from "@/services/pushNotifications";
-import { clearRecentIngredients } from "@/services/recentIngredients";
 import { createSubmitGuard } from "@/utils/submitGuard";
+import { openExternalUrl } from "@/utils/openExternalUrl";
+import { LEGAL_URLS } from "@/constants/config";
 import {
   Colors,
   Spacing,
@@ -30,6 +31,10 @@ import {
 } from "@/constants/theme";
 
 const SHOW_DELETE_ACCOUNT = true;
+
+// 미설정(또는 https가 아님)이면 null — 해당 행을 숨긴다.
+const TERMS_URL = LEGAL_URLS.termsOfService;
+const PRIVACY_POLICY_URL = LEGAL_URLS.privacyPolicy;
 
 export default function MyPageScreen() {
   const { user, logout, logoutAll, deleteAccount, setUserNotificationEnabled } =
@@ -58,6 +63,15 @@ export default function MyPageScreen() {
   const [googleConfirmVisible, setGoogleConfirmVisible] = useState(false);
   const [passwordModalVisible, setPasswordModalVisible] = useState(false);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const deleteSubmittingRef = useRef(false);
+  // LOCAL 탈퇴 실패 문구 — 비밀번호 모달 내부에 inline으로 표시한다(RN Modal
+  // 위로는 TopToast가 올라오지 못한다). 모달을 열 때/입력 변경 시 비운다.
+  const [deleteError, setDeleteError] = useState("");
+  // 로그아웃은 서버 응답(최대 API 타임아웃)을 기다린 뒤에야 화면이 바뀐다.
+  // 중복 호출 자체는 AuthContext가 in-flight promise로 합치므로 여기서는
+  // 진행 표시와 버튼 잠금만 맡는다.
+  const [logoutSubmitting, setLogoutSubmitting] = useState(false);
+  const legalLinkGuardRef = useRef(createSubmitGuard());
   const [logoutAllConfirmVisible, setLogoutAllConfirmVisible] = useState(false);
   const [logoutAllSubmitting, setLogoutAllSubmitting] = useState(false);
   const logoutAllSubmittingRef = useRef(false);
@@ -138,6 +152,9 @@ export default function MyPageScreen() {
   const serverNotifEnabled = user?.isNotificationEnabled ?? true;
   const notifDisplayValue = notifPending ?? serverNotifEnabled;
 
+  // 로그아웃/모든 기기 로그아웃 진행 중 — 세션을 끝내는 버튼들을 함께 잠근다.
+  const sessionEnding = logoutSubmitting || logoutAllSubmitting;
+
   const handleNotificationSettingToggle = (next: boolean) =>
     notifGuardRef.current(async () => {
       setNotifPending(next); // 낙관적 즉시 반영
@@ -158,13 +175,31 @@ export default function MyPageScreen() {
       }
     });
 
+  // 약관/개인정보처리방침 — 인앱 브라우저로 연다. 가드는 연타로 브라우저
+  // 세션이 겹쳐 열리는 것을 막는다(iOS는 브라우저를 닫을 때까지 resolve 안 됨).
+  const handleOpenLegalUrl = (url: string) =>
+    legalLinkGuardRef.current(async () => {
+      const opened = await openExternalUrl(url);
+      if (!opened) {
+        showTopToast({
+          message: "페이지를 열 수 없어요. 잠시 후 다시 시도해 주세요.",
+          variant: "error",
+          dedupeKey: "mypage:legal-link-error",
+        });
+      }
+    });
+
   const handleLogout = async () => {
+    if (logoutSubmitting) return;
+    setLogoutSubmitting(true);
     // 로그아웃은 즉시 로그인 화면으로 전환되므로 toast는 보일 시간이
     // 없음 + 토큰은 이미 정리됨. unhandled rejection만 막는 best-effort.
     try {
       await logout();
     } catch (e) {
       console.warn("[logout]", e);
+    } finally {
+      setLogoutSubmitting(false);
     }
   };
 
@@ -200,47 +235,52 @@ export default function MyPageScreen() {
     if (isSocialAccount) {
       setGoogleConfirmVisible(true);
     } else {
+      setDeleteError("");
       setPasswordModalVisible(true);
     }
   };
 
-  const finishDeleteSuccess = async () => {
-    // Local caches that don't belong to the next user. Token clearing +
-    // setUser(null) is already handled inside deleteAccount.
-    await clearRecentIngredients();
+  const finishDeleteSuccess = () => {
+    // Token clearing + setUser(null) + 사용자별 로컬 캐시(최근 검색 등) 정리는
+    // deleteAccount → AuthContext.clearLocalSession 경로가 이미 처리한다.
     showTopToast({ message: "탈퇴가 완료되었어요", variant: "success" });
   };
 
   const handleDeleteGoogleConfirm = async () => {
-    if (deleteSubmitting) return;
+    if (deleteSubmittingRef.current) return;
+    deleteSubmittingRef.current = true;
     setDeleteSubmitting(true);
     try {
       await deleteAccount();
       setGoogleConfirmVisible(false);
-      await finishDeleteSuccess();
+      finishDeleteSuccess();
     } catch (err) {
+      // 모달을 먼저 닫는다 — 떠 있는 RN Modal 스크림 뒤로 토스트가 깔린다.
+      setGoogleConfirmVisible(false);
       showTopToast({
         message: getErrorMessage(err, "탈퇴에 실패했어요"),
         variant: "error",
       });
     } finally {
+      deleteSubmittingRef.current = false;
       setDeleteSubmitting(false);
     }
   };
 
   const handleDeleteLocalConfirm = async (password: string) => {
-    if (deleteSubmitting) return;
+    if (deleteSubmittingRef.current) return;
+    deleteSubmittingRef.current = true;
     setDeleteSubmitting(true);
+    setDeleteError("");
     try {
       await deleteAccount(password);
       setPasswordModalVisible(false);
-      await finishDeleteSuccess();
+      finishDeleteSuccess();
     } catch (err) {
-      showTopToast({
-        message: getErrorMessage(err, "탈퇴에 실패했어요"),
-        variant: "error",
-      });
+      // 모달은 열어둔 채 입력칸 아래에 표시 — 비밀번호를 고쳐 바로 재시도.
+      setDeleteError(getErrorMessage(err, "탈퇴에 실패했어요"));
     } finally {
+      deleteSubmittingRef.current = false;
       setDeleteSubmitting(false);
     }
   };
@@ -363,34 +403,84 @@ export default function MyPageScreen() {
               </Pressable>
             </>
           )}
+
+          {/* 이용약관 / 개인정보처리방침 — 스토어 심사가 요구하는 앱 내 링크.
+              URL이 설정되지 않은 빌드(local/demo)에서는 깨진 링크 대신 행을 숨긴다. */}
+          {TERMS_URL != null && (
+            <>
+              <View style={styles.divider} />
+              <Pressable
+                onPress={() => handleOpenLegalUrl(TERMS_URL)}
+                testID="mypage.terms.link"
+                accessibilityRole="link"
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.menuLabel}>이용약관</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={Colors.outline}
+                />
+              </Pressable>
+            </>
+          )}
+          {PRIVACY_POLICY_URL != null && (
+            <>
+              <View style={styles.divider} />
+              <Pressable
+                onPress={() => handleOpenLegalUrl(PRIVACY_POLICY_URL)}
+                testID="mypage.privacy-policy.link"
+                accessibilityRole="link"
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.menuLabel}>개인정보처리방침</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={Colors.outline}
+                />
+              </Pressable>
+            </>
+          )}
         </View>
 
         {/* 로그아웃 */}
         <Pressable
           onPress={handleLogout}
-          disabled={logoutAllSubmitting}
+          disabled={sessionEnding}
           testID="mypage.logout-button"
           accessibilityRole="button"
-          accessibilityState={{ disabled: logoutAllSubmitting }}
+          accessibilityLabel="로그아웃"
+          accessibilityState={{ disabled: sessionEnding, busy: logoutSubmitting }}
           style={({ pressed }) => [
             styles.logoutBtn,
-            logoutAllSubmitting && styles.buttonDisabled,
-            pressed && !logoutAllSubmitting && { opacity: 0.7 },
+            sessionEnding && styles.buttonDisabled,
+            pressed && !sessionEnding && { opacity: 0.7 },
           ]}
         >
-          <Text style={styles.logoutText}>로그아웃</Text>
+          {logoutSubmitting ? (
+            <ActivityIndicator color={Colors.onSurface} />
+          ) : (
+            <Text style={styles.logoutText}>로그아웃</Text>
+          )}
         </Pressable>
 
         <Pressable
           onPress={() => setLogoutAllConfirmVisible(true)}
-          disabled={logoutAllSubmitting}
+          disabled={sessionEnding}
           accessibilityRole="button"
           accessibilityLabel="모든 기기에서 로그아웃"
-          accessibilityState={{ disabled: logoutAllSubmitting }}
+          accessibilityState={{ disabled: sessionEnding }}
           style={({ pressed }) => [
             styles.logoutAllBtn,
-            logoutAllSubmitting && styles.buttonDisabled,
-            pressed && !logoutAllSubmitting && { opacity: 0.7 },
+            sessionEnding && styles.buttonDisabled,
+            pressed && !sessionEnding && { opacity: 0.7 },
           ]}
         >
           {logoutAllSubmitting ? (
@@ -404,6 +494,7 @@ export default function MyPageScreen() {
         {SHOW_DELETE_ACCOUNT && (
           <Pressable
             onPress={handleDeleteAccountStart}
+            disabled={sessionEnding}
             style={({ pressed }) => [
               styles.deleteBtn,
               pressed && { opacity: 0.5 },
@@ -423,6 +514,7 @@ export default function MyPageScreen() {
         destructive
         onConfirm={handleLogoutAllConfirm}
         onCancel={() => setLogoutAllConfirmVisible(false)}
+        onRequestClose={() => setLogoutAllConfirmVisible(false)}
       />
 
       <ConfirmModal
@@ -436,11 +528,17 @@ export default function MyPageScreen() {
         destructive
         onConfirm={handleDeleteGoogleConfirm}
         onCancel={() => setGoogleConfirmVisible(false)}
+        // 탈퇴 요청 중에는 버튼·뒤로가기 모두 잠긴다(ConfirmModal이 처리) —
+        // "취소했는데 계정이 삭제되는" 경로를 막는다.
+        onRequestClose={() => setGoogleConfirmVisible(false)}
+        confirmLoading={deleteSubmitting}
       />
 
       <DeletePasswordModal
         visible={passwordModalVisible}
         submitting={deleteSubmitting}
+        errorMessage={deleteError}
+        onPasswordChange={() => setDeleteError("")}
         onConfirm={handleDeleteLocalConfirm}
         onCancel={() => setPasswordModalVisible(false)}
       />

@@ -29,8 +29,16 @@
 - `setUserNotificationEnabled(enabled)`
 - `logout()`
 - `logoutAll()`
-- `endLocalSession()` — 네트워크 없이 토큰·푸시 등록 상태·`user`만 비운다. 서버 세션이 이미 사라진 경우(비밀번호 변경 204)에 쓴다.
+- `endLocalSession()` — 네트워크 없이 로컬 세션(아래 "로컬 세션 정리")만 비운다. 서버 세션이 이미 사라진 경우(비밀번호 변경 204)에 쓴다.
 - `deleteAccount(password?)`
+
+### 로컬 세션 정리
+
+`AuthContext.clearLocalSession()`이 로그아웃, 모든 기기 로그아웃, 탈퇴 완료, 강제 로그아웃(logout event), `endLocalSession()`, `abandonBootSession()`의 공통 경로다. `Promise.allSettled`로 아래를 함께 비운 뒤 `user`를 null로 만든다. 하나가 실패해도 로그아웃은 막지 않는다.
+
+- 토큰(`tokenStorage.clearTokens()`)
+- 푸시 등록 기록(`clearPushTokenRegistrationState()`)
+- 식재료 선택기 최근 검색 캐시(`clearRecentIngredients()`) — 키가 사용자별로 나뉘어 있지 않아 다음 로그인 사용자에게 보이지 않게 한다. 같은 사용자가 다시 로그인해도 최근 검색은 비어 있다.
 
 ### 앱 부팅
 
@@ -104,6 +112,13 @@
 - 비밀번호 길이/복잡도/일치 여부를 클라이언트에서 검사한다.
 - `signUp(email, password, nickname)` 호출 후 성공 시 `/(tabs)`로 이동한다.
 
+`AuthContext.signUp()`은 가입(`POST signup`) → 자동 로그인(`login` → `/me`) 순서로 진행한다. 가입은 성공했는데 자동 로그인 단계만 실패한 경우:
+
+- 에러는 그대로 throw한다. 화면은 기존처럼 `getErrorMessage` 문구(네트워크/타임아웃/5xx 공용 안내 등)를 inline으로 보여준다.
+- 가입이 끝난 `email + password`를 메모리에만 기억해 둔다. 같은 입력으로 `signUp()`이 다시 불리면 가입 요청을 건너뛰고 자동 로그인만 재시도한다 — 다시 가입을 보내면 서버가 중복 이메일로 거절해 사용자가 가입 화면에서 막히기 때문이다. 이때 닉네임은 첫 가입 요청의 값이 유지된다.
+- 로그인은 성공하고 `/me`만 실패했다면 이미 저장된 토큰을 지운다. 비인증 화면에 남은 채 stale Bearer가 다음 로그인 요청에 붙지 않게 하기 위해서다.
+- 기억은 어느 경로로든 인증에 성공하면(`login`/`loginWithTokens`/`signUp`) 비우고, 앱을 재시작하면 사라진다. 재시작 뒤 같은 이메일로 다시 가입을 시도하면 서버의 중복 이메일 안내가 그대로 보인다.
+
 ## Google OAuth
 
 `services/googleAuth.ts`:
@@ -123,9 +138,24 @@
 - 사용자 표시명은 nickname, 이메일 local-part 순으로 fallback한다.
 - provider가 `google`이면 Google 계정으로 표시한다.
 - 알림 행은 서버 설정이 아니라 OS 권한 상태를 반영한다.
-- 로그아웃은 `AuthContext.logout()`을 호출한다.
+- 설정 카드의 "이용약관" / "개인정보처리방침" 행은 `utils/openExternalUrl.ts`의 `openExternalUrl(LEGAL_URLS.*)`로 인앱 브라우저를 연다. `constants/config.ts`의 `LEGAL_URLS` 값이 null(미설정 또는 https 아님)이면 해당 행을 숨긴다. 열지 못하면 error TopToast를 띄운다. 연타는 submit guard로 막는다.
+- 로그아웃은 `AuthContext.logout()`을 호출한다. 서버 응답을 기다리는 동안 버튼에 스피너를 보여주고, 로그아웃/모든 기기 로그아웃/회원 탈퇴 버튼을 함께 잠근다(중복 호출 자체는 `AuthContext`가 in-flight promise로 합친다).
+- 모든 기기 로그아웃은 확인 모달(`ConfirmModal`, Android 뒤로가기로 닫힘) 후 `AuthContext.logoutAll()`을 호출한다.
 - 탈퇴는 provider에 따라 Google 확인 모달 또는 LOCAL 비밀번호 모달을 사용한다.
-- 탈퇴 성공 후 최근 검색 캐시를 삭제한다.
+  - Google: `ConfirmModal`에 `confirmLoading`을 연결해 요청 중에는 두 버튼과 Android 뒤로가기가 모두 잠긴다. 실패하면 모달을 먼저 닫고 error TopToast를 띄운다(RN `Modal` 스크림 위로는 TopToast가 올라오지 못한다).
+  - LOCAL: `components/DeletePasswordModal.tsx`. 실패 문구(비밀번호 오류 등)는 토스트가 아니라 모달 안 입력칸 아래에 inline으로 보여준다. 에러 state는 마이페이지 소유이며 모달을 열 때와 비밀번호 입력이 바뀔 때 비운다. 제출 중에는 취소 버튼과 Android 뒤로가기 모두 모달을 닫지 않는다.
+- 탈퇴 성공 후의 로컬 정리(토큰, 푸시 등록 기록, 최근 검색 캐시)는 `deleteAccount` 성공 시 발생하는 logout event → `clearLocalSession()`이 맡는다. 화면은 성공 토스트만 띄운다.
+
+### 세션 종료와 push token
+
+| 경로 | 서버 push token 해제 |
+| --- | --- |
+| `logout()` | `/logout` body의 `deviceToken`으로 전달한다. 서버 로그아웃은 best-effort이며 실패해도 로컬 세션은 정리한다. |
+| `logoutAll()` | `logout-all` 호출 **전에** `clearPushTokenOnServer()`로 이 기기 token을 명시적으로 해제한다. `logout-all`이 실패하면 세션이 남으므로 같은 user로 `ensurePushTokenRegistered()`를 다시 불러 되돌린다. |
+| `deleteAccount()` | 탈퇴 요청 **전에** `clearPushTokenOnServer()`로 해제한다(세션이 살아 있어야 DELETE가 인증된다). 탈퇴가 거절되면(비밀번호 오류·네트워크) 같은 user로 `ensurePushTokenRegistered()`를 다시 불러 되돌린다. 세션 만료가 원인이면 토큰이 이미 없어 재등록은 조용히 skip된다. |
+| 강제 로그아웃(세션 만료), access token이 만료된 상태의 `logout()` | 클라이언트에서 해제하지 않는다 — 인증된 DELETE를 보낼 세션이 없다. 아래 TODO 참고. |
+
+`clearPushTokenOnServer()`는 `getExpoPushTokenForLogout()`과 같은 가드 아래에서 token을 읽는다. token 조회가 일으킨 네이티브 token 이벤트가 끝나가는 세션을 다시 등록하지 않게 하기 위해서다. 같은 이유로 logout/logoutAll/탈퇴 진행 중에는 token refresh 이벤트에 의한 재등록도 건너뛴다.
 
 `app/change-password.tsx`:
 
@@ -164,3 +194,17 @@
   뜬다. 의도된 동작인지 확인 필요.
 - 5xx에서 서버가 의도적으로 내려주는 한국어 안내가 있는지. 있다면 `getErrorMessage`가
   공용 서버 오류 문구로 덮는다.
+- 세션 종료 시 서버의 push token 처리 (백엔드 확인 필요, 클라이언트는 추측하지 않는다):
+  - `logout-all`이 해당 유저의 Expo push token을 모두 삭제하는지. 삭제한다면 `logoutAll()`의
+    사전 해제(`clearPushTokenOnServer()`)는 중복이지만 무해하다.
+  - 회원 탈퇴가 push token을 cascade 삭제하는지. 확인되면 `deleteAccount()`의 사전 해제를
+    없애 "탈퇴 실패 시 재등록" 복구 경로 자체를 제거할 수 있다.
+  - `/api/users/logout`이 access token 없이 `refreshToken + deviceToken`만으로 처리되는지.
+    logout은 refresh 제외 경로라 access token이 만료된 상태에서는 401로 끝나고 클라이언트가
+    이를 삼킨다 — 이때 `deviceToken` 해제가 반영되는지 알 수 없다.
+  - 같은 Expo push token이 다른 유저로 등록될 때 이전 유저 매핑이 제거되는지. 강제
+    로그아웃(세션 만료)은 서버 token 해제 없이 끝나므로, 제거되지 않으면 다음 사용자가
+    로그인하기 전까지 이전 사용자의 푸시가 이 기기에 올 수 있다.
+- 회원가입 직후 자동 로그인이 실패하고 사용자가 재시도 없이 앱을 종료하면, 다음 가입 시도는
+  서버의 중복 이메일 안내로 끝난다. 가입 화면에서 "이미 가입됐어요, 로그인해 주세요"로
+  안내할지는 `app/signup-profile.tsx` 쪽 결정이 필요하다.

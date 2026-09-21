@@ -6,12 +6,14 @@ export const __mock = {
   permissionStatus: "undetermined",
   token: "ExponentPushToken[harness]",
   tokenError: null, // set to an Error to make getExpoPushTokenAsync throw
+  tokenHangs: false, // true: getExpoPushTokenAsync never settles (captive portal)
   channelCalls: [],
   tokenListeners: new Set(),
   reset() {
     this.permissionStatus = "undetermined";
     this.token = "ExponentPushToken[harness]";
     this.tokenError = null;
+    this.tokenHangs = false;
     this.channelCalls = [];
     this.tokenListeners.clear();
   },
@@ -30,6 +32,7 @@ export async function setNotificationChannelAsync(id, config) {
 }
 
 export async function getExpoPushTokenAsync() {
+  if (__mock.tokenHangs) return new Promise(() => {});
   if (__mock.tokenError) throw __mock.tokenError;
   return { data: __mock.token };
 }

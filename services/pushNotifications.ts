@@ -133,17 +133,38 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
   }
 }
 
+// Logout / logout-all / account deletion wait on this lookup with their buttons
+// locked. On a network that connects but never answers (captive portal) Expo's
+// token service can hang until the OS socket timeout, so bound the wait: server
+// deregistration is best-effort, ending the local session is not.
+const LOGOUT_TOKEN_LOOKUP_TIMEOUT_MS = 5_000;
+
 /**
  * Reads the token for the logout request without letting that explicit lookup
  * feed back through the native token listener and re-register the ending
  * session. Normal token-change events remain enabled outside this short scope.
+ * Resolves null when the lookup does not finish within the timeout.
  */
 export async function getExpoPushTokenForLogout(): Promise<string | null> {
   logoutTokenLookupDepth += 1;
-  try {
-    return await registerForPushNotificationsAsync();
-  } finally {
+  // The depth guard must cover the real lookup, not just the bounded wait —
+  // a token event from a lookup that outlives the timeout must still be ignored.
+  const lookup = registerForPushNotificationsAsync().finally(() => {
     logoutTokenLookupDepth -= 1;
+  });
+  // A rejection that lands after the timeout won has nobody left to handle it.
+  lookup.catch(() => undefined);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      lookup,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), LOGOUT_TOKEN_LOOKUP_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -256,13 +277,18 @@ export function subscribeToPushTokenChanges(
 }
 
 /**
- * 로그아웃/회원탈퇴 직전 호출 — 같은 토큰을 서버에서 deregister.
+ * 모든 기기 로그아웃/회원탈퇴 직전 호출 — 같은 토큰을 서버에서 deregister.
  * **반드시 토큰 클리어 전에 호출**해야 Bearer 헤더가 살아있는 상태에서
  * DELETE가 인증된다. 실패해도 로그아웃 흐름은 계속.
+ *
+ * 로컬 등록 기록도 함께 지우므로, 뒤이은 로그아웃/탈퇴 요청이 실패해 세션이
+ * 남는 경우 호출부가 `ensurePushTokenRegistered(userId)`로 되돌려야 한다.
  */
 export async function clearPushTokenOnServer(): Promise<void> {
   try {
-    const token = await registerForPushNotificationsAsync();
+    // 조회 자체가 네이티브 토큰 이벤트를 일으켜 끝나가는 세션을 재등록하지
+    // 않도록, logout과 같은 가드 아래에서 토큰을 읽는다.
+    const token = await getExpoPushTokenForLogout();
     if (token) await deletePushToken(token);
   } catch (error) {
     console.warn(

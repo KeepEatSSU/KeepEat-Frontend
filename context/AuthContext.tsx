@@ -42,6 +42,7 @@ import {
   getExpoPushTokenForLogout,
   subscribeToPushTokenChanges,
 } from "@/services/pushNotifications";
+import { clearRecentIngredients } from "@/services/recentIngredients";
 import { DEV_BYPASS_AUTH } from "@/constants/config";
 import { MOCK_JWT, MOCK_USER } from "@/mocks/devAuth";
 
@@ -146,12 +147,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logoutInFlightRef = useRef<Promise<void> | null>(null);
   const logoutAllInFlightRef = useRef<Promise<void> | null>(null);
   const accountDeletionInFlightRef = useRef(false);
+  // 가입(apiSignUp)은 성공했는데 뒤이은 자동 로그인이 실패한 계정. 같은 입력으로
+  // signUp()이 다시 불리면 가입 요청을 건너뛴다 — 다시 보내면 서버가 중복
+  // 이메일로 거절해, 이미 만들어진 계정의 주인이 가입 화면에서 막힌다.
+  // 메모리에만 두고, 어느 경로로든 인증에 성공하면 비운다.
+  const signedUpAwaitingLoginRef = useRef<{
+    email: string;
+    password: string;
+  } | null>(null);
   const authenticatedUserId = user?.id;
 
   const clearLocalSession = useCallback(async (): Promise<void> => {
     await Promise.allSettled([
       tokenStorage.clearTokens(),
       clearPushTokenRegistrationState(),
+      // 최근 검색 캐시는 사용자 구분 없는 키라 다음 로그인 사용자에게 보인다.
+      clearRecentIngredients(),
     ]);
     if (mountedRef.current) setUser(null);
   }, []);
@@ -287,7 +298,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         BYPASS_ACTIVE ||
         authenticatedUserId == null ||
         logoutInFlightRef.current != null ||
-        logoutAllInFlightRef.current != null
+        logoutAllInFlightRef.current != null ||
+        accountDeletionInFlightRef.current
       ) {
         return;
       }
@@ -318,6 +330,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await apiLogin(email, password);
     const me = await getMyInfo();
+    signedUpAwaitingLoginRef.current = null;
     setUser(me);
     // Best-effort push-token registration. Fire-and-forget so it can't
     // delay the login UI; failures are swallowed inside the wrapper.
@@ -335,6 +348,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Mirror the post-login flow of `login()`: persist → fetch /me → setUser.
       await tokenStorage.setTokens(accessToken, refreshToken);
       const me = await getMyInfo();
+      signedUpAwaitingLoginRef.current = null;
       setUser(me);
       void ensurePushTokenRegistered(me.id);
     },
@@ -348,10 +362,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(MOCK_USER);
         return;
       }
-      await apiSignUp(email, password, nickname);
+      // 직전 시도에서 가입까지는 끝난 계정이면 자동 로그인 단계만 다시 한다.
+      // 닉네임은 비교하지 않는다 — 계정은 첫 요청의 닉네임으로 이미 만들어졌다.
+      const awaitingLogin = signedUpAwaitingLoginRef.current;
+      const alreadySignedUp =
+        awaitingLogin?.email === email && awaitingLogin.password === password;
+      if (!alreadySignedUp) {
+        await apiSignUp(email, password, nickname);
+        signedUpAwaitingLoginRef.current = { email, password };
+      }
       // Auto-login with the credentials we just used.
-      await apiLogin(email, password);
-      const me = await getMyInfo();
+      let me: UserInfo;
+      try {
+        await apiLogin(email, password);
+        me = await getMyInfo();
+      } catch (error) {
+        // 계정은 이미 만들어졌다. 에러는 그대로 던져 호출부의 기존 표시
+        // (getErrorMessage)를 유지하고, 사용자가 같은 입력으로 다시 제출하면
+        // 위 분기가 가입을 건너뛰고 로그인만 재시도한다.
+        // apiLogin은 성공하고 /me만 실패했다면 토큰이 이미 저장돼 있다 —
+        // 비인증 화면에 남는데 Bearer가 다음 로그인 요청에 붙지 않도록 지운다.
+        try {
+          await tokenStorage.clearTokens();
+        } catch {
+          // Best-effort — the original failure is what the caller needs.
+        }
+        throw error;
+      }
+      signedUpAwaitingLoginRef.current = null;
       setUser(me);
       void ensurePushTokenRegistered(me.id);
     },
@@ -410,7 +448,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const operation = (async () => {
       if (!BYPASS_ACTIVE) {
-        await apiLogoutAll();
+        // 이 기기의 push token은 세션이 살아 있는 동안에만 서버에서 해제할 수
+        // 있다. logout-all이 서버에서 push token까지 지우는지는 확인되지 않아
+        // (docs/product/auth.md TODO) deleteAccount처럼 명시적으로 먼저 해제한다.
+        await clearPushTokenOnServer();
+        try {
+          await apiLogoutAll();
+        } catch (error) {
+          // 실패하면 로그인 상태로 남는다 — 위에서 해제한 push token을 되돌린다.
+          // 세션 만료가 원인이면 토큰이 이미 없어 wrapper가 조용히 skip한다.
+          if (authenticatedUserId != null) {
+            void ensurePushTokenRegistered(authenticatedUserId);
+          }
+          throw error;
+        }
       }
       await clearLocalSession();
     })();
@@ -422,30 +473,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     logoutAllInFlightRef.current = tracked;
     return tracked;
-  }, [clearLocalSession]);
+  }, [clearLocalSession, authenticatedUserId]);
 
-  const deleteAccount = useCallback(async (password?: string) => {
-    if (BYPASS_ACTIVE) {
-      await tokenStorage.clearTokens();
-      setUser(null);
-      return;
-    }
-    accountDeletionInFlightRef.current = true;
-    try {
-      // Same ordering rule as logout — deregister the push token while the
-      // session is still authenticated. Backend may also cascade-clean on
-      // user deletion, but doing it explicitly avoids relying on that detail.
-      await clearPushTokenOnServer();
-      // api.deleteAccount throws on failure (e.g. wrong password) without
-      // touching tokens — we let the caller surface a toast. On success it
-      // already cleared tokens + emitted the logout event; setUser(null)
-      // here is an explicit belt-and-suspenders against any timing gap.
-      await apiDeleteAccount(password);
-      setUser(null);
-    } finally {
-      accountDeletionInFlightRef.current = false;
-    }
-  }, []);
+  const deleteAccount = useCallback(
+    async (password?: string) => {
+      if (BYPASS_ACTIVE) {
+        await tokenStorage.clearTokens();
+        setUser(null);
+        return;
+      }
+      accountDeletionInFlightRef.current = true;
+      try {
+        // Same ordering rule as logout — deregister the push token while the
+        // session is still authenticated. Backend may also cascade-clean on
+        // user deletion, but doing it explicitly avoids relying on that detail.
+        await clearPushTokenOnServer();
+        // api.deleteAccount throws on failure (e.g. wrong password) without
+        // touching tokens — we let the caller surface the error. On success it
+        // already cleared tokens + emitted the logout event; setUser(null)
+        // here is an explicit belt-and-suspenders against any timing gap.
+        try {
+          await apiDeleteAccount(password);
+        } catch (error) {
+          // 탈퇴가 거절되면(비밀번호 오류·네트워크) 세션은 그대로인데 push
+          // token은 위에서 이미 해제됐다. 다음 부팅/refresh까지 푸시가 조용히
+          // 끊기지 않도록 바로 재등록한다. 세션 만료가 원인이면 토큰이 이미
+          // 없어 wrapper가 조용히 skip한다.
+          if (authenticatedUserId != null) {
+            void ensurePushTokenRegistered(authenticatedUserId);
+          }
+          throw error;
+        }
+        setUser(null);
+      } finally {
+        accountDeletionInFlightRef.current = false;
+      }
+    },
+    [authenticatedUserId],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({

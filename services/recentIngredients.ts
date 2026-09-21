@@ -5,6 +5,10 @@
  * across sessions. Not security-sensitive (no tokens, no PII), so we
  * use AsyncStorage instead of expo-secure-store.
  *
+ * The key is not scoped per user, so `AuthContext.clearLocalSession` clears
+ * it whenever the local session ends (logout, forced logout, account
+ * deletion) — the next account on this device must not see these entries.
+ *
  * Usage:
  *   const recents = await getRecentIngredients();
  *   await pushRecentIngredient({ id: 42, name: "양파" });

@@ -5,6 +5,11 @@
  * 처리한다. 비밀번호가 비어있으면 제출 버튼이 비활성, 제출 중에는
  * ActivityIndicator로 중복 클릭을 막는다. ConfirmModal과 같은 톤(destructive)
  * 으로 일관된 위험 시그널을 유지.
+ *
+ * 실패 문구는 `errorMessage`로 받아 입력칸 아래에 inline으로 보여준다 — RN
+ * <Modal>은 별도 네이티브 윈도우라 루트의 TopToast가 스크림 뒤에 깔린다.
+ * 에러 state는 부모 소유: 모달을 열 때와 `onPasswordChange`에서 비워야 이전
+ * 시도의 에러가 남지 않는다.
  */
 
 import { useEffect, useState } from "react";
@@ -32,6 +37,10 @@ import {
 interface DeletePasswordModalProps {
   visible: boolean;
   submitting: boolean;
+  /** 입력칸 아래 inline 에러. 비어 있으면 표시하지 않는다. */
+  errorMessage?: string;
+  /** 비밀번호 입력이 바뀔 때 — 부모가 errorMessage를 비우는 용도. */
+  onPasswordChange?: () => void;
   onConfirm: (password: string) => void;
   onCancel: () => void;
 }
@@ -39,6 +48,8 @@ interface DeletePasswordModalProps {
 export function DeletePasswordModal({
   visible,
   submitting,
+  errorMessage,
+  onPasswordChange,
   onConfirm,
   onCancel,
 }: DeletePasswordModalProps) {
@@ -55,6 +66,7 @@ export function DeletePasswordModal({
   }, [visible]);
 
   const canSubmit = password.length > 0 && !submitting;
+  const hasError = errorMessage != null && errorMessage !== "";
 
   return (
     <Modal
@@ -62,7 +74,10 @@ export function DeletePasswordModal({
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={onCancel}
+      onRequestClose={() => {
+        // 제출 중에는 Android 뒤로가기로도 닫히지 않게 — 취소 버튼과 동일.
+        if (!submitting) onCancel();
+      }}
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
@@ -75,10 +90,13 @@ export function DeletePasswordModal({
             비밀번호를 입력하면 모든 데이터가 삭제돼요.
           </Text>
 
-          <View style={styles.inputRow}>
+          <View style={[styles.inputRow, hasError && styles.inputRowError]}>
             <TextInput
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                onPasswordChange?.();
+              }}
               placeholder="비밀번호"
               placeholderTextColor={Colors.outline}
               secureTextEntry={!showPassword}
@@ -101,6 +119,11 @@ export function DeletePasswordModal({
               />
             </Pressable>
           </View>
+          {hasError && (
+            <Text style={styles.errorText} accessibilityLiveRegion="polite">
+              {errorMessage}
+            </Text>
+          )}
 
           <View style={styles.buttonRow}>
             <Pressable
@@ -181,6 +204,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
     marginBottom: Spacing.xl,
+  },
+  // 에러 문구가 inputRow의 하단 여백 안으로 들어오도록 간격을 나눈다.
+  inputRowError: {
+    marginBottom: Spacing.sm,
+  },
+  errorText: {
+    fontSize: FontSize.labelSm,
+    fontWeight: FontWeight.medium,
+    color: Colors.error,
+    marginBottom: Spacing.base,
   },
   input: {
     flex: 1,

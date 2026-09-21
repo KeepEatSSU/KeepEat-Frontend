@@ -10,14 +10,17 @@
 // 를 고정한다. __DEV__ 는 setup.mjs 가 false 로 둔 그대로 둔다 — release
 // 침묵 회귀를 그대로 재현하기 위해서다.
 
-import test, { afterEach, beforeEach } from "node:test";
+import test, { afterEach, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { __mock as notificationsMock } from "expo-notifications";
 import { __mock as constantsMock } from "expo-constants";
 import {
+  clearPushTokenOnServer,
   clearPushTokenRegistrationState,
   ensurePushTokenRegistered,
+  getExpoPushTokenForLogout,
+  subscribeToPushTokenChanges,
 } from "@/services/pushNotifications";
 import { tokenStorage } from "@/services/tokenStorage";
 import { installTransport, seedSession } from "./support/transport.mjs";
@@ -189,4 +192,126 @@ test("서버 등록 실패는 삼키되 status를 로그로 남기고, 기록을
   assert.equal(t.attemptsFor(TOKEN_PATH).length, 2);
   const state = JSON.parse(await AsyncStorage.getItem(REGISTRATION_STATE_KEY));
   assert.equal(state.userId, "3");
+});
+
+// ── clearPushTokenOnServer — 모든 기기 로그아웃/회원탈퇴 직전의 사전 해제 ──
+// AuthContext는 뒤이은 logout-all/탈퇴 요청이 실패하면 같은 user로
+// ensurePushTokenRegistered를 다시 불러 되돌린다. 그 복구가 성립하려면 사전
+// 해제가 (1) 로컬 등록 기록까지 지우고 (2) 해제 도중 스스로 재등록을 일으키지
+// 않아야 한다.
+
+test("clearPushTokenOnServer: 토큰을 DELETE하고 로컬 기록을 지워, 이후 같은 user의 재등록(실패 복구)이 다시 POST된다", async () => {
+  const t = install({
+    routes: { [TOKEN_PATH]: () => ({ status: 200, data: {} }) },
+  });
+  notificationsMock.permissionStatus = "granted";
+  await ensurePushTokenRegistered(3);
+
+  await clearPushTokenOnServer();
+
+  const deletes = t.attemptsFor(TOKEN_PATH).filter((a) => a.method === "DELETE");
+  assert.equal(deletes.length, 1);
+  assert.deepEqual(JSON.parse(deletes[0].data), {
+    token: notificationsMock.token,
+  });
+  assert.equal(await AsyncStorage.getItem(REGISTRATION_STATE_KEY), null);
+
+  // 탈퇴/logout-all 실패 후 AuthContext가 호출하는 복구 경로.
+  await ensurePushTokenRegistered(3);
+  const posts = t.attemptsFor(TOKEN_PATH).filter((a) => a.method === "POST");
+  assert.equal(posts.length, 2);
+  const state = JSON.parse(await AsyncStorage.getItem(REGISTRATION_STATE_KEY));
+  assert.equal(state.userId, "3");
+});
+
+test("clearPushTokenOnServer: 서버 DELETE가 실패해도 throw하지 않고 로컬 기록은 지운다", async () => {
+  const t = install({
+    routes: {
+      [TOKEN_PATH]: () => ({ status: 200, data: {} }),
+    },
+  });
+  notificationsMock.permissionStatus = "granted";
+  await ensurePushTokenRegistered(3);
+  t.dispose();
+  const failing = install({
+    routes: { [TOKEN_PATH]: () => ({ networkError: "ERR_NETWORK" }) },
+  });
+
+  await clearPushTokenOnServer();
+
+  assert.equal(failing.attemptsFor(TOKEN_PATH).length, 1);
+  assert.equal(pushLogsOf(/server deregistration failed/).length, 1);
+  assert.equal(await AsyncStorage.getItem(REGISTRATION_STATE_KEY), null);
+});
+
+test("clearPushTokenOnServer: 토큰 조회 중 발생한 네이티브 토큰 이벤트는 끝나가는 세션을 재등록하지 않는다", async () => {
+  const t = install({
+    routes: { [TOKEN_PATH]: () => ({ status: 200, data: {} }) },
+  });
+  const unsubscribe = subscribeToPushTokenChanges(3);
+  // 권한 조회 시점(= 토큰 조회 진행 중)에 네이티브 토큰 이벤트를 흉내낸다.
+  // setter는 다음 테스트의 reset()이 평범한 data property로 되돌릴 수 있게 둔다.
+  Object.defineProperty(notificationsMock, "permissionStatus", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      for (const listener of notificationsMock.tokenListeners) {
+        listener({ data: notificationsMock.token });
+      }
+      return "granted";
+    },
+    set(value) {
+      Object.defineProperty(notificationsMock, "permissionStatus", {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value,
+      });
+    },
+  });
+
+  try {
+    await clearPushTokenOnServer();
+    // 리스너가 가드를 뚫었다면 떠 있을 비동기 등록 체인이 끝날 시간을 준다.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  } finally {
+    unsubscribe();
+    notificationsMock.permissionStatus = "undetermined";
+  }
+
+  const attempts = t.attemptsFor(TOKEN_PATH);
+  assert.deepEqual(
+    attempts.map((a) => a.method),
+    ["DELETE"],
+  );
+});
+
+test("getExpoPushTokenForLogout: 토큰 조회가 끝나지 않아도(응답 없는 네트워크) 5초 뒤 null로 풀려 로그아웃이 멈추지 않는다", async () => {
+  notificationsMock.permissionStatus = "granted";
+  notificationsMock.tokenHangs = true;
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    let settled;
+    const pending = getExpoPushTokenForLogout().then((value) => {
+      settled = { value };
+    });
+    // 권한 조회 등 타이머 앞단의 microtask를 비운다.
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    assert.equal(settled, undefined, "타임아웃 전에는 대기 중이어야 한다");
+
+    mock.timers.tick(4_999);
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    assert.equal(settled, undefined, "5초 전에는 풀리지 않는다");
+
+    mock.timers.tick(1);
+    await pending;
+    assert.deepEqual(settled, { value: null });
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("getExpoPushTokenForLogout: 정상 조회는 타임아웃을 기다리지 않고 토큰을 돌려준다", async () => {
+  notificationsMock.permissionStatus = "granted";
+  assert.equal(await getExpoPushTokenForLogout(), "ExponentPushToken[harness]");
 });
