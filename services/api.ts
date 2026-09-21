@@ -5,8 +5,11 @@
  *   - Auto-attaches `Authorization: Bearer <accessToken>` when present.
  *   - On 401, transparently refreshes via /api/users/refresh and retries
  *     the original request once. Concurrent 401s share a single refresh.
- *   - On refresh failure, clears tokens and emits an "auth:logout" event
- *     for screens (e.g. _layout.tsx) to subscribe to and route to /login.
+ *   - When refresh is definitively rejected (a 4xx other than 408/429, or no
+ *     stored refresh token), clears tokens and emits an "auth:logout" event
+ *     with reason "expired" for AuthContext to drop the session.
+ *   - When refresh fails transiently (no response, timeout, 5xx, 408/429),
+ *     tokens are kept and the waiting requests reject with that error.
  *
  * Usage:
  *   import { api, authEvents } from "@/services/api";
@@ -34,15 +37,42 @@ import axios, {
 
 // ─── Error message helper ────────────────────────────────────────────────────
 
+const NETWORK_ERROR_MESSAGE = "네트워크 연결을 확인하고 다시 시도해주세요";
+const TIMEOUT_ERROR_MESSAGE =
+  "서버 응답이 지연되고 있어요. 잠시 후 다시 시도해주세요";
+const SERVER_ERROR_MESSAGE =
+  "서버에 일시적인 문제가 생겼어요. 잠시 후 다시 시도해주세요";
+
 /**
  * Extracts a user-facing message from an axios error.
- * Prefers `error.response.data.message` (backend's localized text), falls back
- * to the caller-supplied default. Only the `message` field is consulted — we
+ *
+ *   no response (offline, DNS, TLS)  → network guidance
+ *   no response + timeout code       → "server is slow" guidance
+ *   5xx                              → generic server-error guidance; the
+ *                                      backend `message` is never shown, it may
+ *                                      carry exception text
+ *   4xx                              → `error.response.data.message` (backend's
+ *                                      localized text), else the caller fallback
+ *
+ * The transport-level cases win over `fallback` on purpose: callers pass
+ * input-oriented fallbacks ("인증번호가 일치하지 않아요") that would mislead
+ * a user who is simply offline. Only the `message` field is consulted — we
  * never echo arbitrary fields from the server payload back to the user.
  */
 export function getErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError(error)) {
-    const msg = (error.response?.data as { message?: unknown } | undefined)
+    if (!error.response) {
+      // 호출부가 직접 취소한 요청(AbortSignal)은 네트워크 장애가 아니다.
+      if (error.code === "ERR_CANCELED") return fallback;
+      return error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
+        ? TIMEOUT_ERROR_MESSAGE
+        : NETWORK_ERROR_MESSAGE;
+    }
+    const status: unknown = error.response.status;
+    if (typeof status === "number" && status >= 500) {
+      return SERVER_ERROR_MESSAGE;
+    }
+    const msg = (error.response.data as { message?: unknown } | undefined)
       ?.message;
     if (typeof msg === "string" && msg.trim().length > 0) return msg;
   }
@@ -91,7 +121,15 @@ export function getErrorCode(error: unknown): string | null {
 // ─── Auth event bus ───────────────────────────────────────────────────────────
 // Avoid coupling the service layer to expo-router. Screens subscribe.
 
-type LogoutListener = () => void;
+/**
+ * 왜 로컬 세션이 정리되는지.
+ *   "expired" — 서버가 세션을 확정적으로 거절해 강제 로그아웃됨. 사용자에게
+ *               만료 안내를 1회 보여줄 대상.
+ *   "silent"  — 안내 없이 로컬 정리만 (탈퇴 완료, 이미 토큰이 없는 상태의 401).
+ */
+export type LogoutReason = "expired" | "silent";
+
+type LogoutListener = (reason: LogoutReason) => void;
 type TokensRefreshedListener = () => void;
 const logoutListeners = new Set<LogoutListener>();
 const tokensRefreshedListeners = new Set<TokensRefreshedListener>();
@@ -101,8 +139,8 @@ export const authEvents = {
     logoutListeners.add(listener);
     return () => logoutListeners.delete(listener);
   },
-  emitLogout(): void {
-    logoutListeners.forEach((l) => l());
+  emitLogout(reason: LogoutReason = "silent"): void {
+    logoutListeners.forEach((l) => l(reason));
   },
   onTokensRefreshed(listener: TokensRefreshedListener): () => void {
     tokensRefreshedListeners.add(listener);
@@ -350,6 +388,31 @@ async function requestRefreshTokens(refreshToken: string): Promise<unknown> {
   }
 }
 
+/**
+ * refresh 요청 실패 중 "세션이 무효라는 증거가 아닌" 것들. 응답 자체가 없거나
+ * (오프라인·타임아웃), 서버 장애(5xx)이거나, 408/429처럼 다시 보내면 되는
+ * 응답이다. 이 경우 토큰을 지우지 않는다 — 그 밖의 4xx만 세션 만료로 본다.
+ * (백엔드가 무효 refresh token에 주는 정확한 status는 확인 필요.)
+ */
+function isTransientRefreshError(error: unknown): boolean {
+  if (!isAxiosError(error)) return false;
+  const status = error.response?.status;
+  if (typeof status !== "number") return true;
+  return status >= 500 || status === 408 || status === 429;
+}
+
+async function hasStoredTokens(): Promise<boolean> {
+  try {
+    const [accessToken, refreshToken] = await Promise.all([
+      tokenStorage.getAccessToken(),
+      tokenStorage.getRefreshToken(),
+    ]);
+    return Boolean(accessToken) || Boolean(refreshToken);
+  } catch {
+    return true;
+  }
+}
+
 const refreshCoordinator = createAuthRefreshCoordinator({
   getRefreshToken: tokenStorage.getRefreshToken,
   requestRefresh: requestRefreshTokens,
@@ -361,12 +424,16 @@ const refreshCoordinator = createAuthRefreshCoordinator({
     }
   },
   expireSession: async () => {
+    // 이미 토큰이 없는 상태(로그아웃/탈퇴 직후 늦게 도착한 401)라면 만료 안내
+    // 대상이 아니다. 읽기 실패 시에는 안내하는 쪽으로 둔다.
+    const hadStoredSession = await hasStoredTokens();
     try {
       await tokenStorage.clearTokens();
     } finally {
-      authEvents.emitLogout();
+      authEvents.emitLogout(hadStoredSession ? "expired" : "silent");
     }
   },
+  isTransientError: isTransientRefreshError,
 });
 
 api.interceptors.response.use(
@@ -685,7 +752,8 @@ export async function deleteAccount(password?: string): Promise<void> {
     data: password != null ? { password } : undefined,
   });
   await tokenStorage.clearTokens();
-  authEvents.emitLogout();
+  // 사용자가 직접 탈퇴한 것이므로 "만료" 안내가 뜨면 안 된다.
+  authEvents.emitLogout("silent");
 }
 
 export type LogoutRequest = {

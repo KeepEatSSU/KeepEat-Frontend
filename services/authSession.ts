@@ -15,6 +15,14 @@ export interface AuthRefreshDependencies {
   requestRefresh: (refreshToken: string) => Promise<unknown>;
   saveAuthTokens: (tokens: AuthTokens) => Promise<void>;
   expireSession: () => Promise<void>;
+  /**
+   * `requestRefresh`의 실패가 "세션 무효"가 아니라 일시적 장애(응답 없음·
+   * 타임아웃·5xx)인지 판별한다. true면 세션을 만료시키지 않고 에러만 전파해
+   * 토큰을 보존한다. 이 모듈은 axios를 모르므로 판별은 주입받는다. 미주입 시
+   * 모든 실패가 만료다. 리프레시 토큰 없음/응답 파싱 실패/저장 실패는 이
+   * 판별을 거치지 않고 항상 만료된다.
+   */
+  isTransientError?: (error: unknown) => boolean;
 }
 
 export interface AuthRefreshCoordinator {
@@ -101,13 +109,23 @@ export function createAuthRefreshCoordinator(
   let inFlightRefresh: Promise<string> | null = null;
 
   async function performRefresh(): Promise<string> {
+    // Only a failed refresh *request* can be transient. Every other failure in
+    // here (no stored refresh token, unparseable response, save failure) means
+    // the session can't continue and must still expire.
+    let transientFailure = false;
     try {
       const currentRefreshToken = await dependencies.getRefreshToken();
       if (!isNonEmptyToken(currentRefreshToken)) {
         throw new Error("No refresh token is available.");
       }
 
-      const response = await dependencies.requestRefresh(currentRefreshToken);
+      let response: unknown;
+      try {
+        response = await dependencies.requestRefresh(currentRefreshToken);
+      } catch (error) {
+        transientFailure = dependencies.isTransientError?.(error) === true;
+        throw error;
+      }
       const tokens = parseAuthTokens(response);
       if (!tokens) {
         throw new Error("The refresh response did not contain valid tokens.");
@@ -116,7 +134,11 @@ export function createAuthRefreshCoordinator(
       await dependencies.saveAuthTokens(tokens);
       return tokens.accessToken;
     } catch (error) {
-      await dependencies.expireSession();
+      // Transient: keep the tokens and let every waiting request reject with
+      // this error so each screen shows its own error state.
+      if (!transientFailure) {
+        await dependencies.expireSession();
+      }
       throw error;
     }
   }

@@ -6,7 +6,8 @@
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { isAxiosError } from "axios";
-import { api, changePassword } from "@/services/api";
+import { api, changePassword, deleteAccount } from "@/services/api";
+import { tokenStorage } from "@/services/tokenStorage";
 import { installTransport, seedSession } from "./support/transport.mjs";
 
 // Exactly the two shapes the backend emits for 401.
@@ -290,4 +291,130 @@ test("8. changePassword resolves on 204 with an empty body", async () => {
   // 세션 정리는 화면이 AuthContext.endLocalSession으로 수행한다 —
   // 여기서 logout 이벤트가 튀면 안내 토스트 없이 튕기는 옛 동작으로 돌아간다.
   assert.equal(t.logoutEvents.length, 0);
+});
+
+// ── 9. refresh failure: transient keeps the session, definitive expires it ──
+//
+// 토큰은 서버가 세션을 확정적으로 거절했을 때만 지운다. refresh 요청이 응답 없이
+// 끊기거나(오프라인·타임아웃) 5xx/408/429로 실패한 것은 세션 무효의 증거가
+// 아니므로 토큰을 남기고, 대기 중이던 요청만 그 에러로 reject한다.
+
+async function expectSessionKept(t) {
+  assert.equal(t.logoutEvents.length, 0, "a transient refresh failure must not log the user out");
+  assert.equal(t.tokensRefreshedEvents.length, 0);
+  assert.equal(await tokenStorage.getAccessToken(), "access-1");
+  assert.equal(await tokenStorage.getRefreshToken(), "refresh-1");
+}
+
+for (const code of ["ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"]) {
+  test(`9a. refresh failing without a response (${code}) keeps the tokens`, async () => {
+    const t = install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ networkError: code }),
+    });
+
+    const error = await expectRejection(api.get(ME_PATH));
+
+    assert.equal(t.refreshAttempts.length, 1);
+    assert.equal(t.attemptsFor(ME_PATH).length, 1, "nothing to retry with — no new token");
+    await expectSessionKept(t);
+
+    // The caller sees the refresh failure itself, so getErrorStatus() is null and
+    // screens fall into their network-error state rather than "401".
+    assert.ok(isAxiosError(error));
+    assert.equal(error.response, undefined);
+    assert.equal(error.code, code);
+  });
+}
+
+for (const status of [500, 502, 503, 408, 429]) {
+  test(`9b. refresh failing with ${status} keeps the tokens`, async () => {
+    const t = install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ status, data: { message: "internal" } }),
+    });
+
+    const error = await expectRejection(api.get(ME_PATH));
+
+    assert.equal(t.refreshAttempts.length, 1);
+    assert.equal(t.attemptsFor(ME_PATH).length, 1);
+    await expectSessionKept(t);
+    assert.equal(error.response.status, status);
+  });
+}
+
+for (const status of [400, 401, 403]) {
+  test(`9c. refresh rejected with ${status} clears the tokens and emits an "expired" logout`, async () => {
+    const t = install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ status, data: EXPIRED_401 }),
+    });
+
+    await expectRejection(api.get(ME_PATH));
+
+    assert.equal(t.refreshAttempts.length, 1);
+    assert.deepEqual(t.logoutReasons, ["expired"], "exactly one expiry event");
+    assert.equal(await tokenStorage.getAccessToken(), null);
+    assert.equal(await tokenStorage.getRefreshToken(), null);
+  });
+}
+
+test("9d. requests waiting on a transient refresh failure all reject with it, single-flight intact", async () => {
+  const paths = ["/api/recipes", "/api/user-ingredients", "/api/notifications"];
+  const t = install({
+    routes: Object.fromEntries(paths.map((p) => [p, fail401(EXPIRED_401)])),
+    refresh: () => ({ networkError: "ERR_NETWORK" }),
+  });
+
+  const results = await Promise.allSettled(paths.map((p) => api.get(p)));
+
+  assert.equal(t.refreshAttempts.length, 1, "refresh must stay single-flight");
+  for (const [i, p] of paths.entries()) {
+    assert.equal(results[i].status, "rejected");
+    assert.equal(results[i].reason.code, "ERR_NETWORK");
+    assert.equal(t.attemptsFor(p).length, 1);
+  }
+  await expectSessionKept(t);
+});
+
+test("9e. the session recovers on the next request once refresh is reachable again", async () => {
+  const t = install({
+    routes: { [ME_PATH]: (attempt) => (attempt <= 2 ? { status: 401, data: EXPIRED_401 } : { status: 200, data: { ok: true } }) },
+    refresh: (attempt) =>
+      attempt === 1
+        ? { networkError: "ERR_NETWORK" }
+        : { status: 200, data: { accessToken: "access-2", refreshToken: "refresh-2" } },
+  });
+
+  await expectRejection(api.get(ME_PATH));
+  const { data } = await api.get(ME_PATH);
+
+  assert.deepEqual(data, { ok: true });
+  assert.equal(t.refreshAttempts.length, 2, "the failed refresh must not stay cached");
+  assert.equal(t.logoutEvents.length, 0);
+  assert.equal(await tokenStorage.getAccessToken(), "access-2");
+  assert.equal(await tokenStorage.getRefreshToken(), "refresh-2");
+});
+
+// ── 10. logout reason: only a server-rejected session reads as "expired" ────
+
+test("10a. deleteAccount emits a silent logout — never the expiry notice", async () => {
+  const t = install({ routes: { [ME_PATH]: () => ({ status: 204, data: "" }) } });
+
+  await deleteAccount("Password1!");
+
+  assert.deepEqual(t.logoutReasons, ["silent"]);
+  assert.equal(await tokenStorage.getAccessToken(), null);
+  assert.equal(await tokenStorage.getRefreshToken(), null);
+});
+
+test("10b. a late 401 after the tokens are already gone stays silent", async () => {
+  // 로그아웃/탈퇴 직후 늦게 도착한 401 — 지울 세션이 없으므로 만료 안내 대상이 아니다.
+  await tokenStorage.clearTokens();
+  const t = install({ routes: { [ME_PATH]: fail401(EXPIRED_401) } });
+
+  await expectRejection(api.get(ME_PATH));
+
+  assert.equal(t.refreshAttempts.length, 0, "no refresh token to send");
+  assert.deepEqual(t.logoutReasons, ["silent"]);
 });

@@ -5,7 +5,10 @@
  *   - user, isAuthenticated, isLoading (boot-time token check)
  *   - login / signUp / logout actions
  *   - app-boot bootstrapping (validate stored token via /api/users/me)
+ *   - bootError / retryBoot (boot validation failed without proving the
+ *     session invalid — tokens are kept and AuthGate offers a retry)
  *   - subscription to authEvents.onLogout (401 → forced logout)
+ *   - sessionExpiredNotice (one-shot "로그인이 만료되었어요" flag for AuthGate)
  *
  * Usage:
  *   const { user, isAuthenticated, login, logout } = useAuth();
@@ -23,6 +26,7 @@ import {
 import {
   authEvents,
   deleteAccount as apiDeleteAccount,
+  getErrorStatus,
   getMyInfo,
   login as apiLogin,
   logout as apiLogout,
@@ -46,10 +50,54 @@ import { MOCK_JWT, MOCK_USER } from "@/mocks/devAuth";
 // release builds can never resolve to `true`, regardless of config drift.
 const BYPASS_ACTIVE = __DEV__ && DEV_BYPASS_AUTH;
 
+/**
+ * 부팅 검증 실패가 "세션이 확정적으로 무효"인지 판별한다. 토큰은 이때만 지운다.
+ *   - /me 또는 refresh가 401/403으로 거절됨
+ *   - 저장된 access token이 이미 없음 (인터셉터의 expireSession이 지운 경우 포함)
+ * 응답 없음(오프라인)·타임아웃·5xx 등은 무효의 증거가 아니므로 false.
+ * SecureStore 읽기 자체가 실패하면 세션을 이어갈 수 없으므로 기존처럼 무효로 본다.
+ */
+async function isStoredSessionInvalid(error: unknown): Promise<boolean> {
+  const status = getErrorStatus(error);
+  if (status === 401 || status === 403) return true;
+  try {
+    return !(await tokenStorage.getAccessToken());
+  } catch {
+    return true;
+  }
+}
+
 type AuthContextValue = {
   user: UserInfo | null;
   isAuthenticated: boolean;
+  /**
+   * 부팅 검증이 끝나기 전까지 true. `bootError` 동안에도 true로 남는다 —
+   * 세션 유무가 아직 확정되지 않았으므로, isLoading이 false가 되기를 기다리는
+   * 비인증 정리 로직(AI 추천 캐시 삭제 등)이 돌면 안 된다.
+   */
   isLoading: boolean;
+  /**
+   * 저장된 토큰은 있는데 부팅 검증이 네트워크/서버 장애로 끝나지 못한 상태.
+   * 토큰은 유지되며, AuthGate가 /login 대신 재시도 화면을 보여준다.
+   */
+  bootError: boolean;
+  /** `retryBoot()`가 진행 중인지 (재시도 화면의 버튼 문구용). */
+  isBootRetrying: boolean;
+  /** 부팅 검증을 다시 시도한다. 진행 중이면 무시. */
+  retryBoot: () => Promise<void>;
+  /**
+   * 재시도 화면의 탈출구. 저장된 토큰을 버리고 비인증 상태로 확정해
+   * AuthGate가 /login으로 보내게 한다. 서버가 삭제/정지된 계정에 401/403이
+   * 아닌 응답을 계속 주는 경우 재시도 루프에 갇히지 않게 한다.
+   */
+  abandonBootSession: () => Promise<void>;
+  /**
+   * 확정적 세션 만료로 강제 로그아웃된 직후 true. AuthGate가 안내 토스트를
+   * 1회 띄운 뒤 `acknowledgeSessionExpiredNotice()`로 내린다. 사용자가 직접
+   * 로그아웃/탈퇴한 경우에는 켜지지 않는다.
+   */
+  sessionExpiredNotice: boolean;
+  acknowledgeSessionExpiredNotice: () => void;
   login: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, nickname: string) => Promise<void>;
   /**
@@ -87,9 +135,17 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [bootError, setBootError] = useState(false);
+  const [isBootRetrying, setIsBootRetrying] = useState(false);
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
   const mountedRef = useRef(true);
+  // Bumped per boot attempt (and on unmount / abandon) so a superseded attempt
+  // can't write its result into state.
+  const bootGenerationRef = useRef(0);
+  const bootRetryInFlightRef = useRef(false);
   const logoutInFlightRef = useRef<Promise<void> | null>(null);
   const logoutAllInFlightRef = useRef<Promise<void> | null>(null);
+  const accountDeletionInFlightRef = useRef(false);
   const authenticatedUserId = user?.id;
 
   const clearLocalSession = useCallback(async (): Promise<void> => {
@@ -102,50 +158,122 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Boot: if a stored access token exists, validate it via /me.
   // Dev bypass short-circuits the network call and seeds a fake session.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (BYPASS_ACTIVE) {
-        console.warn("🚧 DEV BYPASS AUTH ACTIVE — using mock user, no API calls");
-        await tokenStorage.setTokens(MOCK_JWT, MOCK_JWT);
-        if (!cancelled) {
-          setUser(MOCK_USER);
+  //
+  // Tokens are cleared only when the session is provably invalid (see
+  // isStoredSessionInvalid). Offline / timeout / 5xx keeps them and raises
+  // `bootError` instead — `isLoading` deliberately stays true in that state.
+  const runBoot = useCallback(async (): Promise<void> => {
+    bootGenerationRef.current += 1;
+    const generation = bootGenerationRef.current;
+    const isStale = () =>
+      !mountedRef.current || bootGenerationRef.current !== generation;
+
+    if (BYPASS_ACTIVE) {
+      console.warn("🚧 DEV BYPASS AUTH ACTIVE — using mock user, no API calls");
+      await tokenStorage.setTokens(MOCK_JWT, MOCK_JWT);
+      if (!isStale()) {
+        setUser(MOCK_USER);
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    let hadStoredToken = false;
+    try {
+      const token = await tokenStorage.getAccessToken();
+      if (!token) {
+        if (!isStale()) {
+          setUser(null);
+          setBootError(false);
           setIsLoading(false);
         }
         return;
       }
-      try {
-        const token = await tokenStorage.getAccessToken();
-        if (!token) {
-          if (!cancelled) setUser(null);
-          return;
-        }
-        const me = await getMyInfo();
-        if (!cancelled) {
-          setUser(me);
-          // Auto-login path (boot recovery via stored token) doesn't go
-          // through login()/loginWithTokens(), so push-token registration
-          // wouldn't fire here without this call. Fire-and-forget — the
-          // wrapper swallows its own errors so the boot flow can't be
-          // blocked by push-server hiccups.
-          void ensurePushTokenRegistered(me.id);
-        }
-      } catch {
-        await tokenStorage.clearTokens();
-        if (!cancelled) setUser(null);
-      } finally {
-        if (!cancelled) setIsLoading(false);
+      hadStoredToken = true;
+      const me = await getMyInfo();
+      if (!isStale()) {
+        setUser(me);
+        setBootError(false);
+        setIsLoading(false);
+        // Auto-login path (boot recovery via stored token) doesn't go
+        // through login()/loginWithTokens(), so push-token registration
+        // wouldn't fire here without this call. Fire-and-forget — the
+        // wrapper swallows its own errors so the boot flow can't be
+        // blocked by push-server hiccups.
+        void ensurePushTokenRegistered(me.id);
       }
-    })();
+    } catch (error) {
+      if (!(await isStoredSessionInvalid(error))) {
+        if (!isStale()) setBootError(true);
+        return;
+      }
+      try {
+        await tokenStorage.clearTokens();
+      } catch {
+        // Best-effort — the boot flow must still resolve to logged-out.
+      }
+      if (!isStale()) {
+        setUser(null);
+        // A stored session was rejected (e.g. refresh succeeded but /me still
+        // 401s, where the interceptor emits no logout event). Tell the user why
+        // they are landing on /login.
+        if (hadStoredToken) setSessionExpiredNotice(true);
+        setBootError(false);
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void runBoot();
     return () => {
-      cancelled = true;
+      bootGenerationRef.current += 1;
     };
+  }, [runBoot]);
+
+  const retryBoot = useCallback(async (): Promise<void> => {
+    if (bootRetryInFlightRef.current) return;
+    bootRetryInFlightRef.current = true;
+    setIsBootRetrying(true);
+    try {
+      await runBoot();
+    } finally {
+      bootRetryInFlightRef.current = false;
+      if (mountedRef.current) setIsBootRetrying(false);
+    }
+  }, [runBoot]);
+
+  const abandonBootSession = useCallback(async (): Promise<void> => {
+    // A retry in flight may still rotate tokens; let it settle first.
+    if (bootRetryInFlightRef.current) return;
+    bootGenerationRef.current += 1;
+    await clearLocalSession();
+    if (mountedRef.current) {
+      setBootError(false);
+      setIsLoading(false);
+    }
+  }, [clearLocalSession]);
+
+  const acknowledgeSessionExpiredNotice = useCallback(() => {
+    setSessionExpiredNotice(false);
   }, []);
 
   // 401-from-anywhere → forced logout. The interceptor clears auth tokens;
   // this shared cleanup also drops local push-registration ownership.
+  // "expired" raises the one-shot notice — unless the user is the one ending
+  // the session (logout / logoutAll / account deletion in flight), where a late
+  // 401 from another request must not read as "your login expired".
   useEffect(() => {
-    const off = authEvents.onLogout(() => {
+    const off = authEvents.onLogout((reason) => {
+      if (
+        reason === "expired" &&
+        logoutInFlightRef.current == null &&
+        logoutAllInFlightRef.current == null &&
+        !accountDeletionInFlightRef.current &&
+        mountedRef.current
+      ) {
+        setSessionExpiredNotice(true);
+      }
       void clearLocalSession();
     });
     return () => {
@@ -302,16 +430,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       return;
     }
-    // Same ordering rule as logout — deregister the push token while the
-    // session is still authenticated. Backend may also cascade-clean on
-    // user deletion, but doing it explicitly avoids relying on that detail.
-    await clearPushTokenOnServer();
-    // api.deleteAccount throws on failure (e.g. wrong password) without
-    // touching tokens — we let the caller surface a toast. On success it
-    // already cleared tokens + emitted the logout event; setUser(null)
-    // here is an explicit belt-and-suspenders against any timing gap.
-    await apiDeleteAccount(password);
-    setUser(null);
+    accountDeletionInFlightRef.current = true;
+    try {
+      // Same ordering rule as logout — deregister the push token while the
+      // session is still authenticated. Backend may also cascade-clean on
+      // user deletion, but doing it explicitly avoids relying on that detail.
+      await clearPushTokenOnServer();
+      // api.deleteAccount throws on failure (e.g. wrong password) without
+      // touching tokens — we let the caller surface a toast. On success it
+      // already cleared tokens + emitted the logout event; setUser(null)
+      // here is an explicit belt-and-suspenders against any timing gap.
+      await apiDeleteAccount(password);
+      setUser(null);
+    } finally {
+      accountDeletionInFlightRef.current = false;
+    }
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -319,6 +452,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       isAuthenticated: user !== null,
       isLoading,
+      bootError,
+      isBootRetrying,
+      retryBoot,
+      abandonBootSession,
+      sessionExpiredNotice,
+      acknowledgeSessionExpiredNotice,
       login,
       signUp,
       loginWithTokens,
@@ -331,6 +470,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       user,
       isLoading,
+      bootError,
+      isBootRetrying,
+      retryBoot,
+      abandonBootSession,
+      sessionExpiredNotice,
+      acknowledgeSessionExpiredNotice,
       login,
       signUp,
       loginWithTokens,
