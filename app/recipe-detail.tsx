@@ -69,9 +69,8 @@ export interface MappedRecipeDetail
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-// parseAmount / formatAmount는 utils/recipeServings.ts로 옮겨 cooking-ready와
-// 공유. recipe-detail 단독으로 쓰던 시절의 인라인 정의에서 옮긴 것일 뿐
-// 동작은 동일.
+// 인분 스케일링(formatAmount)은 utils/recipeServings.ts에 있고 cooking-ready와
+// 공유한다. 표기별 동작은 그 파일 주석과 docs/product/recipe.md 참고.
 
 // Reaction toggle semantics (same as explore.tsx's card-level helper):
 //   current === type → clear  (count-1)
@@ -126,6 +125,8 @@ function PortionsStepper({
     <View style={styles.stepperTrack}>
       <Pressable
         onPress={() => onChange(Math.max(1, portions - 1))}
+        accessibilityRole="button"
+        accessibilityLabel="인분 줄이기"
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -136,6 +137,8 @@ function PortionsStepper({
       <Text style={styles.stepperValue}>{portions}인분</Text>
       <Pressable
         onPress={() => onChange(portions + 1)}
+        accessibilityRole="button"
+        accessibilityLabel="인분 늘리기"
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -178,10 +181,13 @@ function OwnedRow({
 function MissingRow({
   item,
   portions,
+  isAdded,
   onAddToFridge,
 }: {
   item: RecipeIngredientDto;
   portions: number;
+  /** 이 화면에서 방금 냉장고에 추가한 재료 — "추가" 대신 "추가됨"을 보여준다. */
+  isAdded: boolean;
   onAddToFridge: () => void;
 }) {
   const handleBuy = () => {
@@ -217,18 +223,23 @@ function MissingRow({
         >
           <Text style={styles.buyChipText}>구매</Text>
         </Pressable>
-        {!isPending && (
-          <Pressable
-            onPress={onAddToFridge}
-            style={({ pressed }) => [
-              styles.actionChip,
-              styles.addChip,
-              pressed && { opacity: 0.7 },
-            ]}
-          >
-            <Text style={styles.addChipText}>추가</Text>
-          </Pressable>
-        )}
+        {!isPending &&
+          (isAdded ? (
+            <View style={[styles.actionChip, styles.addedChip]}>
+              <Text style={styles.addedChipText}>추가됨</Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={onAddToFridge}
+              style={({ pressed }) => [
+                styles.actionChip,
+                styles.addChip,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Text style={styles.addChipText}>추가</Text>
+            </Pressable>
+          ))}
       </View>
     </View>
   );
@@ -301,6 +312,8 @@ export default function RecipeDetailScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
+  // ErrorScreen의 "다시 시도하기"가 올리는 카운터 — 같은 id로 상세를 다시 받는다.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchRecipeDetail = async () => {
@@ -351,7 +364,16 @@ export default function RecipeDetailScreen() {
     };
 
     fetchRecipeDetail();
-  }, [id]);
+  }, [id, reloadKey]);
+
+  // 딥링크 등으로 뒤 스택 없이 진입했으면 back()이 무동작이라 탭으로 보낸다.
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/(tabs)");
+  };
 
   const [portions, setPortions] = useState(1);
   // True while the "내 레시피에 추가" PATCH is in-flight — gates the button
@@ -373,6 +395,14 @@ export default function RecipeDetailScreen() {
     expirationDate: null,
   });
   const [addSubmitting, setAddSubmitting] = useState(false);
+  // 시트를 연 레시피 재료명. 시트 안에서 "내 재료"로 이름을 바꿔도
+  // 어느 행을 "추가됨"으로 표시할지는 이 값으로 정한다.
+  const [addTargetName, setAddTargetName] = useState<string | null>(null);
+  // 이 화면에서 냉장고에 추가한 재료명(세션 한정). by-recipe 재조회가 커스텀
+  // 재료를 매칭하지 않아 '없는 재료'에 남더라도 "추가" 버튼을 "추가됨"으로
+  // 바꿔 중복 등록을 막는다.
+  const [addedNames, setAddedNames] = useState<string[]>([]);
+  const ownedRefreshIdRef = useRef(0);
 
   const addValidationMessage = getFirstIngredientDraftValidationError(
     draftItem,
@@ -410,6 +440,7 @@ export default function RecipeDetailScreen() {
       expirationDate: initial.expirationDate ?? addDays(today, 7),
       expirationManuallySet: false,
     });
+    setAddTargetName(ingredientName);
     setAddSubmitting(false);
     setAddModalVisible(true);
     backdropOpacity.setValue(0);
@@ -450,12 +481,52 @@ export default function RecipeDetailScreen() {
     [backdropOpacity, sheetTranslateY],
   );
 
+  // 제출 중에는 시트를 닫지 않는다(뒤로가기/백드롭/취소 공통). 닫고 다른 재료
+  // 시트를 연 뒤에 앞선 요청이 끝나면 새 시트가 닫혀 버린다.
+  const dismissAddModal = () => {
+    if (addSubmitting) return;
+    closeAddModal();
+  };
+
+  // 부족 재료 추가 직후 보유 매칭만 다시 받아 isOwned를 재매핑한다. 실패하면
+  // 기존 isOwned를 그대로 둔다 — 그 경우에도 addedNames의 "추가됨" 표시는 남는다.
+  // 연속 추가로 재조회가 겹치면 마지막 요청의 응답만 반영한다(늦게 도착한
+  // 앞선 응답이 최신 매칭을 덮어쓰지 않게).
+  const refreshOwnedIngredients = async () => {
+    const recipeId = Number(id);
+    if (!id || Number.isNaN(recipeId)) return;
+    const myRefreshId = ++ownedRefreshIdRef.current;
+    try {
+      const ownedItems = await getOwnedIngredientsByRecipe(recipeId);
+      if (ownedRefreshIdRef.current !== myRefreshId) return;
+      const ownedSet = new Set(ownedItems.map((o) => o.name));
+      setRecipe((prev) =>
+        prev && prev.recipeId === recipeId
+          ? {
+              ...prev,
+              ingredients: prev.ingredients.map((ing) => ({
+                ...ing,
+                isOwned: ownedSet.has(ing.name),
+              })),
+            }
+          : prev,
+      );
+    } catch {
+      // 무시 — 초기 로드와 같은 정책(보유 매칭 실패는 조용히 넘어간다).
+    }
+  };
+
   const handleAddToFridge = async () => {
     if (addSubmitting || addValidationMessage !== null) return;
     setAddSubmitting(true);
     try {
       const req = mapIngredientToCreateRequest(draftItem);
       await createIngredients([req]);
+      const addedName = addTargetName ?? draftItem.name;
+      setAddedNames((prev) =>
+        prev.includes(addedName) ? prev : [...prev, addedName],
+      );
+      refreshOwnedIngredients();
       closeAddModal(() => {
         setAddSubmitting(false);
         showTopToast({
@@ -545,7 +616,12 @@ export default function RecipeDetailScreen() {
         message={getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")}
         subMessage="일시적인 오류일 수 있으니 잠시 후 다시 시도해주세요."
         buttonLabel="이전으로 돌아가기"
-        onPressHome={() => router.back()}
+        onPressHome={handleBack}
+        onRetry={() => {
+          setIsError(false);
+          setIsLoading(true);
+          setReloadKey((k) => k + 1);
+        }}
       />
     );
   }
@@ -569,7 +645,9 @@ export default function RecipeDetailScreen() {
       {/* ── Header ── */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel="뒤로 가기"
           style={({ pressed }) => [
             styles.headerBtn,
             pressed && { opacity: 0.6 },
@@ -644,6 +722,9 @@ export default function RecipeDetailScreen() {
           <Pressable
             onPress={() => handleReact("LIKE")}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`좋아요 ${recipe.likeCount ?? 0}개`}
+            accessibilityState={{ selected: recipe.myReaction === "LIKE" }}
             style={({ pressed }) => [
               styles.reactionBtn,
               pressed && { opacity: 0.6 },
@@ -670,6 +751,9 @@ export default function RecipeDetailScreen() {
           <Pressable
             onPress={() => handleReact("DISLIKE")}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`싫어요 ${recipe.dislikeCount ?? 0}개`}
+            accessibilityState={{ selected: recipe.myReaction === "DISLIKE" }}
             style={({ pressed }) => [
               styles.reactionBtn,
               pressed && { opacity: 0.6 },
@@ -722,6 +806,7 @@ export default function RecipeDetailScreen() {
                   key={item.name}
                   item={item}
                   portions={portions}
+                  isAdded={addedNames.includes(item.name)}
                   onAddToFridge={() => openAddModal(item.name)}
                 />
               ))}
@@ -826,6 +911,8 @@ export default function RecipeDetailScreen() {
         onCancel={() =>
           !unregistering && setUnregisterModalVisible(false)
         }
+        onRequestClose={() => setUnregisterModalVisible(false)}
+        confirmLoading={unregistering}
       />
 
       {/* ── Add to Fridge Modal ── */}
@@ -834,7 +921,7 @@ export default function RecipeDetailScreen() {
         transparent
         animationType="none"
         statusBarTranslucent
-        onRequestClose={() => closeAddModal()}
+        onRequestClose={dismissAddModal}
       >
         <View style={styles.modalContainer}>
           <Animated.View
@@ -842,7 +929,7 @@ export default function RecipeDetailScreen() {
           >
             <Pressable
               style={StyleSheet.absoluteFill}
-              onPress={() => closeAddModal()}
+              onPress={dismissAddModal}
             />
           </Animated.View>
 
@@ -885,7 +972,8 @@ export default function RecipeDetailScreen() {
 
             <View style={styles.modalActions}>
               <Pressable
-                onPress={() => closeAddModal()}
+                onPress={dismissAddModal}
+                disabled={addSubmitting}
                 style={({ pressed }) => [
                   styles.modalCancelBtn,
                   pressed && { opacity: 0.7 },
@@ -1156,6 +1244,14 @@ const styles = StyleSheet.create({
     fontSize: FontSize.labelSm,
     fontWeight: FontWeight.bold,
     color: Colors.onSecondaryContainer,
+  },
+  addedChip: {
+    backgroundColor: Colors.surfaceContainerLow,
+  },
+  addedChipText: {
+    fontSize: FontSize.labelSm,
+    fontWeight: FontWeight.bold,
+    color: Colors.outline,
   },
 
   // Steps (timeline)

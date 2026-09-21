@@ -70,6 +70,11 @@
 - 내 레시피가 아니면 `addToMyRecipes([recipeId])` CTA를 보여준다.
 - 내 레시피면 `cooking-ready` 또는 `cooking-complete`로 이동할 수 있다.
 - 상세에서 부족한 재료를 냉장고에 추가할 때 `createIngredients([req])`를 호출한다.
+- 추가에 성공하면 `getOwnedIngredientsByRecipe(recipeId)`만 다시 호출해 `isOwned`와 "보유 X/Y"를 갱신한다. 재조회가 실패하면 기존 값을 그대로 둔다. 연속 추가로 재조회가 겹치면 마지막 요청의 응답만 반영한다.
+- 재조회와 별개로, 이 화면에서 추가한 재료 행은 "추가" 버튼이 "추가됨"(비활성 표시)으로 바뀐다. 화면을 떠나면 사라지는 로컬 표시다. 서버가 커스텀("내 재료") 등록분을 보유로 매칭하지 않아 '없는 재료'에 남는 경우에도 같은 재료를 다시 등록하지 않게 하려는 장치다. 기준은 시트를 연 레시피 재료명이며, 시트에서 이름을 바꿔 등록해도 그 행에 표시된다.
+- 부족 재료 추가 시트는 제출 중에는 뒤로가기/배경 탭/취소로 닫히지 않는다.
+- 초기 로드 실패는 `ErrorScreen` 하나로만 알린다(Toast 없음). "다시 시도하기"는 같은 `id`로 상세를 다시 받고, "이전으로 돌아가기"와 헤더 뒤로가기는 `router.canGoBack()`이 false면(딥링크 직접 진입 등) `/(tabs)`로 replace한다.
+- "내 레시피에서 제거" `ConfirmModal`은 Android 뒤로가기로 닫을 수 있고, 제거 요청 중에는 `confirmLoading`으로 버튼과 뒤로가기를 막는다.
 
 조리 흐름:
 
@@ -139,5 +144,6 @@ AI 추천 상세 흐름은 `docs/flows/recipe-recommendation.md`에 따로 정�
 - `deleteUserIngredients(ids)`가 이미 삭제된 id를 포함할 때의 응답(전체 실패인지 무시인지). 전체 실패라면 `cooking-complete`에서 재시도가 계속 실패하므로 선택 해제/헤더 X 탈출구에 의존한다.
 - 백엔드 `amount` 문자열의 실제 표기 분포. `utils/recipeServings.ts`는 확인된 예시("150g", "1/2개", "적당량")와 일반적인 표기만 가정한다.
 - 조리 타이머 종료를 백그라운드/화면 잠금 상태에서도 알릴지(로컬 알림 예약). 현재는 미구현.
-- `getOwnedIngredientsByRecipe`의 매칭 기준이 이름인지 master id인지.
+- `getOwnedIngredientsByRecipe`의 매칭 기준이 이름인지 master id인지. 커스텀("내 재료")으로 등록한 재료도 보유로 매칭되는지. 매칭되지 않으면 `recipe-detail`에서 추가한 재료는 "추가됨" 표시만 남고 '있는 재료'로는 옮겨지지 않는다.
+- `POST /api/v1/user-ingredients`가 같은 재료의 중복 등록을 막는지. `recipe-detail`의 "추가됨" 표시는 화면을 다시 열면 초기화되므로 서버 매칭이 안 되는 재료는 재진입 후 다시 추가할 수 있다.
 - 공용 레시피 필터/정렬이 향후 서버 기반으로 이동할지 여부.
