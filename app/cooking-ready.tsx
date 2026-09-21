@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Platform,
   Pressable,
   ScrollView,
@@ -8,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -100,6 +101,23 @@ export default function CookingReadyScreen() {
       missing: all.filter((i) => !ownedNames.has(i.name)),
     };
   }, [recipe, ownedNames]);
+
+  // Android 하드웨어 뒤로가기 — 헤더 X와 동일하게 '요리 중단' 확인을 거친다.
+  // 로딩/에러 화면에서는 가로채지 않고 기본 동작(pop)에 맡긴다. cooking-step이
+  // 위에 push된 동안 가로채지 않도록 focus 동안에만 등록.
+  const canConfirmExit = !isError && !isLoading && recipe !== null;
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (!canConfirmExit) return false;
+        // 모달이 떠 있는 동안의 뒤로가기는 Modal이 가로채므로 보통 여기로
+        // 오지 않는다. 오더라도 화면을 나가지 않고 모달만 닫는다.
+        setExitModalVisible((visible) => !visible);
+        return true;
+      });
+      return () => sub.remove();
+    }, [canConfirmExit]),
+  );
 
   if (isError) {
     return (
@@ -258,6 +276,7 @@ export default function CookingReadyScreen() {
           router.back();
         }}
         onCancel={() => setExitModalVisible(false)}
+        onRequestClose={() => setExitModalVisible(false)}
       />
     </View>
   );

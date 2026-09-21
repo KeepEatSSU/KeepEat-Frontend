@@ -77,6 +77,47 @@
 - `cooking-step`: 단계별 instructions를 보여주고, 시간 표현을 감지해 타이머를 제공한다.
 - `cooking-complete`: `completeCooking(recipeId)`로 조리 완료를 기록하고, 선택한 보유 식재료를 `deleteUserIngredients(ids)`로 삭제할 수 있다.
 
+조리 중단 확인(`cooking-ready`, `cooking-step`):
+
+- 헤더 X와 Android 하드웨어 뒤로가기 모두 "요리 중단" `ConfirmModal`을 거친다. 뒤로가기는 화면의 `BackHandler`(`useFocusEffect`로 focus 동안만 등록)가 가로챈다. 단계와 타이머가 로컬 state라 확인 없이 pop되면 진행 상황이 사라지기 때문이다.
+- 로딩/에러 화면에서는 가로채지 않고 기본 pop에 맡긴다.
+- 모달이 떠 있는 동안의 뒤로가기는 `ConfirmModal`의 `onRequestClose`로 모달만 닫는다("계속하기"와 동일).
+- `cooking-step`에서 뒤로가기는 이전 단계 이동이 아니라 항상 중단 확인이다. 이전 단계로 가면 실행 중인 타이머가 리셋되므로 실수로 누른 뒤로가기에 연결하지 않았다.
+
+조리 단계 타이머(`cooking-step`의 `useTimer`):
+
+- 남은 시간은 종료 시각(`endAt`) 기준으로 매 tick(250ms)과 `AppState` `active` 복귀 시 다시 계산한다. 화면 잠금/백그라운드로 JS 타이머가 멈췄다 돌아와도 실제 경과 시간이 반영된다.
+- 일시정지는 남은 초를 보존하고 재개 시 그 값으로 종료 시각을 다시 잡는다. ±10초는 실행 중이면 종료 시각을, 정지 중이면 남은 초를 옮긴다. 실행 중 -10초로 0이 되면 종료 신호 없이 정지한다.
+- 단계 이동(이전/다음)과 시간 표현이 없는 단계 진입 시 타이머는 0으로 리셋된다.
+- 0에 도달하면 `expo-haptics` 성공 피드백 + `Vibration` 3회 진동을 준다. 백그라운드에서 끝난 경우에는 앱으로 돌아온 시점에 울린다.
+- 로컬 알림은 예약하지 않는다. 앱이 백그라운드이거나 화면이 잠긴 동안에는 종료 시점에 신호가 가지 않는다(전역 알림 리스너/포그라운드 핸들러와의 결합 때문에 보류).
+- 화면이 떠 있는 동안 `expo-keep-awake`(`activateKeepAwakeAsync` / cleanup에서 `deactivateKeepAwake`)로 자동 화면 꺼짐을 막는다. `useKeepAwake` 훅은 쓰지 않는다.
+- 본문(지시문 카드 + 타이머)은 `ScrollView`다. 짧은 단계는 기존처럼 중앙 정렬되고, 긴 지시문/큰 글꼴/작은 화면에서는 스크롤된다. 단계가 바뀌면 스크롤 위치는 처음으로 돌아간다.
+
+조리 완료 제출(`cooking-complete`):
+
+- 요리 기록(`completeCooking`) → 선택 재료 삭제(`deleteUserIngredients`) 순서로 실행하고, 둘 다 성공(또는 선택한 재료 없음)했을 때만 컨페티 + "맛있는 식사 되세요!" 토스트 + `(tabs)` 리셋을 한다.
+- 어느 쪽이든 실패하면 에러 토스트만 띄우고 화면에 머문다. 다시 누르면 재시도하며, 이미 성공한 요리 기록은 다시 보내지 않는다(중복 기록 방지).
+- 재료 삭제가 계속 실패하면 선택을 풀고 "비울 재료 없이 식사하러 가기"로 완료하거나 헤더 X로 나갈 수 있다. 헤더 X는 제출 중과 성공 후 전환 대기 중에만 비활성이다.
+- 중복 제출은 `utils/submitGuard.ts` ref 가드와 `submitting` state로 막는다. 성공 후 홈 전환을 기다리는 동안에는 `submitting`을 유지한다.
+
+## 인분 계산
+
+`utils/recipeServings.ts`의 `formatAmount(amount, portions)`를 `recipe-detail`과 `cooking-ready`가 함께 쓴다. 백엔드 `amount`는 자유 문자열이라 문자열 안의 수량 토큰만 찾아 곱하고 나머지 글자는 그대로 둔다. 케이스는 `scripts/test/recipe-servings.test.mjs`에 고정되어 있다.
+
+| 표기 | 예 (2인분) |
+| --- | --- |
+| 수량이 없는 표기는 원문 유지 | `적당량` -> `적당량`, `약간` -> `약간` |
+| 정수·소수 + 단위 | `150g` -> `300g`, `약 200g` -> `약 400g`, `1,000ml` -> `2,000ml` |
+| 소수 자릿수 정리 | `0.5컵` -> `1컵`, `1.0컵` -> `2컵`, `0.1g` x3 -> `0.3g`, `.5컵` -> `1컵` |
+| 범위는 양끝 모두 | `1~2개` -> `2~4개`, `2-3쪽` -> `4-6쪽` |
+| 분수·대분수는 기약분수로 | `1/2개` -> `1개`, `3/4컵` -> `1 1/2컵`, `1 1/2컵` -> `3컵` |
+| 괄호 안은 원문 유지 | `1큰술(15ml)` -> `2큰술(15ml)` |
+| 크기 표기는 원문 유지 | `5x5cm 1장` -> `5x5cm 1장` |
+
+- 1인분이거나 인분 값이 비정상(0 이하, NaN)이면 원문을 그대로 돌려준다. `amount`가 null/undefined면 빈 문자열이다.
+- 알려진 한계: 숫자가 없는 수량어(`반 개`, `한 줌`)는 스케일되지 않고, `3cm 1토막`처럼 크기와 개수가 섞인 표기는 두 숫자가 모두 곱해진다.
+
 ## AI 추천
 
 AI 추천 상세 흐름은 `docs/flows/recipe-recommendation.md`에 따로 정리한다.
@@ -94,5 +135,9 @@ AI 추천 상세 흐름은 `docs/flows/recipe-recommendation.md`에 따로 정�
 - `GeneratedRecipeDto`의 `calories`, `cookingTime` 문자열 포맷 확정.
 - `POST /api/v1/recipes` 저장의 중복/멱등 정책.
 - 조리 완료가 서버에서 어떤 통계나 히스토리를 갱신하는지.
+- `POST /api/v1/recipes/{recipeId}/cook`의 멱등 여부. 서버는 성공했는데 응답만 유실되면 `cooking-complete` 재시도가 기록을 한 번 더 만들 수 있다(클라이언트는 성공 응답을 받은 뒤에만 재전송을 막는다).
+- `deleteUserIngredients(ids)`가 이미 삭제된 id를 포함할 때의 응답(전체 실패인지 무시인지). 전체 실패라면 `cooking-complete`에서 재시도가 계속 실패하므로 선택 해제/헤더 X 탈출구에 의존한다.
+- 백엔드 `amount` 문자열의 실제 표기 분포. `utils/recipeServings.ts`는 확인된 예시("150g", "1/2개", "적당량")와 일반적인 표기만 가정한다.
+- 조리 타이머 종료를 백그라운드/화면 잠금 상태에서도 알릴지(로컬 알림 예약). 현재는 미구현.
 - `getOwnedIngredientsByRecipe`의 매칭 기준이 이름인지 master id인지.
 - 공용 레시피 필터/정렬이 향후 서버 기반으로 이동할지 여부.

@@ -39,6 +39,7 @@ import {
   formatKoreanShortDate,
   getDDayBadgeColor,
 } from "@/utils/dateUtils";
+import { createSubmitGuard } from "@/utils/submitGuard";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -78,6 +79,22 @@ export default function CookingCompleteScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const confettiRef = useRef<ConfettiCannon>(null);
+  // 같은 tick 연타 차단용. 가드는 task가 끝나면 바로 풀리므로, 성공 후 홈
+  // 전환을 기다리는 동안의 재제출은 submitting=true 유지로 막는다.
+  const submitGuardRef = useRef(createSubmitGuard());
+  // 요리 기록은 성공한 뒤 재시도(재료 삭제만 실패한 경우)에서 다시 보내지
+  // 않는다 — 중복 기록 방지.
+  const cookRecordedRef = useRef(false);
+  const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unmountedRef = useRef(false);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      if (exitTimeoutRef.current !== null) clearTimeout(exitTimeoutRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!id || Number.isNaN(recipeId)) {
@@ -120,50 +137,68 @@ export default function CookingCompleteScreen() {
     });
   };
 
-  const handleComplete = async () => {
-    if (submitting) return;
-    setSubmitting(true);
+  const handleComplete = () =>
+    submitGuardRef.current(async () => {
+      if (submitting) return;
+      setSubmitting(true);
 
-    // Fire confetti immediately — visual reward before API resolves.
-    setShowConfetti(true);
-    confettiRef.current?.start();
-
-    // 1) Record the cook (best-effort; failure surfaces a toast but doesn't
-    //    block the rest of the flow).
-    try {
-      await completeCooking(recipeId);
-    } catch (e) {
-      showTopToast({
-        message: getErrorMessage(e, "요리 기록 저장에 실패했어요"),
-        variant: "error",
-      });
-    }
-
-    // 2) Delete the selected fridge items. Skip silently when nothing was
-    //    chosen so the user can finish without managing the fridge.
-    const deleteIds = Array.from(selectedIds);
-    if (deleteIds.length > 0) {
-      try {
-        await deleteUserIngredients(deleteIds);
-      } catch (e) {
-        showTopToast({
-          message: getErrorMessage(e, "재료 삭제에 실패했어요"),
-          variant: "error",
-        });
+      // 1) Record the cook. 실패하면 성공 처리하지 않고 화면에 머물러 다시
+      //    시도할 수 있게 한다.
+      if (!cookRecordedRef.current) {
+        try {
+          await completeCooking(recipeId);
+          cookRecordedRef.current = true;
+        } catch (e) {
+          showTopToast({
+            message: getErrorMessage(
+              e,
+              "요리 기록 저장에 실패했어요. 다시 시도해 주세요",
+            ),
+            variant: "error",
+          });
+          setSubmitting(false);
+          return;
+        }
       }
-    }
 
-    // 3) Tail-end UX: toast + reset to tabs.
-    setTimeout(() => {
-      showTopToast({ message: "맛있는 식사 되세요!", variant: "success" });
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 0,
-          routes: [{ name: "(tabs)" }],
-        }),
-      );
-    }, 1800);
-  };
+      // 2) Delete the selected fridge items. Skip silently when nothing was
+      //    chosen so the user can finish without managing the fridge.
+      //    실패 시에도 화면에 머문다 — 다시 누르거나, 선택을 풀고 재료 없이
+      //    완료하거나, 헤더 X로 나갈 수 있다.
+      const deleteIds = Array.from(selectedIds);
+      if (deleteIds.length > 0) {
+        try {
+          await deleteUserIngredients(deleteIds);
+        } catch (e) {
+          showTopToast({
+            message: getErrorMessage(
+              e,
+              "재료 삭제에 실패했어요. 다시 시도해 주세요",
+            ),
+            variant: "error",
+          });
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      // 요청 도중 화면을 떠났다면 토스트/홈 리셋을 뒤늦게 실행하지 않는다.
+      if (unmountedRef.current) return;
+
+      // 3) Tail-end UX — 실제로 모두 성공했을 때만: confetti + toast + reset
+      //    to tabs. submitting은 true로 둬서 전환 대기 중 재제출을 막는다.
+      setShowConfetti(true);
+      confettiRef.current?.start();
+      exitTimeoutRef.current = setTimeout(() => {
+        showTopToast({ message: "맛있는 식사 되세요!", variant: "success" });
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: "(tabs)" }],
+          }),
+        );
+      }, 1800);
+    });
 
   if (isError) {
     return (
@@ -192,9 +227,10 @@ export default function CookingCompleteScreen() {
       <View style={styles.header}>
         <Pressable
           onPress={() => router.back()}
+          disabled={submitting}
           style={({ pressed }) => [
             styles.headerBtn,
-            pressed && { opacity: 0.6 },
+            (pressed || submitting) && { opacity: 0.6 },
           ]}
         >
           <Ionicons name="close" size={24} color={Colors.primary} />

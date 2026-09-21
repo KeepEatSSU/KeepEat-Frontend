@@ -1,15 +1,21 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
   ActivityIndicator,
+  AppState,
+  BackHandler,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  Vibration,
   View,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import {
   Colors,
   Spacing,
@@ -113,50 +119,116 @@ function RichInstruction({
 
 // ─── useTimer Hook ────────────────────────────────────────────────────────────
 
+// 남은 시간은 "종료 시각(endAt) - 현재 시각"으로 매번 다시 계산한다. 1초마다
+// -1 하는 방식은 화면 잠금/백그라운드로 JS 타이머가 멈춘 만큼 그대로 늦어진다.
+// endAtRef는 실행 중에만 값이 있고, 일시정지/정지 상태에서는 null이며 남은
+// 초는 remaining state가 보존한다.
+
+const TIMER_TICK_MS = 250;
+// 양쪽 모두 3회 진동. Android는 [대기, 진동, 대기, 진동 …] ms이고, iOS는 진동
+// 길이가 고정(약 0.4초)이라 배열 값이 진동 사이 간격으로만 쓰인다.
+const TIMER_DONE_VIBRATION =
+  Platform.OS === "android" ? [0, 400, 200, 400, 200, 400] : [0, 700, 700];
+
+function notifyTimerDone() {
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+    () => {},
+  );
+  Vibration.vibrate(TIMER_DONE_VIBRATION);
+}
+
+function secondsUntil(endAt: number): number {
+  return Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+}
+
 function useTimer() {
   const [remaining, setRemaining] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const endAtRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (isRunning && remaining > 0) {
-      intervalRef.current = setInterval(() => {
-        setRemaining((prev) => {
-          if (prev <= 1) {
-            setIsRunning(false);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (intervalRef.current !== null) clearInterval(intervalRef.current);
+    if (!isRunning) return;
+
+    const sync = () => {
+      const endAt = endAtRef.current;
+      if (endAt === null) return;
+      const next = secondsUntil(endAt);
+      setRemaining(next);
+      if (next === 0) {
+        endAtRef.current = null;
+        setIsRunning(false);
+        notifyTimerDone();
+      }
     };
-  }, [isRunning, remaining]);
+
+    const interval = setInterval(sync, TIMER_TICK_MS);
+    // 백그라운드/화면 잠금에서 돌아오면 interval을 기다리지 않고 즉시 보정.
+    const appStateSub = AppState.addEventListener("change", (state) => {
+      if (state === "active") sync();
+    });
+    return () => {
+      clearInterval(interval);
+      appStateSub.remove();
+    };
+  }, [isRunning]);
 
   const setTime = useCallback((seconds: number) => {
+    endAtRef.current = null;
     setRemaining(seconds);
     setIsRunning(false);
   }, []);
 
   const startTime = useCallback((seconds: number) => {
+    endAtRef.current = Date.now() + seconds * 1000;
     setRemaining(seconds);
     setIsRunning(true);
   }, []);
 
   const toggle = useCallback(() => {
-    if (remaining > 0) setIsRunning((r) => !r);
-  }, [remaining]);
+    if (remaining <= 0) return;
+    if (isRunning) {
+      // 일시정지: 남은 초를 state에 고정하고 종료 시각은 버린다.
+      const endAt = endAtRef.current;
+      endAtRef.current = null;
+      if (endAt !== null) {
+        const left = secondsUntil(endAt);
+        setRemaining(left);
+        // 다음 tick이 오기 전에 이미 끝난 타이머를 누른 경우 — 일시정지가
+        // 아니라 종료이므로 종료 신호를 그대로 준다.
+        if (left === 0) notifyTimerDone();
+      }
+      setIsRunning(false);
+      return;
+    }
+    endAtRef.current = Date.now() + remaining * 1000;
+    setIsRunning(true);
+  }, [remaining, isRunning]);
 
   const adjust = useCallback((delta: number) => {
-    setRemaining((r) => Math.max(0, r + delta));
+    const endAt = endAtRef.current;
+    if (endAt === null) {
+      setRemaining((r) => Math.max(0, r + delta));
+      return;
+    }
+    // 실행 중에는 종료 시각 자체를 옮긴다.
+    const nextEndAt = endAt + delta * 1000;
+    const next = secondsUntil(nextEndAt);
+    setRemaining(next);
+    if (next === 0) {
+      // 사용자가 직접 0으로 줄인 경우 — 종료 알림 없이 정지.
+      endAtRef.current = null;
+      setIsRunning(false);
+      return;
+    }
+    endAtRef.current = nextEndAt;
   }, []);
 
   return { remaining, isRunning, setTime, startTime, toggle, adjust };
 }
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
+
+const KEEP_AWAKE_TAG = "cooking-step";
 
 export default function CookingStepScreen() {
   const router = useRouter();
@@ -219,9 +291,38 @@ export default function CookingStepScreen() {
   );
 
   // Reset timer when step changes or when step has no timer
+  const { setTime: resetTimer } = timer;
   useEffect(() => {
-    if (!hasTimer) timer.setTime(0);
-  }, [stepIndex, hasTimer]);
+    if (!hasTimer) resetTimer(0);
+  }, [stepIndex, hasTimer, resetTimer]);
+
+  // 조리 중에는 화면이 꺼지지 않게 유지. useKeepAwake 훅은 Android에서
+  // activity가 없을 때 unhandled rejection을 내는 사례가 있어 직접 호출 + catch.
+  useEffect(() => {
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+      Vibration.cancel();
+    };
+  }, []);
+
+  // Android 하드웨어 뒤로가기 — 헤더 X와 동일하게 '요리 중단' 확인을 거친다.
+  // 단계/타이머가 로컬 state라 확인 없이 pop되면 진행 상황이 통째로 사라진다.
+  // 로딩/에러 화면에서는 가로채지 않고 기본 동작(pop)에 맡긴다. 다른 화면이
+  // 위에 push된 동안 가로채지 않도록 focus 동안에만 등록.
+  const canConfirmExit = !isError && !isLoading && totalSteps > 0;
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (!canConfirmExit) return false;
+        // 모달이 떠 있는 동안의 뒤로가기는 Modal이 가로채므로 보통 여기로
+        // 오지 않는다. 오더라도 화면을 나가지 않고 모달만 닫는다.
+        setExitModalVisible((visible) => !visible);
+        return true;
+      });
+      return () => sub.remove();
+    }, [canConfirmExit]),
+  );
 
   const handleTimeTap = (seconds: number) => {
     timer.startTime(seconds);
@@ -307,8 +408,18 @@ export default function CookingStepScreen() {
         <Text style={styles.stepTotal}> / {String(totalSteps).padStart(2, "0")}</Text>
       </View>
 
-      {/* ── Main Content ── */}
-      <View style={styles.contentArea}>
+      {/* ── Main Content ──
+          긴 지시문/큰 글꼴/작은 화면에서도 잘리지 않게 스크롤. 짧은 단계는
+          contentContainer의 flexGrow + center로 기존처럼 중앙 정렬된다.
+          key로 단계마다 새로 마운트해 이전 단계의 스크롤 위치가 남지 않게 한다.
+          내용이 화면에 다 들어오는 단계는 iOS에서도 끌리지 않게 bounce를 끈다. */}
+      <ScrollView
+        key={stepIndex}
+        style={styles.contentScroll}
+        contentContainerStyle={styles.contentArea}
+        showsVerticalScrollIndicator={false}
+        alwaysBounceVertical={false}
+      >
         {/* Instruction Glass Card */}
         <View style={styles.glassCard}>
           <RichInstruction
@@ -324,6 +435,7 @@ export default function CookingStepScreen() {
             <View style={styles.timerArea}>
               <Text style={styles.timerLabel}>남은 시간</Text>
               <Text
+                maxFontSizeMultiplier={1.2}
                 style={[
                   styles.timerText,
                   timer.remaining > 0 && timer.isRunning && styles.timerActive,
@@ -377,7 +489,7 @@ export default function CookingStepScreen() {
         </View>
           </>
         ) : null}
-      </View>
+      </ScrollView>
 
       {/* ── Bottom Navigation ── */}
       <GlassBottomBar
@@ -443,6 +555,7 @@ export default function CookingStepScreen() {
           router.back();
         }}
         onCancel={() => setExitModalVisible(false)}
+        onRequestClose={() => setExitModalVisible(false)}
       />
     </View>
   );
@@ -503,8 +616,12 @@ const styles = StyleSheet.create({
   },
 
   // Content
-  contentArea: {
+  contentScroll: {
     flex: 1,
+  },
+  // 패딩을 contentContainer 쪽에 둬야 카드 그림자가 좌우에서 잘리지 않는다.
+  contentArea: {
+    flexGrow: 1,
     paddingHorizontal: Spacing.xl,
     paddingBottom: 112,
     justifyContent: "center",
