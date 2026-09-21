@@ -194,6 +194,9 @@ export function mapIngredientFromApi(
     storageType: mapStorageTypeFromApi(dto.storageType),
     quantity: quantityDisplay,
     purchaseDate: toShortPurchaseDate(dto.purchaseDate),
+    // 서버 원문 그대로 — 상세 화면이 연도를 복원할 때 쓴다(표시용 "MM.DD" 는
+    // 연도를 버린다). 형식 검증은 소비처(deriveInit)가 한다.
+    purchaseDateISO: dto.purchaseDate,
     expirationDate: parseExpiryDate(dto.expiryDate),
     daysLeft: dto.daysLeft,
     ingredientId: dto.ingredientId ?? null,

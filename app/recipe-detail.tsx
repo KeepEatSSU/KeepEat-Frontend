@@ -190,9 +190,17 @@ function MissingRow({
   isAdded: boolean;
   onAddToFridge: () => void;
 }) {
+  const { showTopToast } = useToast();
+
   const handleBuy = () => {
     const url = `https://m.coupang.com/nm/search?q=${encodeURIComponent(item.name)}`;
-    Linking.openURL(url);
+    // openURL 은 열 수 있는 앱(브라우저)이 없으면 reject 한다 — 무반응 대신 안내.
+    Linking.openURL(url).catch(() => {
+      showTopToast({
+        message: "구매 페이지를 열지 못했어요. 잠시 후 다시 시도해주세요",
+        variant: "error",
+      });
+    });
   };
 
   // PENDING ingredients are still being onboarded server-side; hide the

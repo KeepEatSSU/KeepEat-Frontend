@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -9,7 +9,12 @@ import {
   StyleSheet,
   BackHandler,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+  useRouter,
+} from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -123,6 +128,24 @@ type DetailInit = {
   isCustom: boolean;
 };
 
+/**
+ * 서버 원문 구매일("YYYY-MM-DD") → 로컬 자정 Date. 형식이 다르거나 달력에 없는
+ * 날짜(예: 02-31)면 null — 호출부가 "MM.DD" 추정 폴백을 탄다.
+ */
+function parsePurchaseDateISO(iso: string | undefined): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const d = new Date(year, month - 1, day);
+  return d.getFullYear() === year &&
+    d.getMonth() === month - 1 &&
+    d.getDate() === day
+    ? d
+    : null;
+}
+
 function deriveInit(found: Ingredient): DetailInit {
   // Backend gives us "200" + "g" pre-joined as "200g" in the display field.
   const qtyMatch = found.quantity.match(/^(\d+(?:\.\d+)?)(.*)$/);
@@ -132,19 +155,22 @@ function deriveInit(found: Ingredient): DetailInit {
     ? (unitRaw as Unit)
     : "g";
 
-  // Mapper produces "MM.DD" (연도 없음) — 올해로 복원하되, 그 날짜가 오늘보다
-  // 미래면 작년 구매로 본다. 올해로만 붙이면 전년도에 산 항목(구매 MM.DD 가
-  // 오늘보다 뒤)이 미래 구매일로 보이고, 빠른 소비기한 칩이 그 anchor 로 1년
-  // 어긋난 날짜를 계산해 저장한다. 구매일은 아래 picker 에서도 오늘까지만 허용.
-  // TODO: mapper 가 서버 원문(YYYY-MM-DD)을 함께 넘겨주면 추정 대신 그 연도를
-  // 쓴다 — 지금은 1년 넘게 보관한 항목의 연도까지는 복원하지 못한다.
+  // 구매일: mapper 가 서버 원문(YYYY-MM-DD)을 purchaseDateISO 로 함께 넘겨주면
+  // 그 연도를 그대로 쓴다 — 1년 넘게 보관한 항목도 정확히 복원된다. 아래
+  // expirationDate 의 null 폴백(구매일+14일)도 같은 값을 anchor 로 쓴다.
+  // 원문이 없거나 형식이 다를 때만 표시용 "MM.DD"(연도 없음)로 추정한다:
+  // 올해로 복원하되, 그 날짜가 오늘보다 미래면 작년 구매로 본다. 올해로만
+  // 붙이면 전년도에 산 항목(구매 MM.DD 가 오늘보다 뒤)이 미래 구매일로 보이고,
+  // 빠른 소비기한 칩이 그 anchor 로 1년 어긋난 날짜를 계산해 저장한다.
+  // 구매일은 아래 picker 에서도 오늘까지만 허용.
   const [mm, dd] = found.purchaseDate.split(".").map(Number);
   const now = new Date();
   const thisYear = new Date(now.getFullYear(), (mm || 1) - 1, dd || 1);
   const purchaseDate =
-    thisYear.getTime() > now.getTime()
+    parsePurchaseDateISO(found.purchaseDateISO) ??
+    (thisYear.getTime() > now.getTime()
       ? new Date(now.getFullYear() - 1, (mm || 1) - 1, dd || 1)
-      : thisYear;
+      : thisYear);
 
   const expirationDate =
     found.expirationDate instanceof Date
@@ -270,6 +296,7 @@ function DetailEditor({
   showTopToast: ReturnType<typeof useToast>["showTopToast"];
 }) {
   const { snapshot } = useIngredientMaster();
+  const navigation = useNavigation();
 
   // ── State ──
   const [name] = useState(init.name);
@@ -398,13 +425,33 @@ function DetailEditor({
     }
   };
 
-  // Intercept Android back button
+  // 저장/삭제 요청이 도는 동안 푸시 탭으로 다른 화면이 위에 push 됐다면, 성공
+  // 시점의 back() 은 이 화면이 아니라 그 화면을 pop 한다. 그때는 떠나지 않고
+  // 잠금을 풀어, 돌아온 사용자가 이 화면을 직접 닫을 수 있게 한다.
+  const leaveAfterSuccess = () => {
+    if (navigation.isFocused()) {
+      leave();
+      return;
+    }
+    actionLockRef.current = false;
+    setSubmitting(false);
+  };
+
+  // Intercept Android back button. tryClose 는 매 렌더 새로 만들어지는 함수라
+  // 최신 본을 ref 로 넘겨 구독을 고정한다. 다른 화면이 위에 push 된 동안
+  // 가로채지 않도록 focus 동안에만 등록한다 (recipe-swipe 와 같은 패턴).
+  const tryCloseRef = useRef<() => void>(() => {});
+  useFocusEffect(
+    useCallback(() => {
+      const handler = BackHandler.addEventListener("hardwareBackPress", () => {
+        tryCloseRef.current();
+        return true;
+      });
+      return () => handler.remove();
+    }, []),
+  );
   useEffect(() => {
-    const handler = BackHandler.addEventListener("hardwareBackPress", () => {
-      tryClose();
-      return true;
-    });
-    return () => handler.remove();
+    tryCloseRef.current = tryClose;
   });
 
   // ── Handlers ──
@@ -446,7 +493,7 @@ function DetailEditor({
           variant: "success",
         });
       }
-      leave();
+      leaveAfterSuccess();
     } catch (e) {
       showTopToast({
         message: getErrorMessage(
@@ -475,7 +522,7 @@ function DetailEditor({
     try {
       await deleteIngredient(Number(id));
       showTopToast({ message: "삭제되었어요", variant: "success" });
-      leave();
+      leaveAfterSuccess();
     } catch (e) {
       showTopToast({
         message: getErrorMessage(

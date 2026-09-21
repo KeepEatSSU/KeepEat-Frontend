@@ -28,7 +28,7 @@ import {
   Shadows,
   LetterSpacing,
 } from "@/constants/theme";
-import { OCR_LOADING_TIPS } from "@/mocks";
+import { OCR_LOADING_TIPS } from "@/constants/ocrTips";
 import {
   parseReceiptImage,
   ocrPending,

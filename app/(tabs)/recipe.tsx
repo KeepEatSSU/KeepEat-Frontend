@@ -14,7 +14,7 @@
  * "레시피 추천" 버튼 + RecipeRecommendationContext 연동은 기존 동작 유지.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -295,15 +295,19 @@ export default function RecipeScreen() {
   };
 
   // Android hardware back exits selection mode instead of leaving the tab.
-  // No-op when selection is inactive.
-  useEffect(() => {
-    if (!selectionMode) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      exitSelectionMode();
-      return true;
-    });
-    return () => sub.remove();
-  }, [selectionMode, exitSelectionMode]);
+  // No-op when selection is inactive. 탭 화면은 다른 탭이나 위에 push된 화면으로
+  // 옮겨도 mount된 채라, 그쪽의 뒤로가기를 가로채지 않도록 focus 동안에만
+  // 등록한다 (냉장고 탭 app/(tabs)/index.tsx 와 같은 패턴).
+  useFocusEffect(
+    useCallback(() => {
+      if (!selectionMode) return;
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        exitSelectionMode();
+        return true;
+      });
+      return () => sub.remove();
+    }, [selectionMode, exitSelectionMode]),
+  );
 
   const handleRecommendPress = () => {
     if (status === "ready") {

@@ -249,7 +249,12 @@ export default function RootLayout() {
                     />
                     <Stack.Screen
                       name="signup-profile"
-                      options={{ animation: "slide_from_right" }}
+                      // iOS 스와이프백은 화면의 leave 모달을 건너뛴다 — 화면
+                      // 내부 setOptions(useEffect) 보다 앞서 첫 렌더부터 끈다.
+                      options={{
+                        animation: "slide_from_right",
+                        gestureEnabled: false,
+                      }}
                     />
                     <Stack.Screen
                       name="find-password"

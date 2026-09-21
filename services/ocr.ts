@@ -157,7 +157,7 @@ function messageForStatus(status: number | undefined): string {
     case 502:
       return "잠시 후 다시 시도해주세요";
     default:
-      return "OCR을 처리하지 못했어요. 잠시 후 다시 시도해주세요";
+      return "식재료를 인식하지 못했어요. 잠시 후 다시 시도해주세요";
   }
 }
 
@@ -165,7 +165,7 @@ const PREPROCESS_FAILED_MESSAGE = "이미지 처리 중 문제가 발생했어�
 const TIMEOUT_MESSAGE =
   "시간이 너무 오래 걸려요. 네트워크를 확인하고 다시 시도해주세요";
 const NETWORK_MESSAGE = "네트워크 연결을 확인하고 다시 시도해주세요";
-const CANCELLED_MESSAGE = "OCR을 취소했어요";
+const CANCELLED_MESSAGE = "식재료 인식을 취소했어요";
 
 // Axios' timeout on RN covers the whole XHR: multi-MB image upload + server
 // OCR + response. The shared 15s default would cut normal requests on slow

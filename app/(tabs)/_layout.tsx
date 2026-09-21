@@ -74,6 +74,8 @@ function FloatingTabBar({
                 key={route.key}
                 onPress={onFabPress}
                 testID="tabbar.add-button"
+                accessibilityRole="button"
+                accessibilityLabel="식재료 추가"
                 style={({ pressed }) => [
                   styles.fab,
                   pressed && styles.fabPressed,
@@ -92,6 +94,10 @@ function FloatingTabBar({
             <Pressable
               key={route.key}
               onPress={onPress}
+              // 라벨은 자식 Text("냉장고" 등)에서 그대로 읽힌다 — e2e(maestro)가
+              // 탭을 텍스트로 찾으므로 accessibilityLabel 로 덮어쓰지 않는다.
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isFocused }}
               style={({ pressed }) => [
                 styles.tabItem,
                 isFocused && styles.tabItemActive,

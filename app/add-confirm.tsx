@@ -305,7 +305,13 @@ export default function AddConfirmScreen() {
           <ExpandableDatePicker
             label="구매일자"
             value={purchaseDate}
-            onChange={setPurchaseDate}
+            // 달력은 maximumDate 로 막히지만 빠른 이동(+1일/+7일)은 상한을 보지
+            // 않는다 — 미래 구매일이 등록되지 않게 여기서 한 번 더 자른다 (detail 과 동일).
+            onChange={(next) => {
+              const now = new Date();
+              setPurchaseDate(next.getTime() > now.getTime() ? now : next);
+            }}
+            maximumDate={new Date()}
             variant="compact"
           />
 
