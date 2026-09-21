@@ -69,6 +69,11 @@ export default function CookingCompleteScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
+  // by-recipe만 실패한 부분 실패. 정상 0건([])과 구분해 목록 자리에 재시도
+  // 행을 보여준다 — 조리 완료 자체는 막지 않는다.
+  const [ownedLoadFailed, setOwnedLoadFailed] = useState(false);
+  // "다시 시도"(ErrorScreen/인라인 행)가 올리는 카운터 — 같은 id로 다시 받는다.
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Selected keyed by user-ingredient id (not name) so the bulk delete call
   // can reference rows directly. Entries without a backend id are filtered
@@ -107,11 +112,13 @@ export default function CookingCompleteScreen() {
       try {
         const [detail, owned] = await Promise.all([
           getRecipeDetail(recipeId),
-          getOwnedIngredientsByRecipe(recipeId).catch(() => []),
+          // 실패(null)와 정상 0건([])을 구분한다.
+          getOwnedIngredientsByRecipe(recipeId).catch(() => null),
         ]);
         if (cancelled) return;
         setTitle(detail.recipeName);
-        setIngredients(owned);
+        setIngredients(owned ?? []);
+        setOwnedLoadFailed(owned === null);
         setIsError(false);
         setLoadError(null);
       } catch (e) {
@@ -126,7 +133,23 @@ export default function CookingCompleteScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, recipeId]);
+  }, [id, recipeId, reloadKey]);
+
+  // effect가 isLoading/isError를 스스로 리셋하지 않으므로 여기서 돌린다.
+  const handleReload = () => {
+    setIsError(false);
+    setIsLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+
+  // 딥링크 등으로 뒤 스택 없이 진입했으면 back()이 무동작이라 탭으로 보낸다.
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/(tabs)");
+  };
 
   const toggleItem = (itemId: number) => {
     setSelectedIds((prev) => {
@@ -206,7 +229,8 @@ export default function CookingCompleteScreen() {
         message={getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")}
         subMessage="잠시 후 다시 시도해 주세요"
         buttonLabel="이전으로 돌아가기"
-        onPressHome={() => router.back()}
+        onPressHome={handleBack}
+        onRetry={handleReload}
       />
     );
   }
@@ -226,8 +250,10 @@ export default function CookingCompleteScreen() {
       {/* ── Header ── */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={handleBack}
           disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.headerBtn,
             (pressed || submitting) && { opacity: 0.6 },
@@ -261,7 +287,31 @@ export default function CookingCompleteScreen() {
 
         {/* ── Toggle Cards ──
             Row 1: [check] [name] [customName?] [storage chip]
-            Row 2: "M월 D일 구매 · X일 남음" (daysLeft ≤ 1 → red) */}
+            Row 2: "M월 D일 구매 · X일 남음" (daysLeft ≤ 1 → red)
+            목록이 비면 이유를 밝힌다: 조회 실패면 재시도 행, 정상 0건이면 안내. */}
+        {ownedLoadFailed ? (
+          <View style={styles.emptyRow}>
+            <Text style={styles.emptyText}>보유 재료를 불러오지 못했어요</Text>
+            <Pressable
+              onPress={handleReload}
+              disabled={submitting}
+              hitSlop={8}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.retryBtn,
+                (pressed || submitting) && { opacity: 0.6 },
+              ]}
+            >
+              <Text style={styles.retryText}>다시 시도하기</Text>
+            </Pressable>
+          </View>
+        ) : ingredients.length === 0 ? (
+          <View style={styles.emptyRow}>
+            <Text style={styles.emptyText}>
+              이 레시피에 사용한 보유 재료가 없어요
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.cardList}>
           {ingredients.map((item) => {
             const isSelected = selectedIds.has(item.id);
@@ -285,6 +335,8 @@ export default function CookingCompleteScreen() {
               <Pressable
                 key={item.id}
                 onPress={() => toggleItem(item.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected }}
                 style={[
                   styles.toggleCard,
                   isSelected && styles.toggleCardSelected,
@@ -370,6 +422,7 @@ export default function CookingCompleteScreen() {
         <Pressable
           onPress={handleComplete}
           disabled={submitting}
+          accessibilityRole="button"
           style={({ pressed }) => [
             styles.ctaButton,
             submitting && styles.ctaButtonDisabled,
@@ -492,6 +545,29 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.outline,
     marginBottom: Spacing.lg,
+  },
+
+  // Empty / owned-load-failed row
+  emptyRow: {
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.lg,
+  },
+  emptyText: {
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.medium,
+    color: Colors.onSurfaceVariant,
+    textAlign: "center",
+  },
+  // Text-link retry — same look as ErrorScreen's "다시 시도하기".
+  retryBtn: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.base,
+  },
+  retryText: {
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
   },
 
   // Toggle cards

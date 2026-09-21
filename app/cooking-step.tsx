@@ -36,6 +36,9 @@ import { getErrorMessage } from "@/services/api";
 // ─── Time Parsing ─────────────────────────────────────────────────────────────
 
 const TIME_REGEX = /(\d+분\s*\d*초?|\d+분|\d+초)/g;
+// .test() 전용 non-global 사본. /g 정규식은 lastIndex가 호출 사이에 남아 같은
+// 입력에도 결과가 달라질 수 있다.
+const HAS_TIME_REGEX = new RegExp(TIME_REGEX.source);
 
 interface TextSegment {
   type: "text" | "time";
@@ -240,6 +243,8 @@ export default function CookingStepScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
+  // ErrorScreen의 "다시 시도하기"가 올리는 카운터 — 같은 id로 다시 받는다.
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [stepIndex, setStepIndex] = useState(0);
   const [exitModalVisible, setExitModalVisible] = useState(false);
@@ -268,7 +273,16 @@ export default function CookingStepScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, recipeId]);
+  }, [id, recipeId, reloadKey]);
+
+  // 딥링크 등으로 뒤 스택 없이 진입했으면 back()이 무동작이라 탭으로 보낸다.
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/(tabs)");
+  };
 
   const steps = useMemo(
     () =>
@@ -286,7 +300,7 @@ export default function CookingStepScreen() {
 
   // Does current step's instruction contain any time patterns?
   const hasTimer = useMemo(
-    () => (currentStep ? TIME_REGEX.test(currentStep) : false),
+    () => (currentStep ? HAS_TIME_REGEX.test(currentStep) : false),
     [currentStep],
   );
 
@@ -357,7 +371,13 @@ export default function CookingStepScreen() {
         message={getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")}
         subMessage="잠시 후 다시 시도해 주세요"
         buttonLabel="이전으로 돌아가기"
-        onPressHome={() => router.back()}
+        onPressHome={handleBack}
+        onRetry={() => {
+          // effect가 isLoading/isError를 스스로 리셋하지 않으므로 여기서 돌린다.
+          setIsError(false);
+          setIsLoading(true);
+          setReloadKey((k) => k + 1);
+        }}
       />
     );
   }
@@ -378,7 +398,7 @@ export default function CookingStepScreen() {
         message="조리 단계를 불러오지 못했어요"
         subMessage="레시피 상세에서 조리 순서를 다시 확인해 주세요."
         buttonLabel="이전으로 돌아가기"
-        onPressHome={() => router.back()}
+        onPressHome={handleBack}
       />
     );
   }
@@ -389,6 +409,8 @@ export default function CookingStepScreen() {
       <View style={styles.header}>
         <Pressable
           onPress={() => setExitModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.headerBtn,
             pressed && { opacity: 0.6 },
@@ -450,6 +472,8 @@ export default function CookingStepScreen() {
             <View style={styles.timerControls}>
               <Pressable
                 onPress={() => timer.adjust(-10)}
+                accessibilityRole="button"
+                accessibilityLabel="타이머 10초 줄이기"
                 style={({ pressed }) => [
                   styles.timerAdjustBtn,
                   pressed && { opacity: 0.6, transform: [{ scale: 0.92 }] },
@@ -460,6 +484,11 @@ export default function CookingStepScreen() {
 
               <Pressable
                 onPress={timer.toggle}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  timer.isRunning ? "타이머 일시정지" : "타이머 시작"
+                }
+                accessibilityState={{ disabled: timer.remaining === 0 }}
                 style={({ pressed }) => [
                   styles.timerPlayBtn,
                   timer.remaining === 0 && styles.timerPlayBtnDisabled,
@@ -479,6 +508,8 @@ export default function CookingStepScreen() {
 
               <Pressable
                 onPress={() => timer.adjust(10)}
+                accessibilityRole="button"
+                accessibilityLabel="타이머 10초 늘리기"
                 style={({ pressed }) => [
                   styles.timerAdjustBtn,
                   pressed && { opacity: 0.6, transform: [{ scale: 0.92 }] },
@@ -499,6 +530,8 @@ export default function CookingStepScreen() {
         <Pressable
           onPress={goPrev}
           disabled={isFirst}
+          accessibilityRole="button"
+          testID="cooking-step.prev-button"
           style={({ pressed }) => [
             styles.navBtn,
             styles.navBtnSecondary,
@@ -523,6 +556,10 @@ export default function CookingStepScreen() {
 
         <Pressable
           onPress={goNext}
+          accessibilityRole="button"
+          testID={
+            isLast ? "cooking-step.complete-button" : "cooking-step.next-button"
+          }
           style={({ pressed }) => [
             styles.navBtn,
             styles.navBtnPrimary,
@@ -552,7 +589,7 @@ export default function CookingStepScreen() {
         destructive
         onConfirm={() => {
           setExitModalVisible(false);
-          router.back();
+          handleBack();
         }}
         onCancel={() => setExitModalVisible(false)}
         onRequestClose={() => setExitModalVisible(false)}

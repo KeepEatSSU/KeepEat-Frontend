@@ -57,6 +57,8 @@ export default function CookingReadyScreen() {
   // 서버 에러 객체 보관용. ErrorScreen 메시지에 getErrorMessage로 주입.
   // isError=true지만 loadError=null인 경우(예: invalid id)는 폴백만 표시.
   const [loadError, setLoadError] = useState<unknown>(null);
+  // ErrorScreen의 "다시 시도하기"가 올리는 카운터 — 같은 id로 다시 받는다.
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [portions, setPortions] = useState(initialPortions);
   const [exitModalVisible, setExitModalVisible] = useState(false);
@@ -72,11 +74,23 @@ export default function CookingReadyScreen() {
       try {
         const [detail, owned] = await Promise.all([
           getRecipeDetail(recipeId),
-          getOwnedIngredientsByRecipe(recipeId).catch(() => []),
+          // 실패(null)와 정상 0건([])을 구분한다.
+          getOwnedIngredientsByRecipe(recipeId).catch(() => null),
         ]);
         if (cancelled) return;
         setRecipe(detail);
-        setOwnedNames(new Set(owned.map((o) => o.name)));
+        // by-recipe가 실패했을 때만 DTO의 isOwned로 폴백한다. isOwned 필드가
+        // 없는 응답을 보유로 단정하지 않도록 true인 항목만 쓴다. 정상 [] 응답은
+        // 그대로 "보유 재료 없음".
+        setOwnedNames(
+          new Set(
+            owned !== null
+              ? owned.map((o) => o.name)
+              : (detail.requiredIngredients ?? [])
+                  .filter((i) => i.isOwned === true)
+                  .map((i) => i.name),
+          ),
+        );
         setIsError(false);
         setLoadError(null);
       } catch (e) {
@@ -91,7 +105,16 @@ export default function CookingReadyScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, recipeId]);
+  }, [id, recipeId, reloadKey]);
+
+  // 딥링크 등으로 뒤 스택 없이 진입했으면 back()이 무동작이라 탭으로 보낸다.
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/(tabs)");
+  };
 
   const { owned, missing } = useMemo(() => {
     if (!recipe) return { owned: [], missing: [] };
@@ -125,7 +148,13 @@ export default function CookingReadyScreen() {
         message={getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")}
         subMessage="잠시 후 다시 시도해 주세요"
         buttonLabel="이전으로 돌아가기"
-        onPressHome={() => router.back()}
+        onPressHome={handleBack}
+        onRetry={() => {
+          // effect가 isLoading/isError를 스스로 리셋하지 않으므로 여기서 돌린다.
+          setIsError(false);
+          setIsLoading(true);
+          setReloadKey((k) => k + 1);
+        }}
       />
     );
   }
@@ -154,6 +183,8 @@ export default function CookingReadyScreen() {
       <View style={styles.header}>
         <Pressable
           onPress={() => setExitModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.closeBtn,
             pressed && { opacity: 0.6 },
@@ -183,6 +214,8 @@ export default function CookingReadyScreen() {
             <Text style={styles.cardTitle}>재료 체크리스트</Text>
             <Pressable
               onPress={() => setPortions((p) => (p >= 4 ? 1 : p + 1))}
+              accessibilityRole="button"
+              accessibilityLabel={`${portions}인분, 인분 변경`}
               style={({ pressed }) => [
                 styles.portionChip,
                 pressed && { opacity: 0.6 },
@@ -253,6 +286,7 @@ export default function CookingReadyScreen() {
               params: { id: String(recipeId) },
             } as never)
           }
+          accessibilityRole="button"
           style={({ pressed }) => [
             styles.ctaButton,
             pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
@@ -273,7 +307,7 @@ export default function CookingReadyScreen() {
         destructive
         onConfirm={() => {
           setExitModalVisible(false);
-          router.back();
+          handleBack();
         }}
         onCancel={() => setExitModalVisible(false)}
         onRequestClose={() => setExitModalVisible(false)}
