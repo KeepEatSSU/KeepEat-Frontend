@@ -5,7 +5,10 @@
  * sits above a FlatList that grows via cursor-based infinite scroll. The
  * popup is purely presentational — paging state, loading flag, and the
  * notification action callbacks all come from AppHeaderRight so the data
- * lives next to the unread-badge it drives.
+ * lives next to the unread-badge it drives. The one exception is the load
+ * failure state (listError / loadMoreError / refresh), read straight from
+ * NotificationContext so a failed fetch is never rendered as "no
+ * notifications" or "all caught up".
  *
  * Card design (icon bubble + title/body + relative time + unread dot) is
  * preserved from the previous popup; only the chrome around it changed.
@@ -36,6 +39,7 @@ import type {
 } from "@/constants/domain";
 import { formatRelativeTime } from "@/utils/dateUtils";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { useNotifications } from "@/context/NotificationContext";
 
 // Per-type icon + accent color. Kept inline (not a separate config file)
 // because the popup is the only consumer.
@@ -90,6 +94,13 @@ export function NotificationPopup({
   onRemoveNotifications,
 }: Props) {
   const insets = useSafeAreaInsets();
+  // 조회 실패 상태. 빈 목록 + 실패는 "알림 없음"이 아니라 오류 + 재시도로,
+  // 다음 페이지 실패는 "모든 알림을 확인했어요" 대신 footer 재시도로 보여준다.
+  const { listError, loadMoreError, refresh } = useNotifications();
+  // 빈 목록 + 첫 페이지 실패 — 재시도는 오류 빈 상태의 버튼(refresh)만 연다.
+  // 빈 FlatList는 onEndReached를 바로 부르므로, 막지 않으면 실패 직후
+  // loadMore(cursor 없음)가 한 번 더 나가 오류 화면이 스피너로 되돌아간다.
+  const emptyListError = listError && notifications.length === 0;
 
   // 본문 펼침 상태 — 목적지 없는 타입(NOTICE)이 카드 탭으로 본문을 펼치고 다시
   // 접을 수 있게 한다. 팝업이 닫힐 때 리셋해서 다음 오픈은 항상 collapsed 상태로.
@@ -183,6 +194,26 @@ export function NotificationPopup({
       return (
         <View style={styles.footer}>
           <ActivityIndicator color={Colors.primary} />
+        </View>
+      );
+    }
+    // 다음 페이지 실패 — hasNext는 그대로라 아래 "모든 알림을 확인했어요"로
+    // 떨어지지 않는다. 빈 목록일 땐 ListEmptyComponent가 오류를 대신 보여준다.
+    if (loadMoreError && notifications.length > 0) {
+      return (
+        <View style={styles.footer}>
+          <Text style={styles.footerEnd}>알림을 더 불러오지 못했어요</Text>
+          <Pressable
+            onPress={onLoadMore}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.retryBtn,
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <Text style={styles.retryText}>다시 시도하기</Text>
+          </Pressable>
         </View>
       );
     }
@@ -362,11 +393,41 @@ export function NotificationPopup({
               onRemove={() => onRemoveNotification(item.id)}
             />
           )}
-          onEndReached={hasNext && !loading ? onLoadMore : undefined}
+          // loadMoreError 중엔 자동 페이징을 멈춘다 — footer가 바뀌며 길이가
+          // 변하면 onEndReached가 곧바로 다시 불려 오프라인에서 재요청 루프가 된다.
+          onEndReached={
+            hasNext && !loading && !loadMoreError && !emptyListError
+              ? onLoadMore
+              : undefined
+          }
           onEndReachedThreshold={0.5}
           ListFooterComponent={renderFooter}
           ListEmptyComponent={
-            !loading ? (
+            loading ? null : listError || loadMoreError ? (
+              // 불러온 것이 없고 마지막 조회가 실패 — "알림 없음"이 아니라 오류다.
+              // 빈 목록에선 첫 페이지부터 다시 받는 refresh가 항상 맞는 재시도.
+              <View style={styles.emptyContainer}>
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={40}
+                  color={Colors.outlineVariant}
+                />
+                <Text style={styles.emptyText}>알림을 불러오지 못했어요</Text>
+                <Pressable
+                  onPress={() => {
+                    void refresh();
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.retryBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.retryText}>다시 시도하기</Text>
+                </Pressable>
+              </View>
+            ) : (
               <View style={styles.emptyContainer}>
                 <Ionicons
                   name="notifications-off-outline"
@@ -375,7 +436,7 @@ export function NotificationPopup({
                 />
                 <Text style={styles.emptyText}>아직 알림이 없어요</Text>
               </View>
-            ) : null
+            )
           }
           contentContainerStyle={[
             styles.listContent,
@@ -394,6 +455,9 @@ export function NotificationPopup({
           destructive
           onConfirm={handleConfirmBulkDelete}
           onCancel={() => setConfirmDeleteVisible(false)}
+          // Android 뒤로가기는 확인 모달만 닫는다(알림함은 유지). 삭제는 확인
+          // 즉시 모달을 닫고 낙관적으로 진행하므로 막아둘 진행 중 상태가 없다.
+          onRequestClose={() => setConfirmDeleteVisible(false)}
         />
       </View>
     </Modal>
@@ -689,4 +753,15 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
   },
 
+  // Text-link retry (조회 실패 빈 상태 + footer) — same look as ErrorScreen's
+  // "다시 시도하기".
+  retryBtn: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.base,
+  },
+  retryText: {
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
+  },
 });

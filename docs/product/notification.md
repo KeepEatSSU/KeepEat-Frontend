@@ -73,6 +73,8 @@ type NotificationPushData = {
 - `unreadCount`
 - `hasNext`
 - `loading`
+- `listError`: 가장 최근 `refresh()`의 목록 GET 실패 여부
+- `loadMoreError`: 가장 최근 `loadMore()` 실패 여부
 
 확인된 액션:
 
@@ -87,9 +89,13 @@ type NotificationPushData = {
 동작:
 
 - 인증되면 최초 알림 목록과 unread count를 가져온다.
-- 로그아웃 시 로컬 알림 상태를 비운다.
-- 앱이 background에서 active로 돌아오면 unread count만 가볍게 갱신한다.
-- 탭 focus 시에도 unread count 갱신을 시도하며 5초 throttle이 있다.
+- 로그아웃 시 로컬 알림 상태(목록, cursor, count, 실패 플래그)를 비운다.
+  로그아웃 이후 도착한 `refresh`/`loadMore`/읽음/삭제의 응답과 실패 rollback은
+  상태 세대(`stateGenerationRef`) 비교로 버린다. 이전 사용자의 알림이 다음
+  세션 목록에 되살아나지 않게 하기 위함이다.
+- 앱이 background에서 active로 돌아오면 `refresh()`로 목록 첫 페이지와
+  unread count를 함께 동기화한다.
+- 탭 focus 시에는 unread count만 가볍게 갱신하며 5초 throttle이 있다.
 - foreground push는 OS 배너 대신 인앱 드롭다운으로 보여준다.
 - 알림함 카드, foreground 드롭다운, OS Push response는
   `handleNotificationPress()`를 공유한다.
@@ -111,10 +117,50 @@ type NotificationPushData = {
 - 이미 읽은 항목을 다시 눌러도 API를 재호출하거나 unread count를 중복
   감소시키지 않는다.
 - 단건 API가 실패하면 해당 항목과 감소시킨 count만 rollback한다. 다른 알림은
-  변경하지 않는다.
-- `모두 읽음`도 optimistic update 후 실패 시 목록과 count를 rollback한다.
+  변경하지 않는다. 안내는 띄우지 않는다(아래 실패 처리 정책).
+- `모두 읽음`도 optimistic update 후 실패 시 목록과 count를 rollback하고
+  error TopToast로 알린다.
 - `notificationId`가 없는 구형 Push는 읽음 API와 타입 전체 읽음을 수행하지
   않고 `type`에 따른 route만 처리한다.
+
+## 실패 처리 정책
+
+조회 실패 — 실패를 "알림 없음"이나 "모두 확인"으로 보여주지 않는다.
+
+| 상황 | 상태 | 알림함 표시 |
+| --- | --- | --- |
+| `refresh()` 목록 GET 실패, 목록 비어 있음 | `listError = true` | "알림을 불러오지 못했어요" + `다시 시도하기`(`refresh()`) |
+| `refresh()` 목록 GET 실패, 기존 목록 있음 | `listError = true`, 목록 유지 | 기존 목록 그대로. 별도 안내 없음 |
+| `loadMore()` 실패, 목록 있음 | `loadMoreError = true`, `hasNext` 유지 | footer "알림을 더 불러오지 못했어요" + `다시 시도하기`(`loadMore()`) |
+| `loadMore()` 실패, 목록 비어 있음(삭제 후 backfill 실패 등) | `loadMoreError = true` | 빈 목록 조회 실패와 같은 오류 + `다시 시도하기`(`refresh()`) |
+
+- `loadMoreError`인 동안 자동 페이징(FlatList `onEndReached`)과 삭제 후
+  backfill은 멈춘다. 오프라인에서 재요청이 반복되지 않게 하기 위함이며,
+  footer 재시도 또는 `refresh()` 성공(알림함을 다시 열 때 포함)으로 풀린다.
+- `listError`는 `refresh()` 또는 `loadMore()`의 목록 GET이 성공하면 풀린다.
+- unread count GET 실패는 배지를 그대로 두고 안내하지 않는다.
+- 조회 실패 상태는 `NotificationPopup`이 `useNotifications()`에서 직접 읽는다.
+  나머지 목록/액션 props는 기존처럼 `AppHeaderRight`가 전달한다.
+
+Mutation 실패 — 모두 optimistic update 후 실패 시 rollback한다.
+
+| 액션 | 실패 시 안내 |
+| --- | --- |
+| 개별 삭제, 선택 삭제 | error TopToast "알림을 삭제하지 못했어요" |
+| 모두 읽음 | error TopToast "알림을 읽음으로 표시하지 못했어요" |
+| 단건 읽음(카드/드롭다운/Push 탭) | 없음. 탭의 부수 효과라 무음 rollback하고, unread 표시가 남아 다음 탭에서 다시 시도된다 |
+
+- 문구는 `getErrorMessage(error, fallback)`를 거친다. 오프라인/타임아웃/5xx는
+  공용 문구, 4xx는 backend `message`, 그 외는 위 fallback이다.
+- 401은 세션 만료 경로이므로 TopToast를 띄우지 않는다.
+- 로그아웃으로 상태 세대가 바뀐 뒤의 실패는 rollback도 안내도 하지 않는다.
+- 선택 삭제 확인 모달(`ConfirmModal`)은 Android 뒤로가기로 닫히고 알림함은
+  그대로 남는다. 확인을 누르면 모달을 즉시 닫고 optimistic 삭제를 시작하므로
+  뒤로가기를 막아둘 "진행 중" 상태는 없다.
+- 알려진 한계: 알림함은 fullScreen RN `Modal`이라, 알림함이 열려 있는 동안
+  뜬 TopToast는 모달 뒤에 가려진다(표시 시간 안에 알림함을 닫아야 보인다).
+  삭제와 모두 읽음은 알림함 안에서만 실행되므로 대부분 이 경우에 해당한다.
+  모달 내부 안내 UI는 출시 직전 범위에서 보류했다(아래 TODO).
 
 ## 라우팅 규칙
 
@@ -147,5 +193,8 @@ type NotificationPushData = {
   계약과 라우팅에서는 사용하지 않는다.
 - `recipe_ready`의 "마지막 추천 결과 조회 GET" 도입 여부.
 - 서버가 push를 보내는 정확한 조건과 중복 방지 정책.
-- 알림 삭제/읽음 실패 시 UX 정책.
+- 알림함(fullScreen `Modal`)이 열린 동안 삭제/모두 읽음 실패 TopToast가 가려지는
+  문제. 모달 내부 안내(inline 배너 등) 도입은 출시 후 검토.
+- 기존 목록이 있는 상태에서 `refresh()`가 실패했을 때(오래된 목록 표시)의 안내
+  여부.
 - OS 권한과 서버 알림 설정 flag의 최종 관계.

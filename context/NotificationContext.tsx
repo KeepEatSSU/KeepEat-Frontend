@@ -1,7 +1,7 @@
 /**
  * KeepEat — in-app notification state (lifted from AppHeaderRight).
  *
- * Owns the paged list, cursor, loading flag, and read-state mutations so
+ * Owns the paged list, cursor, loading/error flags, and read-state mutations so
  * every screen sees one shared source of truth. Notification taps from the
  * tray and Expo push responses share one per-ID read-and-route handler.
  *
@@ -34,6 +34,7 @@ import type {
 } from "@/constants/domain";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/Toast";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import {
   deleteNotification,
   deleteNotifications,
@@ -58,15 +59,28 @@ interface NotificationContextValue {
   unreadCount: number;
   hasNext: boolean;
   loading: boolean;
+  /**
+   * 가장 최근 refresh()의 페이지 GET이 실패했는지. 목록은 그대로 두므로(기존
+   * 정책) 빈 목록을 "알림 없음"으로 보여주지 않으려면 이 값을 함께 봐야 한다.
+   * 이후 refresh() 또는 loadMore()의 목록 GET이 성공하면 해제.
+   */
+  listError: boolean;
+  /**
+   * 가장 최근 loadMore()가 실패했는지. hasNext는 유지하고 이 값으로 자동
+   * 재호출(onEndReached, 삭제 후 backfill)만 막는다. loadMore() 재호출 또는
+   * refresh() 성공 시 해제.
+   */
+  loadMoreError: boolean;
   /** Reset to page 1. Used on modal open + auth-driven initial fetch. */
   refresh: () => Promise<void>;
-  /** Append the next page. Used by FlatList onEndReached. */
+  /** Append the next page. Used by FlatList onEndReached + footer retry. */
   loadMore: () => Promise<void>;
+  /** 실패 시 롤백 + error TopToast. */
   markAllRead: () => Promise<void>;
   handleNotificationPress: (data: NotificationPushData) => void;
-  /** 단일 알림 삭제 — 낙관적 제거 + 실패 시 롤백. */
+  /** 단일 알림 삭제 — 낙관적 제거 + 실패 시 롤백·error TopToast. */
   removeNotification: (id: NotificationId) => Promise<void>;
-  /** 일괄 알림 삭제 — 선택된 ids만. 낙관적 제거 + 실패 시 롤백. */
+  /** 일괄 알림 삭제 — 선택된 ids만. 낙관적 제거 + 실패 시 롤백·error TopToast. */
   removeNotifications: (ids: NotificationId[]) => Promise<void>;
   /**
    * 배지(unreadCount)만 가볍게 동기화하는 throttle 내장 진입점. 목록은 안
@@ -103,11 +117,14 @@ export function NotificationProvider({
   children: React.ReactNode;
 }) {
   const { isAuthenticated } = useAuth();
+  const { showTopToast, showNotification } = useToast();
 
   const [items, setItems] = useState<AppNotification[]>([]);
   const [nextCursor, setNextCursor] = useState<number | null>(null);
   const [hasNext, setHasNext] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [listError, setListError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   // 서버 unread-count를 기준으로 하되 개별/전체 읽음 시 즉시 낙관 반영한다.
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const itemsRef = useRef<AppNotification[]>([]);
@@ -148,6 +165,22 @@ export function NotificationProvider({
     setUnreadCount(normalized);
   }, []);
 
+  // 사용자가 직접 실행한 mutation(모두 읽음, 삭제)의 실패 안내. rollback만 하면
+  // 항목이 설명 없이 되돌아온다. 카드 탭의 부수 효과인 단건 읽음 실패는
+  // 의도적으로 무음 rollback이라 여기를 거치지 않는다. 401은 세션 만료 →
+  // 강제 로그아웃 경로라 /login 위에 토스트가 남지 않도록 생략한다.
+  const notifyMutationFailure = useCallback(
+    (error: unknown, fallback: string, dedupeKey: string) => {
+      if (getErrorStatus(error) === 401) return;
+      showTopToast({
+        message: getErrorMessage(error, fallback),
+        variant: "error",
+        dedupeKey,
+      });
+    },
+    [showTopToast],
+  );
+
   const refresh = useCallback(async () => {
     const existing = refreshingRef.current;
     if (existing) {
@@ -182,6 +215,12 @@ export function NotificationProvider({
         commitItems(pageResult.value.items);
         setNextCursor(pageResult.value.nextCursor);
         setHasNext(pageResult.value.hasNext);
+        // 첫 페이지와 cursor가 새로 잡혔으므로 이전 페이징 실패도 함께 해제.
+        setListError(false);
+        setLoadMoreError(false);
+      } else {
+        // 목록은 유지하되, 빈 목록이 "알림 없음"으로 보이지 않게 실패를 남긴다.
+        setListError(true);
       }
       if (countResult.status === "fulfilled") {
         // 직후 탭 focus가 같은 count를 다시 요청하지 않도록 경량 refresh
@@ -237,17 +276,29 @@ export function NotificationProvider({
 
   const loadMore = useCallback(async () => {
     if (loading || !hasNext) return;
+    const stateGeneration = stateGenerationRef.current;
     setLoading(true);
+    setLoadMoreError(false);
     try {
       const page = await fetchNotificationsPage(nextCursor);
+      // 로그아웃 이후 도착한 응답은 버린다 — 이전 사용자의 알림을 되살리지 않는다.
+      if (stateGenerationRef.current !== stateGeneration) return;
       updateItems((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
       setHasNext(page.hasNext);
+      // 목록 GET이 성공했으니 이전 refresh 실패 표시도 내린다. 남겨두면 이후
+      // 목록이 비었을 때 "알림 없음"이 조회 실패로 잘못 보인다.
+      setListError(false);
     } catch {
-      // Logger handles details; the tray just stops paging on failure.
-      setHasNext(false);
+      if (stateGenerationRef.current !== stateGeneration) return;
+      // Logger handles details. hasNext는 유지한다 — false로 내리면 footer가
+      // "모든 알림을 확인했어요"로 실패를 위장한다. 자동 재호출은
+      // loadMoreError가 막고, footer의 재시도가 다시 연다.
+      setLoadMoreError(true);
     } finally {
-      setLoading(false);
+      // 세대가 바뀌었다면 로그아웃 reset이 이미 loading을 내렸고, 그 뒤의
+      // loading은 새 세션의 refresh 소유다.
+      if (stateGenerationRef.current === stateGeneration) setLoading(false);
     }
   }, [loading, hasNext, nextCursor, updateItems]);
 
@@ -377,10 +428,15 @@ export function NotificationProvider({
 
       try {
         await markAllNotificationsRead();
-      } catch {
+      } catch (e) {
         if (stateGenerationRef.current === stateGeneration) {
           commitItems(snapshotItems);
           commitUnreadCount(snapshotUnreadCount);
+          notifyMutationFailure(
+            e,
+            "알림을 읽음으로 표시하지 못했어요",
+            "notification:read-all-error",
+          );
         }
       }
     })();
@@ -393,34 +449,44 @@ export function NotificationProvider({
         markAllInFlightRef.current = null;
       }
     }
-  }, [commitItems, commitUnreadCount, updateItems]);
+  }, [commitItems, commitUnreadCount, updateItems, notifyMutationFailure]);
 
   // 삭제 후 리스트가 적게 남고 hasNext면 빈 화면 방지 위해 다음 페이지를
   // 한 번 끌어옴. loading 중엔 호출 안 함 → 무한루프 가드. 임계치는 페이지
   // 사이즈의 1/4 정도(과한 fetch 회피). loadMore는 hasNext/loading 자체
-  // 가드를 한 번 더 갖는다.
+  // 가드를 한 번 더 갖는다. 직전 loadMore가 실패한 상태(loadMoreError)에선
+  // 자동 backfill도 멈춘다 — 오프라인에서 삭제마다 재요청하지 않도록.
   const LOW_WATERMARK = 5;
   const maybeBackfill = useCallback((remaining: number) => {
-    if (remaining < LOW_WATERMARK && hasNext && !loading) {
+    if (remaining < LOW_WATERMARK && hasNext && !loading && !loadMoreError) {
       loadMore();
     }
-  }, [hasNext, loading, loadMore]);
+  }, [hasNext, loading, loadMoreError, loadMore]);
 
   const removeNotification = useCallback(
     async (id: NotificationId) => {
       const snapshot = itemsRef.current;
       if (!snapshot.some((notification) => notification.id === id)) return;
 
+      const stateGeneration = stateGenerationRef.current;
       const next = snapshot.filter((notification) => notification.id !== id);
       commitItems(next);
       try {
         await deleteNotification(id);
+        if (stateGenerationRef.current !== stateGeneration) return;
         maybeBackfill(next.length);
-      } catch {
+      } catch (e) {
+        // 로그아웃으로 상태 세대가 바뀌었다면 이전 세션 snapshot을 복원하지 않는다.
+        if (stateGenerationRef.current !== stateGeneration) return;
         commitItems(snapshot);
+        notifyMutationFailure(
+          e,
+          "알림을 삭제하지 못했어요",
+          "notification:delete-error",
+        );
       }
     },
-    [commitItems, maybeBackfill],
+    [commitItems, maybeBackfill, notifyMutationFailure],
   );
 
   const removeNotifications = useCallback(
@@ -430,18 +496,27 @@ export function NotificationProvider({
       const snapshot = itemsRef.current;
       if (!snapshot.some((notification) => idSet.has(notification.id))) return;
 
+      const stateGeneration = stateGenerationRef.current;
       const next = snapshot.filter(
         (notification) => !idSet.has(notification.id),
       );
       commitItems(next);
       try {
         await deleteNotifications(ids);
+        if (stateGenerationRef.current !== stateGeneration) return;
         maybeBackfill(next.length);
-      } catch {
+      } catch (e) {
+        // 로그아웃으로 상태 세대가 바뀌었다면 이전 세션 snapshot을 복원하지 않는다.
+        if (stateGenerationRef.current !== stateGeneration) return;
         commitItems(snapshot);
+        notifyMutationFailure(
+          e,
+          "알림을 삭제하지 못했어요",
+          "notification:delete-error",
+        );
       }
     },
-    [commitItems, maybeBackfill],
+    [commitItems, maybeBackfill, notifyMutationFailure],
   );
 
   // Auth-driven lifecycle: first fetch when authenticated, clear on logout.
@@ -454,6 +529,8 @@ export function NotificationProvider({
       setHasNext(true);
       commitUnreadCount(0);
       setLoading(false);
+      setListError(false);
+      setLoadMoreError(false);
       readInFlightRef.current.clear();
       markAllInFlightRef.current = null;
       refreshingRef.current = null;
@@ -501,7 +578,6 @@ export function NotificationProvider({
   // surface a light in-app drop-down instead and refresh so the badge updates
   // without waiting for the user to open the tray. Showing the dropdown alone
   // never changes read state; only its explicit tap reaches the common handler.
-  const { showNotification } = useToast();
   useEffect(() => {
     if (!isAuthenticated) return;
     const sub = Notifications.addNotificationReceivedListener((notif) => {
@@ -599,6 +675,8 @@ export function NotificationProvider({
       unreadCount,
       hasNext,
       loading,
+      listError,
+      loadMoreError,
       refresh,
       loadMore,
       markAllRead,
@@ -612,6 +690,8 @@ export function NotificationProvider({
       unreadCount,
       hasNext,
       loading,
+      listError,
+      loadMoreError,
       refresh,
       loadMore,
       markAllRead,
