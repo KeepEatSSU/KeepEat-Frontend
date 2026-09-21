@@ -104,8 +104,10 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     }
 
     if (Platform.OS === "android") {
+      // 채널 id는 서버 푸시 payload와 묶여 있을 수 있어 유지하고, 시스템 알림
+      // 설정에 노출되는 표시 이름만 한국어로 둔다.
       await Notifications.setNotificationChannelAsync("default", {
-        name: "default",
+        name: "기본 알림",
         importance: Notifications.AndroidImportance.DEFAULT,
       });
     }

@@ -6,12 +6,18 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keepeat",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.anonymous.keepeatfront",
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "ko",
+        "CFBundleLocalizations": [
+          "ko"
+        ],
+        "CFBundleAllowMixedLocalizations": true,
+        "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "식재료 사진을 갤러리에서 선택하기 위해 접근 권한이 필요합니다.",
         "NSCameraUsageDescription": "식재료 사진을 촬영하기 위해 카메라 접근 권한이 필요합니다.",
         "NSAppTransportSecurity": {
@@ -28,7 +34,8 @@
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "package": "com.anonymous.keepeat_front",
       "googleServicesFile": "./google-services.json"
@@ -57,8 +64,19 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-secure-store",
-      "expo-notifications",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#006D37"
+        }
+      ],
       "expo-web-browser",
       [
         "expo-build-properties",

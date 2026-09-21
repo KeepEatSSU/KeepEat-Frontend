@@ -75,11 +75,65 @@ Android 앱을 추가하고 재발급한 파일(두 client 포함)을 레포 루
 EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 분리해 서로 다른 앱에 update가 적용되지 않게 한다.
 
+## 릴리스 번들 API URL 가드
+
+`EXPO_PUBLIC_API_URL`은 번들 시점에 인라인된다. 값이 빠져도 빌드는 성공하고 앱은
+`constants/config.ts`의 모듈 최상단 검증에서 실행 즉시 종료되므로,
+`app.config.ts`의 `assertBundledApiUrl`이 번들이 만들어지는 경로에서 먼저 실패시킨다.
+
+| 조건 | 동작 |
+| --- | --- |
+| `EAS_BUILD=true` 또는 `NODE_ENV=production`이고 `EXPO_PUBLIC_API_URL`이 비어 있음 | config 평가 단계에서 throw |
+| 위 조건 + `APP_ENV=prod`(미설정 포함)인데 URL이 `https://`로 시작하지 않음 | throw. prod 빌드는 평문 HTTP 예외를 제거하므로 http URL이면 모든 요청이 OS에서 차단된다 |
+| EAS `development` profile(`EAS_BUILD_PROFILE=development`) | 검사하지 않음. dev client는 JS를 Metro에서 받는다 |
+| 그 밖(`expo start`, `expo config`, `expo lint`, `expo prebuild`, `expo install`) | 검사하지 않음. Expo CLI가 `NODE_ENV=development`로 실행한다 |
+
+- 가드에 걸리는 로컬 명령: `expo export`, `eas update`, `expo run:android --variant release`,
+  `expo run:ios --configuration Release`, `expo start --no-dev`. `.env`에는
+  `_LOCAL`/`_DEMO` 이름만 있으므로 이 경우 `EXPO_PUBLIC_API_URL`을 셸에 직접 준다.
+  `APP_ENV`를 생략하면 prod로 해석되어 https가 필요하므로, 로컬 http API로 release
+  빌드를 확인할 때는 `APP_ENV=local` 또는 `APP_ENV=demo`를 함께 지정한다.
+- `eas update`는 반드시 `--environment`를 함께 준다
+  (`eas update --channel production --environment production`). 빠뜨리면 URL이 없어
+  export 단계에서 실패한다.
+- `eas build`가 로컬에서 config를 읽는 단계에는 `EAS_BUILD`가 없어 통과하고, 빌드
+  워커에서 실패한다.
+- 가드는 값의 존재와 https 여부만 본다. 올바른 서버 주소인지는 확인하지 못한다.
+
+### 출시 전 확인
+
+- [ ] `eas env:list --environment production`에 `EXPO_PUBLIC_API_URL`(https)과
+  `APP_ENV=prod`가 등록되어 있다. 등록 여부는 코드로 확인할 수 없다(확인 필요).
+- [ ] `eas env:list --environment preview`에 `EXPO_PUBLIC_API_URL`과 `APP_ENV=demo`가
+  등록되어 있다. URL이 비어 있으면 `demo` profile 빌드와 `demo` channel update가 가드에서
+  실패한다. `eas update`는 `eas.json`의 profile `env`를 읽지 않으므로 `APP_ENV`가 빠지면
+  prod로 해석되어 https 검사와 prod runtimeVersion이 적용된다(확인 필요).
+
+## 스토어 제출용 네이티브 설정
+
+아래 값은 `app.json`에 있고 모두 네이티브 설정이다. 바꾸면 새 빌드가 필요하고 OTA로는
+반영되지 않는다. gitignore된 로컬 `ios/`, `android/`는 `expo prebuild --clean` 전까지
+옛 값이 남는다.
+
+| 설정 | 값 | 이유와 주의 |
+| --- | --- | --- |
+| `ios.supportsTablet` | `false` | 화면이 폰 세로 폭 기준이다. iPad에서는 iPhone 호환 모드로 실행된다. iPad 지원은 출시 후 추가할 수 있지만 제거는 할 수 없다 |
+| `userInterfaceStyle` | `light` | 앱이 라이트 단일 팔레트다. 시스템 Alert, 키보드, 사진 선택기도 라이트로 고정된다 |
+| `ios.infoPlist.CFBundleDevelopmentRegion`, `CFBundleLocalizations`, `CFBundleAllowMixedLocalizations` | `ko`, `["ko"]`, `true` | 한국어 앱으로 선언해 카메라/사진 선택기 같은 시스템 UI와 App Store 지원 언어가 한국어로 표시되게 한다 |
+| `ios.infoPlist.ITSAppUsesNonExemptEncryption` | `false` | HTTPS와 OS 표준 암호화만 쓴다는 전제의 수출 규정 선언이다. 자체 암호화를 도입하면 다시 검토한다 |
+| `expo-secure-store` plugin `faceIDPermission` | `false` | Face ID를 쓰지 않아 기본 영문 `NSFaceIDUsageDescription`을 뺀다. SecureStore에 `requireAuthentication`을 도입하면 iOS에서 크래시하므로 그때는 한국어 목적 문구로 되돌린다 |
+| `android.blockedPermissions` | `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` | 쓰지 않는 템플릿/라이브러리 권한을 release manifest에서 뺀다. `SYSTEM_ALERT_WINDOW`는 디버그 빌드의 Performance Monitor에만 쓰인다. `READ/WRITE_EXTERNAL_STORAGE`는 Android 9 이하 촬영 경로 회귀 가능성이 있어 그대로 둔다 |
+| `expo-notifications` plugin `icon`, `color` | `./assets/images/notification-icon.png`, `#006D37` | Android 상태바 small icon은 알파 마스크로 그려진다. 아이콘은 `android-icon-foreground.png`의 리프 실루엣을 정사각으로 잘라낸 96x96 흰색+투명 PNG이고, color는 theme primary와 같다 |
+
+Android 알림 채널은 id `default`를 유지하고 표시 이름만 `기본 알림`이다
+(`services/pushNotifications.ts`). 채널 id는 서버 푸시 payload와 묶여 있을 수 있어
+바꾸지 않는다.
+
 ## 설정 책임 파일
 
 | 파일 | 책임 |
 | --- | --- |
-| `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환 |
+| `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환. 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증 |
 | `scripts/start-variant.mjs` | Metro 명령별 API URL 선택과 환경 주입 |
 | `constants/config.ts` | 최종 `EXPO_PUBLIC_API_URL` 검증과 `API_BASE_URL` 제공 |
 | `eas.json` | development/demo/production build profile과 Update channel 설정 |
@@ -87,3 +141,11 @@ EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
 
 설정 변경 후에는 local/demo/prod 각각의 `npx expo config` 결과와
 `npm run verify`를 확인한다. 실제 EAS Build와 배포는 별도 승인 없이 실행하지 않는다.
+
+- 가드 확인: `EAS_BUILD=true APP_ENV=prod npx expo config`는 URL이 없거나 http이면
+  실패하고, `EXPO_PUBLIC_API_URL=https://...`를 주면 통과해야 한다.
+- 네이티브 결과 확인: `APP_ENV=prod npx expo config --type introspect --json`의
+  `_internal.modResults`에서 AndroidManifest 권한과 Info.plist 값을 볼 수 있다. 로컬
+  `ios/`, `android/`가 있으면 그 파일을 기준으로 읽고, 없으면 Expo의 내장 fallback을
+  기준으로 읽으므로 `NSAppTransportSecurity`처럼 `app.json`이 넣지 않은 값은 실제
+  빌드 결과와 다를 수 있다.

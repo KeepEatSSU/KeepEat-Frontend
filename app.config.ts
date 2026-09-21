@@ -22,8 +22,40 @@ function requireConfigValue(value: string | undefined, key: string): string {
   throw new Error(`[app.config] Missing production ${key} in app.json.`);
 }
 
+// EXPO_PUBLIC_API_URL은 번들 시점에 인라인된다. 값이 빠져도 빌드는 성공하고 앱은
+// constants/config.ts의 모듈 최상단 throw로 실행 즉시 죽으므로, 번들이 실제로
+// 만들어지는 경로(EAS Build 워커, NODE_ENV=production인 expo export / eas update /
+// release variant)에서만 미리 실패시킨다. APP_ENV 미설정은 prod로 해석되므로 이
+// 조건 밖에서 검사하면 로컬 expo start / expo config / expo lint가 깨진다.
+// development profile은 JS를 Metro에서 받는 dev client라 URL이 필요 없어 제외한다.
+function assertBundledApiUrl(environment: AppEnvironment): void {
+  const isReleaseBundle =
+    process.env.EAS_BUILD === "true" || process.env.NODE_ENV === "production";
+  if (!isReleaseBundle || process.env.EAS_BUILD_PROFILE === "development") {
+    return;
+  }
+
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (!apiUrl) {
+    throw new Error(
+      `[app.config] Missing EXPO_PUBLIC_API_URL for a ${environment} release bundle. ` +
+        "Register it in the matching EAS Environment, pass --environment to eas update, " +
+        "or export it in the shell for a local release build.",
+    );
+  }
+
+  // prod 빌드는 아래에서 평문 HTTP 예외를 제거하므로 http URL이면 모든 요청이
+  // OS 단에서 차단된다.
+  if (environment === "prod" && !/^https:\/\//i.test(apiUrl)) {
+    throw new Error(
+      "[app.config] Production EXPO_PUBLIC_API_URL must start with https://.",
+    );
+  }
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const environment = resolveAppEnvironment(process.env.APP_ENV);
+  assertBundledApiUrl(environment);
   const isDemo = environment !== "prod";
   const productionName = requireConfigValue(config.name, "name");
   const slug = requireConfigValue(config.slug, "slug");
@@ -55,6 +87,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // (http://10.0.2.2:8080)용이다. dev client는 APP_ENV=demo/local 어느 쪽이든
   // isDemo 빌드이므로 유지하고, 스토어에 올라가는 prod 빌드에서만 제거한다 —
   // prod API는 HTTPS 전용이고, 평문 허용은 Play 사전 검사에서 보안 경고 대상.
+  //
+  // app.json 메모(JSON이라 주석 불가): expo-secure-store의 faceIDPermission:false는
+  // Face ID를 쓰지 않아 NSFaceIDUsageDescription 기본 영문 문구를 뺀 것이다.
+  // SecureStore에 requireAuthentication을 도입하면 iOS에서 크래시하므로 그때는
+  // 한국어 목적 문구로 되돌려야 한다.
   const plugins = (config.plugins ?? []).map((plugin) => {
     if (!Array.isArray(plugin) || plugin[0] !== "expo-build-properties") {
       return plugin;
