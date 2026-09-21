@@ -142,6 +142,10 @@ function mapGeneratedRecipes(
       (ingredient) => ingredient.name,
     ),
     steps: dto.instructions ?? [],
+    // 확인 필요: 생성 결과의 requiredIngredients에 isOwned가 실려 오는지 백엔드
+    // 계약이 확인되지 않았다. 아래 두 값은 Recipe 타입을 채우기 위한 자리값일
+    // 뿐 실제 보유 수가 아니므로, 스와이프 카드는 "보유 N/N" 대신 재료 수만
+    // 표시한다 (24h 캐시에 남은 옛 값도 같은 이유로 표시에 쓰지 않는다).
     matchCount: (dto.requiredIngredients ?? []).length,
     totalCount: (dto.requiredIngredients ?? []).length,
   }));
@@ -176,16 +180,12 @@ function getRecipeResultFailureMessage(
         failure.error,
         "진행 중인 레시피 생성 요청을 찾을 수 없어요. 다시 요청해 주세요.",
       );
+    // getErrorMessage는 5xx를 공용 서버 오류 문구로 덮으므로, 원인을 더 잘
+    // 알려주는 AI 생성 전용 문구는 거치지 않고 직접 돌려준다.
     case 500:
-      return getErrorMessage(
-        failure.error,
-        "생성된 레시피를 처리하지 못했어요. 다시 요청해 주세요.",
-      );
+      return "생성된 레시피를 처리하지 못했어요. 다시 요청해 주세요.";
     case 502:
-      return getErrorMessage(
-        failure.error,
-        "AI 레시피 생성 서비스에 연결하지 못했어요. 다시 요청해 주세요.",
-      );
+      return "AI 레시피 생성 서비스에 연결하지 못했어요. 다시 요청해 주세요.";
     default:
       return getErrorMessage(
         failure.error,
@@ -197,6 +197,13 @@ function getRecipeResultFailureMessage(
 interface RecipeRecommendationContextValue extends RecipeRecommendationState {
   requestRecommendation: () => Promise<void>;
   markSwiping: () => void;
+  /**
+   * markSwiping()의 역방향: "swiping" → "ready". 덱과 캐시는 그대로 둔다.
+   * 스와이프 화면이 나가기 핸들러를 거치지 않고 제거됐는데 저장에 실패했거나
+   * 고른 레시피가 없는 경우 전용 — status가 "swiping"에 남으면 추천 버튼이 앱
+   * 재시작 전까지 잠긴다.
+   */
+  releaseSwiping: () => void;
   saveRecipe: (recipe: Recipe) => void;
   discardRecipe: (recipe: Recipe) => void;
   /**
@@ -241,6 +248,7 @@ const RecipeRecommendationContext =
     completedAt: null,
     requestRecommendation: async () => {},
     markSwiping: () => {},
+    releaseSwiping: () => {},
     saveRecipe: () => {},
     discardRecipe: () => {},
     clearPersistedCache: () => {},
@@ -606,6 +614,12 @@ export function RecipeRecommendationProvider({
     setState((prev) => ({ ...prev, status: "swiping" }));
   }, []);
 
+  const releaseSwiping = useCallback(() => {
+    if (statusRef.current !== "swiping") return;
+    statusRef.current = "ready";
+    setState((prev) => ({ ...prev, status: "ready" }));
+  }, []);
+
   const saveRecipe = useCallback((recipe: Recipe) => {
     setState((prev) => ({
       ...prev,
@@ -652,6 +666,7 @@ export function RecipeRecommendationProvider({
         ...state,
         requestRecommendation,
         markSwiping,
+        releaseSwiping,
         saveRecipe,
         discardRecipe,
         clearPersistedCache,

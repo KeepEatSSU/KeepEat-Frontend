@@ -14,7 +14,7 @@ import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
 import { saveRecipes, type GeneratedRecipeDto } from "@/services/recipes";
 import { getErrorMessage } from "@/services/api";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation, useRouter } from "expo-router";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -237,6 +237,9 @@ function SwipeCard({
     };
   });
 
+  // 캐시에서 복원된 옛 matchCount/totalCount 대신 재료 목록 길이로 센다.
+  const ingredientCount = recipe.ingredients?.length ?? 0;
+
   return (
     <GestureDetector gesture={combinedGesture}>
       <Animated.View
@@ -250,19 +253,26 @@ function SwipeCard({
         >
           <Text style={styles.cardTitle}>{recipe.title}</Text>
           <View style={styles.metaContainer}>
-            {/* Row 1: 보유 (emphasized) · kcal */}
+            {/* Row 1: 재료 수 (emphasized) · kcal.
+                "보유 N/N"은 쓰지 않는다 — 생성 결과에 보유 여부(isOwned)가 실려
+                오는지 확인되지 않아 matchCount가 항상 totalCount와 같고, 재료를
+                더 사야 하는 추천까지 전부 보유로 보였다. */}
             <View style={styles.metaRow}>
-              <View style={styles.metaItem}>
-                <Ionicons
-                  name="nutrition-outline"
-                  size={14}
-                  color={Colors.primary}
-                />
-                <Text style={styles.metaTextEmphasis}>
-                  {recipe.matchCount}/{recipe.totalCount} 보유
-                </Text>
-              </View>
-              <View style={styles.metaDivider} />
+              {ingredientCount > 0 && (
+                <>
+                  <View style={styles.metaItem}>
+                    <Ionicons
+                      name="nutrition-outline"
+                      size={14}
+                      color={Colors.primary}
+                    />
+                    <Text style={styles.metaTextEmphasis}>
+                      재료 {ingredientCount}개
+                    </Text>
+                  </View>
+                  <View style={styles.metaDivider} />
+                </>
+              )}
               <View style={styles.metaItem}>
                 <Ionicons
                   name="flame-outline"
@@ -516,6 +526,7 @@ export default function RecipeSwipeScreen() {
     discardRecipe,
     clearPersistedCache,
     finishSwiping,
+    releaseSwiping,
     reset,
   } = useRecipeRecommendation();
   // Buffered save list — pushed during right-swipes, drained as one bulk
@@ -617,14 +628,20 @@ export default function RecipeSwipeScreen() {
           ? "no-results"
           : "loading";
 
-  // Android back button intercept
-  useEffect(() => {
-    const handler = BackHandler.addEventListener("hardwareBackPress", () => {
-      setExitModalVisible(true);
-      return true;
-    });
-    return () => handler.remove();
-  }, []);
+  // Android back button intercept — 헤더 X와 같은 handleCloseRequest를 탄다.
+  // 그 핸들러는 매 렌더 새로 만들어지는 일반 함수라, 최신 본을 ref로 넘겨
+  // 구독을 고정한다 (ref는 아래 effect에서 갱신). 푸시 탭으로 다른 화면이 위에
+  // push된 동안 가로채지 않도록 focus 동안에만 등록한다.
+  const closeRequestRef = useRef<() => void>(() => {});
+  useFocusEffect(
+    useCallback(() => {
+      const handler = BackHandler.addEventListener("hardwareBackPress", () => {
+        closeRequestRef.current();
+        return true;
+      });
+      return () => handler.remove();
+    }, []),
+  );
 
   // Auto-flush when the user finishes the whole deck. The CompletionView
   // shows a saving state until the POST settles; on failure the screen
@@ -646,12 +663,34 @@ export default function RecipeSwipeScreen() {
   // Safety net for any exit path (iOS back gesture, programmatic back, etc.)
   // that bypasses handleExit/handleComplete. If a regular handler already
   // flushed, savedDtosRef is empty and this is a no-op.
+  //
+  // 핸들러가 시작한 이탈(leavingRef)은 context 정리까지 직접 끝낸다. 핸들러를
+  // 거치지 않은 이탈은 여기서 정리한다 — status가 "swiping"에 남으면 추천 버튼이
+  // 앱 재시작 전까지 잠긴다. 이번 진입에서 고른 레시피가 저장됐으면 같은 덱에
+  // 다시 들어와 중복 저장하지 않도록 명시적 나가기와 같이 덱을 소비한다. 저장에
+  // 실패했거나 고른 것이 없으면 덱·캐시를 보존한 채 "ready"로 되돌려 다시 들어올
+  // 수 있게 한다. 생성 결과 대기("loading") 중에는 poller를 취소하지 않도록
+  // 손대지 않는다.
+  const deckActive =
+    recommendationStatus === "ready" || recommendationStatus === "swiping";
   useEffect(() => {
     const sub = navigation.addListener("beforeRemove", () => {
-      flushSaves();
+      const handledByScreen = leavingRef.current;
+      void flushSaves().then((saved) => {
+        if (handledByScreen || !deckActive) return;
+        if (saved && likedCount > 0) finishSwiping();
+        else releaseSwiping();
+      });
     });
     return sub;
-  }, [navigation, flushSaves]);
+  }, [
+    navigation,
+    flushSaves,
+    deckActive,
+    likedCount,
+    finishSwiping,
+    releaseSwiping,
+  ]);
 
   const handleSwipeRight = useCallback(() => {
     // No reverse-mapping: the raw AI DTO at the matching index is what
@@ -734,12 +773,51 @@ export default function RecipeSwipeScreen() {
     router.replace("/(tabs)/recipe" as never);
   };
 
+  // 덱이 아직 없는 로딩(캐시 복원 대기 · 생성 결과 대기) 중 이탈. context는
+  // 건드리지 않는다 — finishSwiping()/reset()은 poller를 취소해 진행 중인 생성
+  // 결과를 버린다. 결과가 도착하면 내 레시피 탭의 추천 버튼으로 다시 들어온다.
+  const leaveWhileLoading = () => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setLeaving(true);
+    router.replace("/(tabs)/recipe" as never);
+  };
+
+  // 헤더 X · Android 뒤로가기 공용. 확인 모달은 잃을 것이 있는 상태(안 본 카드가
+  // 남은 덱, 저장되지 않은 선택)에서만 띄운다. 나머지는 물어볼 것이 없으므로 그
+  // 화면의 기본 나가기 동작을 바로 탄다.
+  const handleCloseRequest = () => {
+    if (leavingRef.current) return;
+    switch (viewState) {
+      case "deck":
+      case "save-failed":
+        setExitModalVisible(true);
+        return;
+      case "completed":
+        // 자동 저장이 진행 중이면 leaveAfterSave가 끝날 때까지 기다리고, 실패하면
+        // 떠나지 않고 save-failed 뷰로 넘어간다.
+        void leaveAfterSave();
+        return;
+      case "no-results":
+        handleRetry();
+        return;
+      case "loading":
+        leaveWhileLoading();
+        return;
+    }
+  };
+  useEffect(() => {
+    closeRequestRef.current = handleCloseRequest;
+  });
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => setExitModalVisible(true)}
+          onPress={handleCloseRequest}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.headerBtn,
             pressed && { opacity: 0.6 },
@@ -806,6 +884,8 @@ export default function RecipeSwipeScreen() {
           >
             <Pressable
               onPress={handleSwipeLeft}
+              accessibilityRole="button"
+              accessibilityLabel="넘기기"
               style={({ pressed }) => [
                 styles.roundBtn,
                 styles.roundBtnReject,
@@ -816,6 +896,8 @@ export default function RecipeSwipeScreen() {
             </Pressable>
             <Pressable
               onPress={handleSwipeRight}
+              accessibilityRole="button"
+              accessibilityLabel="레시피 저장"
               style={({ pressed }) => [
                 styles.roundBtn,
                 styles.roundBtnAccept,
@@ -828,7 +910,9 @@ export default function RecipeSwipeScreen() {
         </>
       )}
 
-      {/* Exit confirm */}
+      {/* Exit confirm — handleCloseRequest가 deck / save-failed 상태에서만 연다.
+          완료·로딩·결과 없음 화면에서는 "안 본 레시피가 남았다"는 문구가 거짓이라
+          모달 없이 바로 나간다. */}
       <ConfirmModal
         visible={exitModalVisible}
         title="잠깐!"
@@ -847,6 +931,7 @@ export default function RecipeSwipeScreen() {
         destructive
         onConfirm={handleExit}
         onCancel={() => setExitModalVisible(false)}
+        onRequestClose={() => setExitModalVisible(false)}
       />
     </View>
   );
@@ -961,7 +1046,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   // Minimalist 2x2 meta: no pill backgrounds — icons + text only, joined by
-  // a thin vertical divider. "보유" on the first row uses Primary emphasis to
+  // a thin vertical divider. "재료 N개" on the first row uses Primary emphasis to
   // anchor visual scan; the rest stay muted so the ingredient pills below
   // retain stronger visual weight as the section separator.
   metaContainer: {
