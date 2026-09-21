@@ -173,7 +173,7 @@ export default function TabLayout() {
             } catch (e) {
               // onCamera의 Alert와 일관되게 사용자에게 안내. 권한 거부나
               // 시스템 오류 어느 쪽이든 사용자가 무반응을 의아해하지 않게.
-              console.log("Gallery picker error:", e);
+              console.warn(`Gallery picker error: ${String(e)}`);
               Alert.alert(
                 "알림",
                 "갤러리를 열 수 없어요. 권한 설정을 확인해 주세요.",
@@ -221,7 +221,7 @@ export default function TabLayout() {
                 } as never);
               }
             } catch (e) {
-              console.log("Camera picker error:", e);
+              console.warn(`Camera picker error: ${String(e)}`);
               Alert.alert(
                 "알림",
                 "카메라를 실행할 수 없는 기기이거나 권한이 없습니다.",

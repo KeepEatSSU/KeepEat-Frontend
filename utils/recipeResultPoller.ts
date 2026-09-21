@@ -177,7 +177,20 @@ export class RecipeResultPoller<T> {
 
         this.active = false;
         this.clearTimer();
-        this.options.onComplete(result);
+        try {
+          this.options.onComplete(result);
+        } catch (completeError) {
+          // A throwing consumer (e.g. result mapping) would otherwise fall
+          // into the outer catch, where isCurrent() is already false, and
+          // vanish — leaving the consumer stuck in its loading state. Report
+          // it as terminal unless the consumer started a newer run meanwhile.
+          if (this.generation === generation && !this.active) {
+            this.options.onTerminal({
+              reason: "terminal-error",
+              error: completeError,
+            });
+          }
+        }
       } catch (error) {
         if (!this.isCurrent(generation)) return;
         if (this.remainingMs() <= 0) {

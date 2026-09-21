@@ -356,16 +356,26 @@ function SwipeCard({
 
 function CompletionView({
   savedCount,
+  saving,
   onConfirm,
   onRetry,
 }: {
   savedCount: number;
+  saving: boolean;
   onConfirm: () => void;
   onRetry: () => void;
 }) {
   return (
     <View style={styles.completionArea}>
-      {savedCount > 0 ? (
+      {savedCount > 0 && saving ? (
+        // 저장 POST가 끝나기 전에는 "저장되었어요"라고 말하지 않는다.
+        <>
+          <ActivityIndicator size="large" color={Colors.primary} />
+          <Text style={styles.completionTitle}>
+            {savedCount}개의 레시피를 저장하고 있어요
+          </Text>
+        </>
+      ) : savedCount > 0 ? (
         <>
           <Ionicons
             name="heart-circle"
@@ -408,6 +418,53 @@ function CompletionView({
           </Pressable>
         </>
       )}
+    </View>
+  );
+}
+
+// ─── Save Failed View ────────────────────────────────────────────────────────
+
+// 저장 POST 실패 시 완료 화면 대신 보여준다. 고른 레시피는 버퍼에 남아 있으므로
+// "다시 저장"으로 재시도하거나, 명시적으로 포기하고 나갈 수 있다.
+function SaveFailedView({
+  pendingCount,
+  onRetrySave,
+  onLeave,
+}: {
+  pendingCount: number;
+  onRetrySave: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <View style={styles.completionArea}>
+      <Ionicons
+        name="alert-circle-outline"
+        size={64}
+        color={Colors.outlineVariant}
+      />
+      <Text style={styles.completionTitle}>레시피를 저장하지 못했어요</Text>
+      <Text style={styles.completionBody}>
+        고른 {pendingCount}개의 레시피는 아직 그대로 있어요.{"\n"}
+        잠시 후 다시 저장해 주세요.
+      </Text>
+      <Pressable
+        onPress={onRetrySave}
+        style={({ pressed }) => [
+          styles.completionBtn,
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Text style={styles.completionBtnText}>다시 저장</Text>
+      </Pressable>
+      <Pressable
+        onPress={onLeave}
+        style={({ pressed }) => [
+          styles.completionTextBtn,
+          pressed && { opacity: 0.6 },
+        ]}
+      >
+        <Text style={styles.completionTextBtnText}>저장하지 않고 나가기</Text>
+      </Pressable>
     </View>
   );
 }
@@ -455,9 +512,9 @@ export default function RecipeSwipeScreen() {
     status: recommendationStatus,
     recommendedRecipes,
     rawRecipes,
-    savedRecipes,
     saveRecipe,
     discardRecipe,
+    clearPersistedCache,
     finishSwiping,
     reset,
   } = useRecipeRecommendation();
@@ -465,32 +522,64 @@ export default function RecipeSwipeScreen() {
   // POST when the deck completes or the user exits. Ref instead of state so
   // navigation listeners can read a fresh value without stale closures.
   const savedDtosRef = useRef<GeneratedRecipeDto[]>([]);
+  // 진행 중인 저장 POST. 버퍼는 요청 전에 비워지므로, 그 사이 들어온 호출이
+  // "저장할 항목 없음 = 성공"으로 오판해 먼저 나가 버리지 않도록 같은 promise를
+  // 돌려준다 (완료 화면 auto-flush 도중 확인/나가기를 누르는 경우).
+  const flushInFlightRef = useRef<Promise<boolean> | null>(null);
+  const [saveState, setSaveState] = useState<
+    "idle" | "saving" | "saved" | "failed"
+  >("idle");
+  // 이번 진입에서 오른쪽으로 넘긴(저장 대상) 레시피 수. 완료/실패 화면 문구용.
+  const [likedCount, setLikedCount] = useState(0);
 
-  const flushSaves = useCallback(async () => {
+  // 저장 성공(또는 저장할 항목 없음)이면 true, POST 실패면 false.
+  const flushSaves = useCallback((): Promise<boolean> => {
+    if (flushInFlightRef.current) return flushInFlightRef.current;
     const dtos = savedDtosRef.current;
-    if (dtos.length === 0) return;
+    if (dtos.length === 0) return Promise.resolve(true);
     // Clear up front so any re-entry (beforeRemove firing after isComplete
     // already flushed, etc.) is a no-op instead of double-posting.
     savedDtosRef.current = [];
-    try {
-      await saveRecipes(dtos);
-      showTopToast({
-        message: `${dtos.length}개 레시피가 내 레시피에 저장되었어요`,
-        variant: "success",
-      });
-    } catch (e) {
-      showTopToast({
-        message: getErrorMessage(
-          e,
-          "레시피 저장에 실패했어요. 잠시 후 다시 시도해 주세요",
-        ),
-        variant: "error",
-      });
-    }
-  }, [showTopToast]);
+    setSaveState("saving");
+    const run = (async () => {
+      try {
+        await saveRecipes(dtos);
+        setSaveState("saved");
+        // 저장까지 끝난 덱이 앱 재시작 때 복원돼 다시 저장되지 않게 한다.
+        clearPersistedCache();
+        showTopToast({
+          message: `${dtos.length}개 레시피가 내 레시피에 저장되었어요`,
+          variant: "success",
+        });
+        return true;
+      } catch (e) {
+        // 실패하면 고른 레시피를 버퍼에 되돌려 재시도할 수 있게 한다.
+        savedDtosRef.current = [...dtos, ...savedDtosRef.current];
+        setSaveState("failed");
+        showTopToast({
+          message: getErrorMessage(
+            e,
+            "레시피 저장에 실패했어요. 잠시 후 다시 시도해 주세요",
+          ),
+          variant: "error",
+        });
+        return false;
+      } finally {
+        flushInFlightRef.current = null;
+      }
+    })();
+    flushInFlightRef.current = run;
+    return run;
+  }, [showTopToast, clearPersistedCache]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [exitModalVisible, setExitModalVisible] = useState(false);
+  // 나가기가 확정된 뒤(저장 대기 포함)에는 덱 조작을 막고 로딩만 보여준다.
+  // finishSwiping()이 덱을 비운 뒤 replace가 반영되기 전 프레임에 "결과 없음"
+  // 안내가 비치는 것도 함께 막는다. ref는 연타 가드 — state는 다음 렌더에야
+  // 반영되므로 같은 틱의 두 번째 탭을 막지 못한다.
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
   // 콜드스타트 복원 grace 경과 플래그. 경과 전 빈 덱은 로딩으로 취급(깜빡임 방지),
   // 경과 후에도 비어 있으면 "결과 없음"으로 확정.
   const [settleElapsed, setSettleElapsed] = useState(false);
@@ -505,18 +594,28 @@ export default function RecipeSwipeScreen() {
   //  • 덱 있음 → 다 봤으면 completed, 아니면 deck
   //  • 덱 없음 + 생성 중 → Push 탭이 result 200보다 먼저 route해도 loading
   //  • 그 외 → 복원이 정착(ready/swiping)했거나 grace 경과면 no-results
+  //  • 나가는 중이면 loading, 저장 실패면 save-failed가 위 판정보다 우선
   const hasDeck = recommendedRecipes.length > 0;
   const settled =
     recommendationStatus === "ready" ||
     recommendationStatus === "swiping" ||
     (recommendationStatus !== "loading" && settleElapsed);
-  const viewState: "loading" | "deck" | "completed" | "no-results" = hasDeck
-    ? isComplete
-      ? "completed"
-      : "deck"
-    : settled
-      ? "no-results"
-      : "loading";
+  const viewState:
+    | "loading"
+    | "deck"
+    | "completed"
+    | "save-failed"
+    | "no-results" = leaving
+    ? "loading"
+    : saveState === "failed"
+      ? "save-failed"
+      : hasDeck
+        ? isComplete
+          ? "completed"
+          : "deck"
+        : settled
+          ? "no-results"
+          : "loading";
 
   // Android back button intercept
   useEffect(() => {
@@ -528,10 +627,18 @@ export default function RecipeSwipeScreen() {
   }, []);
 
   // Auto-flush when the user finishes the whole deck. The CompletionView
-  // shows alongside so the user gets immediate stats; the toast (success
-  // or failure) appears shortly after.
+  // shows a saving state until the POST settles; on failure the screen
+  // switches to SaveFailedView instead of claiming the recipes were saved.
+  // 자동 저장은 마운트당 한 번만 — 실패하면 버퍼가 복원되므로, effect가 다시
+  // 돌 때마다 POST를 반복하지 않게 한다. 이후 재시도는 "다시 저장" 버튼 몫이다.
+  const autoFlushedRef = useRef(false);
   useEffect(() => {
-    if (isComplete && savedDtosRef.current.length > 0) {
+    if (
+      isComplete &&
+      !autoFlushedRef.current &&
+      savedDtosRef.current.length > 0
+    ) {
+      autoFlushedRef.current = true;
       flushSaves();
     }
   }, [isComplete, flushSaves]);
@@ -549,12 +656,14 @@ export default function RecipeSwipeScreen() {
   const handleSwipeRight = useCallback(() => {
     // No reverse-mapping: the raw AI DTO at the matching index is what
     // we'll eventually POST, byte-for-byte. saveRecipe(recipe) is still
-    // called so the Context's `savedRecipes` UI state (e.g. CompletionView
-    // count) stays accurate during the swipe session.
+    // called so the Context's `savedRecipes` state stays accurate during the
+    // swipe session; the on-screen count uses `likedCount`, which mirrors
+    // what this mount actually buffered.
     const recipe = recommendedRecipes[currentIndex];
     const rawDto = rawRecipes[currentIndex];
     if (recipe && rawDto) {
       savedDtosRef.current.push(rawDto);
+      setLikedCount((c) => c + 1);
       saveRecipe(recipe);
     }
     setCurrentIndex((i) => i + 1);
@@ -572,18 +681,55 @@ export default function RecipeSwipeScreen() {
   // push (typically the fridge on cold start) — the apparent "내 레시피로
   // 돌아감" was incidental, not designed. `replace` instead of `push` so
   // back-gesture from /recipe doesn't resurface the consumed swipe deck.
-  const handleExit = () => {
-    setExitModalVisible(false);
+  //
+  // 저장이 성공(또는 저장할 항목 없음)했을 때만 덱을 소비하고 떠난다. 실패하면
+  // 화면에 남아 SaveFailedView에서 재시도한다 — finishSwiping()이 rawRecipes와
+  // 캐시를 지우므로, 먼저 떠나 버리면 재시도할 원본이 없다.
+  const leaveAfterSave = async () => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setLeaving(true);
+    const saved = await flushSaves();
+    // 저장을 기다리는 사이 알림 탭 등으로 다른 화면이 위에 올라왔으면 떠나지
+    // 않는다. 여기서 replace하면 그 화면을 밀어내고, 이 화면은 아래에 "나가는 중"
+    // 로딩으로 굳어 돌아왔을 때 빠져나갈 수 없다 (leavingRef가 나가기도 막는다).
+    if (!saved || !navigation.isFocused()) {
+      leavingRef.current = false;
+      setLeaving(false);
+      return;
+    }
     finishSwiping();
     router.replace("/(tabs)/recipe" as never);
+  };
+
+  const leaveWithoutSaving = () => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    // 실패로 되돌려 둔 버퍼를 비우지 않으면 beforeRemove 안전망이 나가는 길에
+    // 다시 POST한다.
+    savedDtosRef.current = [];
+    setLeaving(true);
+    finishSwiping();
+    router.replace("/(tabs)/recipe" as never);
+  };
+
+  const handleExit = () => {
+    setExitModalVisible(false);
+    if (saveState === "failed") {
+      leaveWithoutSaving();
+      return;
+    }
+    void leaveAfterSave();
   };
 
   const handleComplete = () => {
-    finishSwiping();
-    router.replace("/(tabs)/recipe" as never);
+    void leaveAfterSave();
   };
 
   const handleRetry = () => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setLeaving(true);
     reset();
     router.replace("/(tabs)/recipe" as never);
   };
@@ -608,12 +754,24 @@ export default function RecipeSwipeScreen() {
       {viewState === "loading" ? (
         <View style={styles.completionArea}>
           <ActivityIndicator size="large" color={Colors.primary} />
+          {leaving && saveState === "saving" && (
+            <Text style={styles.completionBody}>
+              고른 레시피를 저장하고 있어요
+            </Text>
+          )}
         </View>
+      ) : viewState === "save-failed" ? (
+        <SaveFailedView
+          pendingCount={likedCount}
+          onRetrySave={handleComplete}
+          onLeave={() => setExitModalVisible(true)}
+        />
       ) : viewState === "no-results" ? (
         <NoResultsView onRetry={handleRetry} />
       ) : viewState === "completed" ? (
         <CompletionView
-          savedCount={savedRecipes.length}
+          savedCount={likedCount}
+          saving={saveState !== "saved"}
           onConfirm={handleComplete}
           onRetry={handleRetry}
         />
@@ -675,11 +833,17 @@ export default function RecipeSwipeScreen() {
         visible={exitModalVisible}
         title="잠깐!"
         subtitle={
-          "아직 안 본 레시피가 남아있어요!\n나가시겠어요?"
+          saveState === "failed"
+            ? "고른 레시피가 아직 저장되지 않았어요.\n저장하지 않고 나가시겠어요?"
+            : "아직 안 본 레시피가 남아있어요!\n나가시겠어요?"
         }
-        footnote="저장한 레시피는 사라지지 않아요."
+        footnote={
+          saveState === "failed"
+            ? "나가면 고른 레시피는 사라져요."
+            : "저장한 레시피는 사라지지 않아요."
+        }
         confirmLabel="나가기"
-        cancelLabel="계속 볼게요"
+        cancelLabel={saveState === "failed" ? "돌아가기" : "계속 볼게요"}
         destructive
         onConfirm={handleExit}
         onCancel={() => setExitModalVisible(false)}
@@ -979,6 +1143,13 @@ const styles = StyleSheet.create({
     letterSpacing: LetterSpacing.tight,
     lineHeight: 30,
   },
+  completionBody: {
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.medium,
+    color: Colors.onSurfaceVariant,
+    textAlign: "center",
+    lineHeight: 22,
+  },
   completionBtn: {
     backgroundColor: Colors.primary,
     paddingHorizontal: Spacing.xxl,
@@ -991,5 +1162,14 @@ const styles = StyleSheet.create({
     fontSize: FontSize.bodyLg,
     fontWeight: FontWeight.bold,
     color: Colors.onPrimary,
+  },
+  completionTextBtn: {
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
+  },
+  completionTextBtnText: {
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.outline,
   },
 });

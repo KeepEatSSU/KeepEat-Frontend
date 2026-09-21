@@ -20,14 +20,17 @@
 
 - 상태를 `loading`으로 바꾼다.
 - 안내 toast를 표시한다.
-- `generateAiRecipes()`를 호출한다.
-- 실패 시 400은 식재료 부족 메시지 fallback, 그 외는 일반 생성 오류 fallback을 사용한다.
+- `requestAiRecipeGeneration()`을 호출한다. 접수만 하며 응답에 결과는 없다.
+- 409는 이미 생성이 진행 중이라는 뜻으로 보고 실패 처리 없이 결과 polling에 합류한다.
+- 그 외 실패 시 400은 식재료 부족 메시지 fallback, 나머지는 일반 생성 오류 fallback을 사용한다.
+- 실패 로그는 `[Recipe Gen Error] status: <HTTP status|network|unknown>` 한 줄만 남긴다. AxiosError 객체를 통째로 찍으면 `config.headers.Authorization`이 release 기기 로그에 남으므로 금지한다.
 
-`generateAiRecipes()`:
+API (`services/recipes.ts`):
 
-- `POST /api/v1/recipes/generate`
-- timeout 120초
-- 응답 `{ recipes: GeneratedRecipeDto[] }`
+- `requestAiRecipeGeneration()`: `POST /api/v1/recipes/generate`
+- `getAiRecipeResult(timeoutMs?)`: `GET /api/v1/recipes/result`, 응답 `{ recipes: GeneratedRecipeDto[] }`, 409는 아직 생성 중
+
+결과 조회는 `utils/recipeResultPoller.ts`의 `RecipeResultPoller`가 담당한다: 3초 간격, 전체 deadline 2분, 요청당 timeout 15초, transient 오류 재시도 3회.
 
 ## 추천 결과 보관
 
@@ -47,6 +50,17 @@
 - 결과를 AsyncStorage에 저장한다.
 - 캐시 key는 `keepeat:lastRecommendation`이다.
 - TTL은 24시간이다.
+
+결과 매핑 방어:
+
+- AI 생성 JSON이라 `requiredIngredients`/`instructions`가 빠져 와도 빈 배열로 매핑한다.
+- 그래도 매핑이 throw하면 `handleCompletion`이 직접 `status = "error"` + 에러 toast로 전이한다. poller는 완료 시점에 이미 비활성이라 `handlePollingTerminal` 경로에 기대지 않는다.
+- 2차 안전망: `RecipeResultPoller`는 `onComplete`가 throw하면 삼키지 않고 `onTerminal({ reason: "terminal-error" })`로 알린다(그 사이 새 run이 시작됐으면 알리지 않는다). 어느 경로든 status가 `loading`에 고정되지 않는다.
+
+캐시 정리 시점:
+
+- `finishSwiping()`, `reset()`, 로그아웃: 덱 state와 캐시를 함께 지운다.
+- `clearPersistedCache()`: 캐시만 지우고 덱 state는 유지한다. 스와이프 저장 POST가 성공한 직후 호출해, 완료 화면에서 앱이 종료돼도 이미 저장한 덱이 복원되어 다시 저장되지 않게 한다.
 
 ## 완료 알림
 
@@ -78,8 +92,24 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 오른쪽 swipe는 현재 index의 원본 `GeneratedRecipeDto`를 `savedDtosRef`에 쌓고, context의 `saveRecipe(recipe)`도 호출한다.
 - 왼쪽 swipe는 `discardRecipe(recipe)`를 호출하고 다음 카드로 이동한다.
 - deck이 끝나거나 화면을 벗어나기 전 `flushSaves()`가 `saveRecipes(dtos)`를 한 번 호출한다.
-- 저장 후 toast를 보여준다.
 - 완료/나가기/재시도는 명시적으로 `/(tabs)/recipe`로 replace한다.
+
+저장 결과 처리 (`saveState`: `idle` → `saving` → `saved` | `failed`):
+
+- `flushSaves()`는 `Promise<boolean>`을 돌려준다. 저장 성공 또는 저장할 항목 없음이면 `true`, POST 실패면 `false`.
+- 진행 중인 POST는 `flushInFlightRef`에 보관하고, 그동안 들어온 호출은 같은 promise를 받는다. 버퍼는 요청 전에 비워지므로, 이 공유가 없으면 두 번째 호출이 "저장할 항목 없음 = 성공"으로 오판해 저장이 끝나기 전에 화면을 떠난다. 중복 POST 방지도 겸한다.
+- 성공: success toast + `clearPersistedCache()`.
+- 실패: DTO를 `savedDtosRef`에 되돌리고 error toast를 띄운 뒤 `save-failed` 뷰로 전환한다. 완료 화면의 "N개의 레시피가 저장되었어요!"는 `saveState === "saved"`일 때만 나오고, 그 전에는 "저장하고 있어요" 상태를 보여준다.
+- deck 완료 시 자동 저장은 마운트당 한 번만 실행한다. 이후 재시도는 사용자가 누르는 "다시 저장"뿐이다.
+- 완료 화면 개수는 context `savedRecipes`가 아니라 이번 진입에서 버퍼에 쌓은 수(`likedCount`)를 쓴다.
+
+화면 이탈 순서:
+
+- "내 레시피에서 확인하기", 종료 모달의 "나가기", "다시 저장"은 모두 `await flushSaves()`가 `true`일 때만 `finishSwiping()` + replace 한다. 실패하면 화면에 남는다. `finishSwiping()`이 `rawRecipes`와 캐시를 지우므로 먼저 떠나면 재시도할 원본이 없다.
+- 저장을 기다리는 동안과 replace 직전에는 `leaving` 상태로 로딩만 보여준다. 덱 조작을 막고, `finishSwiping()` 직후 `no-results` 뷰가 한 프레임 비치는 것도 막는다. `leavingRef`가 연타를 막는다.
+- 저장을 기다리는 사이 알림 탭 등으로 다른 화면이 위에 push됐으면(`navigation.isFocused() === false`) 저장이 성공했어도 `finishSwiping()` + replace를 하지 않고 `leaving`만 푼다. replace가 위 화면을 밀어내고, 아래에 남은 이 화면이 로딩 상태로 굳는 것을 막는다. 돌아오면 완료 화면(또는 남은 덱)에서 다시 나갈 수 있다.
+- `save-failed` 뷰의 "저장하지 않고 나가기"는 종료 모달(저장 실패용 문구)을 거쳐 버퍼를 비운 뒤 떠난다. 버퍼를 비우지 않으면 `beforeRemove` 안전망이 나가는 길에 다시 POST한다.
+- `beforeRemove` 안전망은 유지한다. 핸들러를 거치지 않는 이탈에서 버퍼가 남아 있으면 POST를 시도하지만, 이 경로의 실패는 화면이 이미 사라진 뒤라 toast만 뜨고 재시도 수단이 없다.
 
 ## 빈 결과/복원 가드
 
@@ -90,5 +120,5 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 서버의 "마지막 추천 결과 조회 GET" 도입 여부. 코드 주석에는 R2로 언급되어 있다.
 - AI 추천 완료 push가 백엔드에서 어떤 시점에 발송되는지.
 - foreground 안내와 remote push 중복 방지의 최종 정책.
-- 사용자가 일부 레시피만 저장한 경우 서버 저장의 중복/실패 재시도 정책.
+- `POST /api/v1/recipes`의 중복/멱등 정책(백엔드 확인 필요, `docs/product/recipe.md` TODO와 동일). 프론트는 실패 시 같은 DTO 묶음을 그대로 다시 POST한다. 클라이언트 timeout으로 실패 처리됐지만 서버에서는 저장이 끝난 경우 "다시 저장"이 중복 레시피를 만들 수 있다.
 - `discardRecipe()`가 현재 no-op인 것이 의도된 최종 동작인지.

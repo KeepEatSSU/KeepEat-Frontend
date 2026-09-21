@@ -137,10 +137,13 @@ function mapGeneratedRecipes(
     difficulty: mapDifficulty(dto.difficulty),
     kcal: dto.calories,
     method: dto.cookingMethod,
-    ingredients: dto.requiredIngredients.map((ingredient) => ingredient.name),
-    steps: dto.instructions,
-    matchCount: dto.requiredIngredients.length,
-    totalCount: dto.requiredIngredients.length,
+    // AI 생성 JSON이라 배열 필드가 빠져 올 수 있다 — 누락은 빈 배열로 본다.
+    ingredients: (dto.requiredIngredients ?? []).map(
+      (ingredient) => ingredient.name,
+    ),
+    steps: dto.instructions ?? [],
+    matchCount: (dto.requiredIngredients ?? []).length,
+    totalCount: (dto.requiredIngredients ?? []).length,
   }));
 }
 
@@ -196,6 +199,12 @@ interface RecipeRecommendationContextValue extends RecipeRecommendationState {
   markSwiping: () => void;
   saveRecipe: (recipe: Recipe) => void;
   discardRecipe: (recipe: Recipe) => void;
+  /**
+   * 저장이 끝난 추천의 AsyncStorage 캐시만 지운다. 덱 state는 그대로 두므로
+   * 완료 화면은 유지되고, 그 상태에서 앱이 종료돼도 이미 저장한 덱이 복원돼
+   * 다시 저장되는 일이 없다.
+   */
+  clearPersistedCache: () => void;
   finishSwiping: () => void;
   reset: () => void;
 }
@@ -234,6 +243,7 @@ const RecipeRecommendationContext =
     markSwiping: () => {},
     saveRecipe: () => {},
     discardRecipe: () => {},
+    clearPersistedCache: () => {},
     finishSwiping: () => {},
     reset: () => {},
   });
@@ -275,7 +285,23 @@ export function RecipeRecommendationProvider({
     if (!mountedRef.current || !isAuthenticatedRef.current) return;
 
     const completedAt = new Date();
-    const recipes = mapGeneratedRecipes(rawList, completedAt.getTime());
+    let recipes: Recipe[];
+    try {
+      recipes = mapGeneratedRecipes(rawList, completedAt.getTime());
+    } catch {
+      // 매핑 예외로 status가 "loading"에 고정되면 추천 버튼이 앱 재시작 전까지
+      // 잠긴다. poller는 이 시점에 이미 비활성(active=false)이므로
+      // handlePollingTerminal에 기대지 않고 여기서 직접 전이한다. (poller가
+      // onComplete 예외를 terminal-error로 알리는 것은 2차 안전망이다.)
+      console.warn("[Recipe Result] mapping failed");
+      statusRef.current = "error";
+      setState((prev) => ({ ...prev, status: "error" }));
+      showTopToast({
+        message: "생성된 레시피를 처리하지 못했어요. 다시 요청해 주세요.",
+        variant: "error",
+      });
+      return;
+    }
     statusRef.current = "ready";
     setState((prev) => ({
       ...prev,
@@ -297,7 +323,7 @@ export function RecipeRecommendationProvider({
       }
     });
 
-  }, []);
+  }, [showTopToast]);
 
   const handlePollingTerminal = useCallback(
     (failure: RecipeResultTerminalFailure) => {
@@ -520,7 +546,11 @@ export function RecipeRecommendationProvider({
         // 409 means the server already has this user's generation in flight.
         // Join it through /result instead of issuing another POST or failing.
         if (!isAxiosError(error) || error.response?.status !== 409) {
-          console.log("[Recipe Gen Error]", error);
+          // 에러 객체를 통째로 찍지 않는다 — AxiosError.config.headers의
+          // Authorization(Bearer)이 release 기기 로그에 남는다. status만 기록.
+          console.warn(
+            `[Recipe Gen Error] status: ${isAxiosError(error) ? (error.response?.status ?? "network") : "unknown"}`,
+          );
           statusRef.current = "error";
           setState((prev) => ({ ...prev, status: "error" }));
           if (isAxiosError(error) && error.response?.status === 400) {
@@ -587,6 +617,12 @@ export function RecipeRecommendationProvider({
     // No-op for now
   }, []);
 
+  const clearPersistedCache = useCallback(() => {
+    // 진행 중인 캐시 쓰기가 뒤늦게 끝나도 되살아나지 않게 세대를 올린다.
+    cacheWriteGenerationRef.current += 1;
+    void clearPersistedRecommendation();
+  }, []);
+
   const finishSwiping = useCallback(() => {
     invalidateActiveRun();
     cacheWriteGenerationRef.current += 1;
@@ -618,6 +654,7 @@ export function RecipeRecommendationProvider({
         markSwiping,
         saveRecipe,
         discardRecipe,
+        clearPersistedCache,
         finishSwiping,
         reset,
       }}
