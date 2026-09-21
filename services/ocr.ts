@@ -11,14 +11,14 @@
  * doesn't surface UNMATCHED branches.
  *
  * Usage:
- *   const candidates = await parseReceiptImage(localUri);
+ *   const candidates = await parseReceiptImage(localUri, signal);
  *   ocrPending.set(candidates);                       // stash
  *   router.replace("/add-confirm");                   // navigate
  *   // …in add-confirm:
  *   const seeds = ocrPending.consume();               // read + clear
  */
 
-import { isAxiosError } from "axios";
+import { isAxiosError, isCancel } from "axios";
 import * as ImageManipulator from "expo-image-manipulator";
 import { api } from "@/services/api";
 import { UNITS, type IngredientDraft, type Unit } from "@/constants/domain";
@@ -140,6 +140,8 @@ export class OcrParseError extends Error {
     message: string,
     /** HTTP status if known. */
     public readonly status?: number,
+    /** True when the caller aborted via AbortSignal. Callers must not toast it. */
+    public readonly cancelled: boolean = false,
   ) {
     super(message);
     this.name = "OcrParseError";
@@ -160,6 +162,17 @@ function messageForStatus(status: number | undefined): string {
 }
 
 const PREPROCESS_FAILED_MESSAGE = "이미지 처리 중 문제가 발생했어요";
+const TIMEOUT_MESSAGE =
+  "시간이 너무 오래 걸려요. 네트워크를 확인하고 다시 시도해주세요";
+const NETWORK_MESSAGE = "네트워크 연결을 확인하고 다시 시도해주세요";
+const CANCELLED_MESSAGE = "OCR을 취소했어요";
+
+// Axios' timeout on RN covers the whole XHR: multi-MB image upload + server
+// OCR + response. The shared 15s default would cut normal requests on slow
+// links, so this is deliberately generous; the crop screen offers a cancel
+// button so the user is never stuck waiting for it.
+// 확인 필요: 백엔드 OCR 최대 처리 시간(p95)이 확인되면 그 값에 맞춰 조정한다.
+const OCR_UPLOAD_TIMEOUT_MS = 120_000;
 
 // ─── Service ─────────────────────────────────────────────────────────────────
 
@@ -185,6 +198,8 @@ async function toJpegUri(sourceUri: string): Promise<string> {
 
 export async function parseReceiptImage(
   imageUri: string,
+  /** Aborting rejects with `OcrParseError.cancelled === true`. */
+  signal?: AbortSignal,
 ): Promise<OcrIngredientCandidate[]> {
   // Step 1: convert to JPEG. Failure here is a client-side issue distinct
   // from server errors, so surface a different toast.
@@ -194,6 +209,12 @@ export async function parseReceiptImage(
   } catch {
     if (__DEV__) console.log("[OCR] image preprocessing failed");
     throw new OcrParseError(PREPROCESS_FAILED_MESSAGE);
+  }
+
+  // Preprocessing can't be aborted — skip the upload if the caller cancelled
+  // while it ran.
+  if (signal?.aborted) {
+    throw new OcrParseError(CANCELLED_MESSAGE, undefined, true);
   }
 
   const form = new FormData();
@@ -213,8 +234,8 @@ export async function parseReceiptImage(
       "/api/v1/ocr/parse",
       form,
       {
-        // The previous fetch request had no client-side timeout.
-        timeout: 0,
+        timeout: OCR_UPLOAD_TIMEOUT_MS,
+        signal,
       },
     );
 
@@ -225,6 +246,16 @@ export async function parseReceiptImage(
     }
     return data.candidates ?? [];
   } catch (error: unknown) {
+    if (isCancel(error) || signal?.aborted) {
+      throw new OcrParseError(CANCELLED_MESSAGE, undefined, true);
+    }
+    // No response reached us: client timeout or transport failure. Both are
+    // retryable, so say so instead of the generic OCR failure copy.
+    if (isAxiosError(error) && !error.response) {
+      const timedOut =
+        error.code === "ECONNABORTED" || error.code === "ETIMEDOUT";
+      throw new OcrParseError(timedOut ? TIMEOUT_MESSAGE : NETWORK_MESSAGE);
+    }
     const status = isAxiosError(error) ? error.response?.status : undefined;
     throw new OcrParseError(messageForStatus(status), status);
   }

@@ -6,8 +6,9 @@ import {
   ActivityIndicator,
   StyleSheet,
   Image,
+  BackHandler,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
@@ -53,9 +54,13 @@ function CornerHandle({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
 function ProcessingOverlay({
   progress,
   tipIndex,
+  bottomInset,
+  onCancel,
 }: {
   progress: number;
   tipIndex: number;
+  bottomInset: number;
+  onCancel: () => void;
 }) {
   return (
     <View style={styles.overlayProcessing}>
@@ -74,11 +79,29 @@ function ProcessingOverlay({
           </Text>
         </View>
       </View>
+      {/* The overlay covers the top-bar "취소", so it needs its own exit.
+          Sits where the (disabled) OCR CTA is, pinned so tips don't move it. */}
+      <View style={[styles.overlayCancelArea, { paddingBottom: bottomInset }]}>
+        <Pressable
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="OCR 취소"
+          style={({ pressed }) => [
+            styles.overlayCancelBtn,
+            pressed && { opacity: 0.6 },
+          ]}
+        >
+          <Text style={styles.overlayCancelText}>취소</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 // ─── Crop Screen ──────────────────────────────────────────────────────────────
+
+// Longer than a double-tap interval (~300ms), short enough not to be felt.
+const TAP_THROUGH_GUARD_MS = 500;
 
 export default function CropScreen() {
   const router = useRouter();
@@ -92,6 +115,16 @@ export default function CropScreen() {
   const [tipIndex, setTipIndex] = useState(0);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const tipRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // OCR run bookkeeping. `runIdRef` is bumped on every start / cancel / unmount
+  // so a response that arrives late can tell it's stale and must not navigate.
+  const runIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The overlay "취소" sits exactly on the OCR CTA, so the second tap of a
+  // double-tap lands on the opposite button (start → instant silent cancel,
+  // cancel → instant restart). These timestamps let each press ignore that.
+  const startedAtRef = useRef(0);
+  const cancelledAtRef = useRef(0);
 
   // Original image pixel dimensions
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
@@ -172,9 +205,62 @@ export default function CropScreen() {
     if (tipRef.current) clearInterval(tipRef.current);
   }, []);
 
+  // Invalidates the in-flight run: aborts the upload and drops the pending
+  // add-confirm navigation. Safe to call when nothing is running.
+  const invalidateRun = useCallback(() => {
+    runIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (navTimerRef.current) {
+      clearTimeout(navTimerRef.current);
+      navTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
-    return cleanup;
-  }, [cleanup]);
+    return () => {
+      cleanup();
+      invalidateRun();
+    };
+  }, [cleanup, invalidateRun]);
+
+  // User-initiated cancel (overlay button / Android back). Stays on this
+  // screen so the user can re-crop or retry; deliberately no toast.
+  const cancelProcessing = useCallback(() => {
+    invalidateRun();
+    cleanup();
+    setIsProcessing(false);
+    setProgress(0);
+    setTipIndex(0);
+  }, [cleanup, invalidateRun]);
+
+  // Overlay button only — Android back / blur cancel immediately.
+  const handleOverlayCancel = useCallback(() => {
+    if (Date.now() - startedAtRef.current < TAP_THROUGH_GUARD_MS) return;
+    cancelledAtRef.current = Date.now();
+    cancelProcessing();
+  }, [cancelProcessing]);
+
+  // Leaving without unmounting (e.g. a notification tap pushes a route on top
+  // of this modal) counts as a cancel — otherwise the late response would push
+  // add-confirm over wherever the user went, and the back handler below would
+  // swallow that screen's back press. Harmless after our own add-confirm push.
+  useFocusEffect(
+    useCallback(() => {
+      return () => cancelProcessing();
+    }, [cancelProcessing]),
+  );
+
+  // Registered only while processing — this screen stays mounted underneath
+  // add-confirm, so an unconditional handler would hijack its back press.
+  useEffect(() => {
+    if (!isProcessing) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      cancelProcessing();
+      return true;
+    });
+    return () => sub.remove();
+  }, [isProcessing, cancelProcessing]);
 
   const startProcessing = async () => {
     if (!uri) {
@@ -186,6 +272,14 @@ export default function CropScreen() {
       return;
     }
     if (isProcessing) return;
+    if (Date.now() - cancelledAtRef.current < TAP_THROUGH_GUARD_MS) return;
+    startedAtRef.current = Date.now();
+
+    invalidateRun();
+    const runId = runIdRef.current;
+    const isStale = () => runIdRef.current !== runId;
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setIsProcessing(true);
     setInlineError("");
@@ -269,23 +363,44 @@ export default function CropScreen() {
         { format: ImageManipulator.SaveFormat.JPEG, compress: 1.0 }
       );
 
+      // Cancelled while cropping — don't start the upload.
+      if (isStale()) return;
+
       // 3. Upload to OCR
-      const candidates = await parseReceiptImage(manipResult.uri);
-      
+      const candidates = await parseReceiptImage(
+        manipResult.uri,
+        controller.signal,
+      );
+
+      // Cancelled / left the screen while the response was in flight. The
+      // canceller already reset the UI (and a newer run may own the timers),
+      // so just drop the result.
+      if (isStale()) return;
+
       cleanup();
       setProgress(100);
-      ocrPending.set(candidates);
-      setTimeout(() => {
+      navTimerRef.current = setTimeout(() => {
+        navTimerRef.current = null;
+        if (isStale()) return;
+        abortRef.current = null;
         setIsProcessing(false);
         setProgress(0);
         setTipIndex(0);
+        ocrPending.set(candidates);
         router.push("/add-confirm" as never);
       }, 300);
     } catch (e: any) {
+      // Cancel / unmount: checked before anything else so an aborted request
+      // never surfaces as an "OCR 실패" toast. The canceller already reset the
+      // UI (and a newer run may own the timers), so don't touch them here.
+      if (isStale()) return;
+
       cleanup();
+      abortRef.current = null;
       setIsProcessing(false);
       setProgress(0);
       setTipIndex(0);
+      if (e instanceof OcrParseError && e.cancelled) return;
       const msg =
         e instanceof OcrParseError
           ? e.message
@@ -300,11 +415,7 @@ export default function CropScreen() {
       <View style={styles.topBar}>
         <Pressable
           onPress={() => {
-            if (isProcessing) {
-              cleanup();
-              setIsProcessing(false);
-              setProgress(0);
-            }
+            if (isProcessing) cancelProcessing();
             router.back();
           }}
           style={({ pressed }) => [
@@ -415,7 +526,12 @@ export default function CropScreen() {
 
       {/* ── Processing Overlay ── */}
       {isProcessing && (
-        <ProcessingOverlay progress={progress} tipIndex={tipIndex} />
+        <ProcessingOverlay
+          progress={progress}
+          tipIndex={tipIndex}
+          bottomInset={Math.max(insets.bottom, 16) + 8}
+          onCancel={handleOverlayCancel}
+        />
       )}
     </View>
   );
@@ -666,5 +782,28 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     textAlign: "center",
     lineHeight: 24,
+  },
+  // Mirrors bottomArea / ocrButton geometry so "취소" lands on the CTA's spot.
+  overlayCancelArea: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: Spacing.xl,
+  },
+  overlayCancelBtn: {
+    height: 56,
+    borderRadius: Radius.xl,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.45)",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
+  overlayCancelText: {
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.bold,
+    color: "#FFFFFF",
+    letterSpacing: LetterSpacing.tight,
   },
 });
