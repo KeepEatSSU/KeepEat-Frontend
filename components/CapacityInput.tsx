@@ -3,14 +3,17 @@
 // container with [- stepNum] [value unit ▾] [stepNum +]. Tap-only (no long-press
 // acceleration); step size is driven by unit via CAPACITY_STEP.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
+  Platform,
   View,
   Text,
   TextInput,
   Pressable,
   StyleSheet,
 } from "react-native";
+import { KeyboardEvents } from "react-native-keyboard-controller";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import {
@@ -47,12 +50,30 @@ export function CapacityInput({
 }: CapacityInputProps) {
   const step = CAPACITY_STEP[unit];
 
+  const inputRef = useRef<TextInput>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value != null ? String(value) : "");
 
   useEffect(() => {
     if (!editing) setDraft(value != null ? String(value) : "");
   }, [value, editing]);
+
+  // Android: 뒤로가기/IME 닫기 버튼으로 키보드를 내려도 TextInput 은 blur 되지
+  // 않아 draft 가 부모에 커밋되지 않는다(화면엔 숫자가 보이는데 저장 버튼은
+  // 비활성). 커밋-온-blur 의미는 유지하고, 입력 중에만 키보드 닫힘을 blur 로
+  // 연결해 기존 commitDraft 경로를 그대로 탄다. RN Keyboard 이벤트는 메인
+  // 루트뷰 기준이라 Modal(recipe-detail 추가 시트) 안에서 온다는 보장이 없어
+  // Modal 을 지원하는 keyboard-controller 이벤트도 함께 듣는다 — 둘 다 와도
+  // 두 번째 blur 는 no-op.
+  useEffect(() => {
+    if (Platform.OS !== "android" || !editing) return;
+    const blurInput = () => inputRef.current?.blur();
+    const subs = [
+      Keyboard.addListener("keyboardDidHide", blurInput),
+      KeyboardEvents.addListener("keyboardDidHide", blurInput),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, [editing]);
 
   const commitDraft = () => {
     setEditing(false);
@@ -64,13 +85,20 @@ export function CapacityInput({
     }
   };
 
+  // 입력 중(포커스 유지)에는 화면에 보이는 draft 가 기준값 — 옛 value 로
+  // 계산하면 화면엔 draft 가 남은 채 다른 값이 저장된다.
+  const draftValue = editing ? parseInt(draft, 10) : NaN;
+  const current =
+    !isNaN(draftValue) && draftValue >= min ? draftValue : (value ?? 0);
+
   const tapAdjust = (direction: 1 | -1) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const next = Math.max(min, (value ?? 0) + direction * step);
+    const next = Math.max(min, current + direction * step);
+    if (editing) setDraft(String(next));
     onValueChange(next);
   };
 
-  const isMin = (value ?? 0) <= min;
+  const isMin = current <= min;
 
   return (
     <View style={styles.container}>
@@ -106,6 +134,7 @@ export function CapacityInput({
 
         <View style={styles.center}>
           <TextInput
+            ref={inputRef}
             value={editing ? draft : value != null ? String(value) : ""}
             placeholder="입력"
             placeholderTextColor={hasError ? Colors.error : Colors.outline}

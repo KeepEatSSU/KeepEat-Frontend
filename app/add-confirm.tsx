@@ -27,10 +27,15 @@ import {
   resolveInitialStorageAndExpiry,
 } from "@/utils/ingredientEntryRules";
 import { CommonActions } from "@react-navigation/native";
-import { useNavigation, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import {
+  useFocusEffect,
+  useNavigation,
+  useLocalSearchParams,
+} from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -76,6 +81,10 @@ export default function AddConfirmScreen() {
   });
   const [purchaseDate, setPurchaseDate] = useState(new Date());
   const [submitting, setSubmitting] = useState(false);
+  // 동기 가드 — 제출 시작 또는 '나가기' 확정 이후의 추가 제출/뒤로가기를 막는다.
+  // state(submitting)는 다음 렌더에야 반영돼 빠른 재탭을 못 막는다. 성공·나가기
+  // 경로는 화면이 곧 언마운트되므로 되돌리지 않고, 실패(catch)에서만 푼다.
+  const actionLockRef = useRef(false);
   const [validationError, setValidationError] = useState("");
 
   // Modal state
@@ -125,6 +134,35 @@ export default function AddConfirmScreen() {
   const hasAnyError = items.some(
     (it) => getFirstIngredientDraftValidationError(it, snapshot) !== null,
   );
+  // 카드를 전부 삭제하면 hasAnyError(some)가 false 라 빈 목록이 제출될 수 있다.
+  const noItems = items.length === 0;
+  const cannotSubmit = hasAnyError || noItems;
+
+  // 잃을 입력이 있는지 — 수동 모드의 빈 카드만 있는 상태는 확인 없이 뒤로 보낸다.
+  const hasUnsavedInput = items.some(
+    (it) =>
+      it.name !== "" ||
+      it.nickname !== "" ||
+      it.quantity != null ||
+      it.storage != null ||
+      it.ingredientId != null ||
+      it.isCustom === true,
+  );
+
+  // Intercept Android back button — 화면 내 '취소'와 같은 확인 모달을 거친다.
+  // 피커/ConfirmModal 은 RN Modal 이라 떠 있는 동안엔 자체 onRequestClose 가 먼저.
+  // 푸시 탭으로 다른 화면이 위에 push 된 동안 가로채지 않도록 focus 동안에만 등록.
+  useFocusEffect(
+    useCallback(() => {
+      const handler = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (actionLockRef.current) return true;
+        if (!hasUnsavedInput) return false;
+        setIsCancelModalVisible(true);
+        return true;
+      });
+      return () => handler.remove();
+    }, [hasUnsavedInput]),
+  );
 
   const resetToHome = () => {
     // Hard reset the entire navigation stack — no history remains
@@ -142,7 +180,7 @@ export default function AddConfirmScreen() {
   };
 
   const handleConfirm = async () => {
-    if (hasAnyError || submitting) return;
+    if (cannotSubmit || submitting || actionLockRef.current) return;
 
     // Every non-custom draft must be linked to a master ingredient before
     // submit. OCR can return UNMATCHED rows that look filled but have no
@@ -158,6 +196,7 @@ export default function AddConfirmScreen() {
       return;
     }
 
+    actionLockRef.current = true;
     setSubmitting(true);
     setValidationError("");
     try {
@@ -180,7 +219,9 @@ export default function AddConfirmScreen() {
         ),
         variant: "error",
       });
-    } finally {
+      // 실패 시에만 되돌린다 — 성공 경로는 resetToHome 으로 언마운트되며,
+      // finally 에서 풀면 전환 중 '완료'가 다시 눌려 중복 등록될 수 있다.
+      actionLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -314,8 +355,10 @@ export default function AddConfirmScreen() {
       >
         <Pressable
           onPress={() => setIsCancelModalVisible(true)}
+          disabled={submitting}
           style={({ pressed }) => [
             styles.cancelBtn,
+            submitting && styles.cancelBtnDisabled,
             pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] },
           ]}
         >
@@ -324,11 +367,11 @@ export default function AddConfirmScreen() {
 
         <Pressable
           onPress={handleConfirm}
-          disabled={hasAnyError || submitting}
+          disabled={cannotSubmit || submitting}
           style={({ pressed }) => [
             styles.confirmBtn,
-            (hasAnyError || submitting) && styles.confirmBtnDisabled,
-            !hasAnyError &&
+            (cannotSubmit || submitting) && styles.confirmBtnDisabled,
+            !cannotSubmit &&
               !submitting &&
               pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
           ]}
@@ -340,13 +383,15 @@ export default function AddConfirmScreen() {
               <Text
                 style={[
                   styles.confirmBtnText,
-                  hasAnyError && styles.confirmBtnTextDisabled,
+                  cannotSubmit && styles.confirmBtnTextDisabled,
                 ]}
               >
                 완료
               </Text>
-              {hasAnyError && (
-                <Text style={styles.confirmHint}>(입력 확인 필요)</Text>
+              {cannotSubmit && (
+                <Text style={styles.confirmHint}>
+                  {noItems ? "(식재료 추가 필요)" : "(입력 확인 필요)"}
+                </Text>
               )}
             </>
           )}
@@ -362,10 +407,13 @@ export default function AddConfirmScreen() {
         cancelLabel="계속 작성"
         destructive
         onConfirm={() => {
+          // reset 까지의 200ms 동안 '완료'가 눌려 나간 뒤 등록되는 일을 막는다.
+          actionLockRef.current = true;
           setIsCancelModalVisible(false);
           goHome();
         }}
         onCancel={() => setIsCancelModalVisible(false)}
+        onRequestClose={() => setIsCancelModalVisible(false)}
       />
 
       {/* ── Category Picker Modal ── */}
@@ -456,6 +504,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...GlassAction.topHighlight,
     ...GlassAction.elevated,
+  },
+  cancelBtnDisabled: {
+    opacity: 0.4,
   },
   cancelBtnText: {
     fontSize: FontSize.bodyLg,
