@@ -7,6 +7,10 @@
  *   3. FlatList `onEndReached` → `hasNext`면 다음 cursor 페이지 append.
  *   4. Pull-to-refresh → cursor 초기화 + 첫 페이지 재요청.
  *   5. 카테고리 칩(전체 + 9개 조리법) → 클라이언트 측 `cookingMethod` 필터.
+ *      로드된 페이지에만 적용되므로, 결과가 0건이어도 `hasNext`면 "검색 결과가
+ *      없어요" 대신 "더 찾아보기"를 보여 준다.
+ *   6. 탭 포커스 → 첫 페이지 재조회. 단, 2페이지 이상 로드한 상태에서 이 목록이
+ *      연 상세에서 돌아온 경우에는 목록을 리셋하지 않고 그 행의 반응만 갱신한다.
  *
  * 좋아요/싫어요는 카드에서 인라인 토글, 낙관적 업데이트 + 실패 시 원본 롤백.
  *
@@ -53,7 +57,11 @@ import {
 } from "@/constants/theme";
 import type { ReactionType, RecipeListItem } from "@/constants/domain";
 import { getErrorMessage, getErrorStatus } from "@/services/api";
-import { searchRecipes, toggleReaction } from "@/services/recipes";
+import {
+  getRecipeDetail,
+  searchRecipes,
+  toggleReaction,
+} from "@/services/recipes";
 
 const PAGE_SIZE = 20;
 // Calories sentinel — slider at this value means "no limit" (filter inactive).
@@ -92,8 +100,9 @@ export default function ExploreScreen() {
   // responses (slower previous fetch resolving after a newer one) get dropped.
   const requestIdRef = useRef(0);
 
-  // Mirror of `hasLoadedOnce` for `loadFirstPage` — its identity stays stable
-  // across loads, so the state value read inside it would be stale.
+  // Mirror of `hasLoadedOnce` for `loadFirstPage` and the focus effect — their
+  // identity stays stable across loads, so the state value read inside them
+  // would be stale.
   const hasLoadedOnceRef = useRef(false);
 
   // Trimmed keyword that produced the current `recipes` (null = none). A
@@ -115,6 +124,23 @@ export default function ExploreScreen() {
   useEffect(() => {
     searchQueryRef.current = searchQuery;
   }, [searchQuery]);
+
+  // Same idea for the loaded row count — the focus effect only needs to know
+  // whether more than the first page is on screen.
+  const loadedCountRef = useRef(0);
+  useEffect(() => {
+    loadedCountRef.current = recipes.length;
+  }, [recipes]);
+
+  // recipeId of the detail screen this list pushed. Consumed by the next focus
+  // to tell "back from that detail" apart from a plain tab switch.
+  const openedRecipeIdRef = useRef<number | null>(null);
+
+  // Reaction taps in this list, counted per recipeId, so a row re-sync that
+  // started earlier can't overwrite that row's newer optimistic state. Per
+  // recipe on purpose: a tap on *another* row must not cancel the re-sync, or
+  // the opened row would stay stale.
+  const reactSeqRef = useRef(new Map<number, number>());
 
   const loadFirstPage = useCallback(
     async (keyword: string, opts: { refreshing?: boolean } = {}) => {
@@ -253,16 +279,68 @@ export default function ExploreScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery]);
 
+  // Back from a detail screen with 2+ pages loaded: re-sync only the opened
+  // row instead of resetting the list to page 1, which dropped the loaded
+  // pages and the scroll position. Leaving the row alone is not an option —
+  // the reaction API is a toggle, so a heart tapped on a stale row would flip
+  // the wrong way on the server.
+  const refreshOpenedRow = useCallback(
+    async (recipeId: number) => {
+      const myRequestId = requestIdRef.current;
+      const myReactSeq = reactSeqRef.current.get(recipeId) ?? 0;
+      try {
+        const detail = await getRecipeDetail(recipeId);
+        // Dropped when a new first page started meanwhile (it brings fresh
+        // rows anyway) or the user reacted to this row in the list (the
+        // optimistic row is newer).
+        if (requestIdRef.current !== myRequestId) return;
+        if ((reactSeqRef.current.get(recipeId) ?? 0) !== myReactSeq) return;
+        // `??` fallbacks: the detail screen treats these fields as possibly
+        // absent too. A missing count must not blank the row, and a missing
+        // `myReaction` must be null — `applyReaction` compares against null.
+        setRecipes((prev) =>
+          prev.map((r) =>
+            r.recipeId === recipeId
+              ? {
+                  ...r,
+                  likeCount: detail.likeCount ?? r.likeCount,
+                  dislikeCount: detail.dislikeCount ?? r.dislikeCount,
+                  myReaction: detail.myReaction ?? null,
+                }
+              : r,
+          ),
+        );
+      } catch {
+        if (requestIdRef.current !== myRequestId) return;
+        // Couldn't re-sync the row — fall back to the full re-fetch, which
+        // reports its own failure and drops a row that no longer exists.
+        loadFirstPage(searchQueryRef.current);
+      }
+    },
+    [loadFirstPage],
+  );
+
   // Refresh on tab focus so reactions/cooks done elsewhere reflect quickly.
   // Guarded by hasLoadedOnce so the initial mount's debounce-driven load
   // isn't immediately stomped by a focus fire that produces an identical
-  // request. Reads keyword from `searchQueryRef` so returning from a pushed
-  // detail screen re-fetches with the *current* search — not the empty value
-  // captured when this callback was first memoized.
+  // request. Reads the ref, not the `hasLoadedOnce` state: with the state in
+  // deps the callback identity changes when the first load completes, and
+  // useFocusEffect re-runs it while still focused — the same request went out
+  // twice on every first entry. Reads keyword from `searchQueryRef` so
+  // returning from a pushed detail screen re-fetches with the *current*
+  // search — not the empty value captured when this callback was first
+  // memoized.
   useFocusEffect(
     useCallback(() => {
-      if (hasLoadedOnce) loadFirstPage(searchQueryRef.current);
-    }, [hasLoadedOnce, loadFirstPage]),
+      if (!hasLoadedOnceRef.current) return;
+      const openedId = openedRecipeIdRef.current;
+      openedRecipeIdRef.current = null;
+      if (openedId !== null && loadedCountRef.current > PAGE_SIZE) {
+        refreshOpenedRow(openedId);
+        return;
+      }
+      loadFirstPage(searchQueryRef.current);
+    }, [loadFirstPage, refreshOpenedRow]),
   );
 
   const handleRefresh = () => loadFirstPage(searchQuery, { refreshing: true });
@@ -299,6 +377,10 @@ export default function ExploreScreen() {
     const original = recipes.find((r) => r.recipeId === recipeId);
     if (!original) return;
 
+    reactSeqRef.current.set(
+      recipeId,
+      (reactSeqRef.current.get(recipeId) ?? 0) + 1,
+    );
     setRecipes((prev) =>
       prev.map((r) => (r.recipeId === recipeId ? applyReaction(r, type) : r)),
     );
@@ -314,6 +396,15 @@ export default function ExploreScreen() {
         variant: "error",
       });
     }
+  };
+
+  const handleCardPress = (recipeId: number) => {
+    // Consumed by the next focus — see `refreshOpenedRow`.
+    openedRecipeIdRef.current = recipeId;
+    router.push({
+      pathname: "/recipe-detail",
+      params: { id: recipeId },
+    } as never);
   };
 
   if (error && !hasLoadedOnce) {
@@ -416,12 +507,7 @@ export default function ExploreScreen() {
             <RecipeListCard
               item={item}
               onReact={handleReact}
-              onPress={() =>
-                router.push({
-                  pathname: "/recipe-detail",
-                  params: { id: item.recipeId },
-                } as never)
-              }
+              onPress={() => handleCardPress(item.recipeId)}
             />
           )}
           contentContainerStyle={styles.listContent}
@@ -487,6 +573,38 @@ export default function ExploreScreen() {
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
                 </Pressable>
+              </View>
+            ) : hasActiveFilters && hasNext ? (
+              // Filters only run over the pages loaded so far. Nothing matched
+              // yet but the server has more pages, so this isn't "검색 결과가
+              // 없어요". onEndReached usually keeps paging by itself here (the
+              // footer spinner toggling re-fires it); the button is the manual
+              // path for when it doesn't. Not toggled with `loadingMore` — it
+              // would flicker once per page — and a press during a load is a
+              // no-op (`loadNextPage` guard). Hidden after a failure: the
+              // footer shows its own retry then.
+              <View style={styles.emptyContainer}>
+                <Ionicons
+                  name="search-outline"
+                  size={48}
+                  color={Colors.outlineVariant}
+                />
+                <Text style={styles.emptyText}>
+                  아직 조건에 맞는 레시피를 찾지 못했어요
+                </Text>
+                {!nextPageFailed && (
+                  <Pressable
+                    onPress={handleRetryNextPage}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.retryBtn,
+                      pressed && { opacity: 0.6 },
+                    ]}
+                  >
+                    <Text style={styles.retryText}>더 찾아보기</Text>
+                  </Pressable>
+                )}
               </View>
             ) : (
               <View style={styles.emptyContainer}>

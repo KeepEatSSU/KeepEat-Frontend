@@ -144,12 +144,14 @@ export default function RecipeScreen() {
 
   // Re-fetch on every focus so reactions/deletes done elsewhere reflect.
   // Silent after the first load so the user doesn't see the full spinner
-  // when switching tabs back.
+  // when switching tabs back. Reads the ref, not the `hasLoadedOnce` state:
+  // with the state in deps the callback identity changes when the first load
+  // completes, and useFocusEffect re-runs it while still focused — the same
+  // request went out twice on every first entry.
   useFocusEffect(
     useCallback(() => {
-      fetchRecipes({ silent: hasLoadedOnce });
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hasLoadedOnce]),
+      fetchRecipes({ silent: hasLoadedOnceRef.current });
+    }, [fetchRecipes]),
   );
 
   const handleRefresh = async () => {
@@ -529,6 +531,7 @@ export default function RecipeScreen() {
                   onReact={handleReact}
                   onPress={() => handleCardPress(item.recipeId)}
                   onLongPress={() => handleCardLongPress(item.recipeId)}
+                  selected={selectionMode ? isSelected : undefined}
                 />
                 {selectionMode && (
                   <View
@@ -611,8 +614,13 @@ export default function RecipeScreen() {
         confirmLabel="삭제하기"
         cancelLabel="취소"
         destructive
+        confirmLoading={deleting}
         onConfirm={handleBulkDelete}
         onCancel={() => !deleting && setBulkDeleteModalVisible(false)}
+        // Android back closes the modal only (selection stays). Ignored by
+        // ConfirmModal while `confirmLoading` — a delete in flight can't be
+        // dismissed.
+        onRequestClose={() => setBulkDeleteModalVisible(false)}
       />
 
       <InfoModal

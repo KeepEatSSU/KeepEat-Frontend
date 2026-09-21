@@ -44,18 +44,31 @@ interface Props {
   onPress: () => void;
   onReact: (recipeId: number, type: ReactionType) => void;
   onLongPress?: () => void;
+  /** 선택 모드에서의 선택 여부(스크린 리더 상태용). 선택 모드가 아니면 생략. */
+  selected?: boolean;
 }
 
-export function RecipeListCard({ item, onPress, onReact, onLongPress }: Props) {
+export function RecipeListCard({
+  item,
+  onPress,
+  onReact,
+  onLongPress,
+  selected,
+}: Props) {
   const liked = item.myReaction === "LIKE";
   const disliked = item.myReaction === "DISLIKE";
 
   return (
+    // 카드 루트에는 accessibilityLabel을 달지 않는다 — 라벨이 없으면 안쪽 텍스트
+    // (제목·메타·아래 반응 버튼 라벨)가 그대로 읽히고, e2e의 텍스트 셀렉터도
+    // 가려지지 않는다.
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={onLongPress ? 320 : undefined}
       testID="recipe-list.card"
+      accessibilityRole="button"
+      accessibilityState={selected === undefined ? undefined : { selected }}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
     >
       <Text style={styles.cardTitle} numberOfLines={2}>
@@ -96,6 +109,10 @@ export function RecipeListCard({ item, onPress, onReact, onLongPress }: Props) {
           <Pressable
             onPress={() => onReact(item.recipeId, "LIKE")}
             hitSlop={8}
+            testID="recipe-list.like-button"
+            accessibilityRole="button"
+            accessibilityLabel={`좋아요 ${item.likeCount}개`}
+            accessibilityState={{ selected: liked }}
             style={({ pressed }) => [
               styles.reactionBtn,
               pressed && { opacity: 0.6 },
@@ -118,6 +135,10 @@ export function RecipeListCard({ item, onPress, onReact, onLongPress }: Props) {
           <Pressable
             onPress={() => onReact(item.recipeId, "DISLIKE")}
             hitSlop={8}
+            testID="recipe-list.dislike-button"
+            accessibilityRole="button"
+            accessibilityLabel={`싫어요 ${item.dislikeCount}개`}
+            accessibilityState={{ selected: disliked }}
             style={({ pressed }) => [
               styles.reactionBtn,
               pressed && { opacity: 0.6 },
