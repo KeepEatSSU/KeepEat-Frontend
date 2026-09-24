@@ -27,7 +27,7 @@ import {
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { useToast } from "@/components/Toast";
-import { getErrorMessage } from "@/services/api";
+import { getErrorCode, getErrorMessage, getErrorStatus } from "@/services/api";
 import { completeCooking, getRecipeDetail } from "@/services/recipes";
 import {
   deleteUserIngredients,
@@ -51,6 +51,16 @@ const STORAGE_CHIP: Record<
   냉동: { bg: "#E0F2FE", text: "#0369A1", label: "냉동" },
   실온: { bg: "#F5F5F4", text: "#44403C", label: "실온" },
 };
+
+// 실측(BE-RCP-5): 일괄 삭제는 all-or-nothing. 이미 지워진 id 가 하나라도 섞이면
+// 404 + code USER_INGREDIENT_NOT_FOUND 로 전체가 실패하고 나머지도 지워지지
+// 않는다. 이 에러만 "목록을 좁혀 다시 보내는" 복구 대상이다.
+function isStaleIngredientError(error: unknown): boolean {
+  return (
+    getErrorStatus(error) === 404 &&
+    getErrorCode(error) === "USER_INGREDIENT_NOT_FOUND"
+  );
+}
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -160,6 +170,33 @@ export default function CookingCompleteScreen() {
     });
   };
 
+  // 일괄 삭제가 404 USER_INGREDIENT_NOT_FOUND 로 실패했을 때: by-recipe 로 현재
+  // 존재하는 id 만 남겨 목록·선택을 갱신하고, 남은 id 를 한 번 더 보낸다.
+  // 재조회 실패, 좁혀지지 않음(서버가 여전히 전부 있다고 함 — 다시 보내도 같은
+  // 404), 재전송 실패는 false 를 돌려 호출부가 기존 실패 토스트로 처리한다.
+  // 남은 id 가 없으면 지울 것이 없으므로 true.
+  const deleteWithoutStaleIds = async (ids: number[]): Promise<boolean> => {
+    let owned: OwnedRecipeIngredientDto[];
+    try {
+      owned = await getOwnedIngredientsByRecipe(recipeId);
+    } catch {
+      return false;
+    }
+    const existing = new Set(owned.map((o) => o.id));
+    const remaining = ids.filter((itemId) => existing.has(itemId));
+    if (remaining.length === ids.length) return false;
+    setIngredients(owned);
+    setOwnedLoadFailed(false);
+    setSelectedIds(new Set(remaining));
+    if (remaining.length === 0) return true;
+    try {
+      await deleteUserIngredients(remaining);
+    } catch {
+      return false;
+    }
+    return true;
+  };
+
   const handleComplete = () =>
     submitGuardRef.current(async () => {
       if (submitting) return;
@@ -189,24 +226,40 @@ export default function CookingCompleteScreen() {
       //    실패 시에도 화면에 머문다 — 다시 누르거나, 선택을 풀고 재료 없이
       //    완료하거나, 헤더 X로 나갈 수 있다.
       const deleteIds = Array.from(selectedIds);
+      let excludedStale = false;
       if (deleteIds.length > 0) {
         try {
           await deleteUserIngredients(deleteIds);
         } catch (e) {
-          showTopToast({
-            message: getErrorMessage(
-              e,
-              "재료 삭제에 실패했어요. 다시 시도해 주세요",
-            ),
-            variant: "error",
-          });
-          setSubmitting(false);
-          return;
+          // 이미 없는 id 가 섞인 404 만 목록을 좁혀 한 번 더 시도한다. 그 밖의
+          // 실패(네트워크·5xx 등)는 기존대로 같은 선택을 다시 누르면 재시도.
+          const recovered = isStaleIngredientError(e)
+            ? await deleteWithoutStaleIds(deleteIds)
+            : false;
+          if (!recovered) {
+            showTopToast({
+              message: getErrorMessage(
+                e,
+                "재료 삭제에 실패했어요. 다시 시도해 주세요",
+              ),
+              variant: "error",
+            });
+            setSubmitting(false);
+            return;
+          }
+          excludedStale = true;
         }
       }
 
       // 요청 도중 화면을 떠났다면 토스트/홈 리셋을 뒤늦게 실행하지 않는다.
       if (unmountedRef.current) return;
+
+      if (excludedStale) {
+        showTopToast({
+          message: "이미 없는 재료는 제외했어요",
+          variant: "info",
+        });
+      }
 
       // 3) Tail-end UX — 실제로 모두 성공했을 때만: confetti + toast + reset
       //    to tabs. submitting은 true로 둬서 전환 대기 중 재제출을 막는다.
@@ -274,7 +327,7 @@ export default function CookingCompleteScreen() {
           <Text style={styles.heroTitle}>
             고생하셨어요!
           </Text>
-          <Text style={styles.heroSubtitle}>{title} 완성입니다</Text>
+          <Text style={styles.heroSubtitle}>{title} 완성이에요</Text>
         </View>
 
         {/* ── Section Label ── */}
@@ -282,7 +335,7 @@ export default function CookingCompleteScreen() {
           냉장고에서 이제 지워야 할 재료가 있나요?
         </Text>
         <Text style={styles.sectionHint}>
-          선택한 재료는 냉장고에서 비워집니다
+          선택한 재료는 냉장고에서 비워져요
         </Text>
 
         {/* ── Toggle Cards ──

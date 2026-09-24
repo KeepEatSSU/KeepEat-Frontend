@@ -287,6 +287,7 @@ export default function CookingReadyScreen() {
             } as never)
           }
           accessibilityRole="button"
+          accessibilityLabel="바로 요리하러 가기"
           style={({ pressed }) => [
             styles.ctaButton,
             pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
@@ -301,7 +302,7 @@ export default function CookingReadyScreen() {
       <ConfirmModal
         visible={exitModalVisible}
         title="요리 중단"
-        subtitle="요리를 중단하고 나가시겠습니까?"
+        subtitle="요리를 중단하고 나갈까요?"
         confirmLabel="나가기"
         cancelLabel="계속하기"
         destructive

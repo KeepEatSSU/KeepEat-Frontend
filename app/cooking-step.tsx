@@ -78,6 +78,14 @@ function parseInstruction(text: string): TextSegment[] {
   return segments;
 }
 
+/** 지시문의 첫 시간 표현(초). 시간 표현이 없거나 모두 0초면 0. */
+function getFirstTimerSeconds(text: string): number {
+  const first = parseInstruction(text).find(
+    (seg) => seg.type === "time" && (seg.seconds ?? 0) > 0,
+  );
+  return first?.seconds ?? 0;
+}
+
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -284,6 +292,23 @@ export default function CookingStepScreen() {
     router.replace("/(tabs)");
   };
 
+  // '요리 중단' 확정 — 레시피 상세까지 한 번에 돌아간다. 스택은
+  // recipe-detail → cooking-ready → cooking-step 이라 back() 한 번으로는
+  // cooking-ready 에 멈춰 거기서 또 중단 확인을 거쳐야 했다. dismissTo 는 스택을
+  // 내려가며 recipe-detail 을 찾아 그 위를 모두 pop 하고, 없으면 현재 화면을
+  // 상세로 교체한다(expo-router 6). 뒤 스택이 아예 없으면(딥링크 등) 다른
+  // 화면과 같이 탭으로 보낸다. recipe-detail 은 `id` param 만 읽는다.
+  const handleExitToRecipe = () => {
+    if (!router.canGoBack()) {
+      router.replace("/(tabs)");
+      return;
+    }
+    router.dismissTo({
+      pathname: "/recipe-detail",
+      params: { id: String(recipeId) },
+    });
+  };
+
   const steps = useMemo(
     () =>
       Array.isArray(recipe?.instructions)
@@ -304,11 +329,18 @@ export default function CookingStepScreen() {
     [currentStep],
   );
 
-  // Reset timer when step changes or when step has no timer
+  // 단계 진입 시 지시문의 첫 시간 표현(예: "2분")을 정지 상태로 미리 채워
+  // 재생 버튼이 바로 동작하게 한다. 시간 표현이 없는 단계는 0. 단계 이동은
+  // goNext/goPrev 가 먼저 setTime(0)으로 endAt 을 비우고, 그 뒤 이 effect 가
+  // 새 단계의 값을 채우는 순서다. 칩 탭(handleTimeTap)은 기존대로 즉시 시작.
+  const initialTimerSeconds = useMemo(
+    () => getFirstTimerSeconds(currentStep),
+    [currentStep],
+  );
   const { setTime: resetTimer } = timer;
   useEffect(() => {
-    if (!hasTimer) resetTimer(0);
-  }, [stepIndex, hasTimer, resetTimer]);
+    resetTimer(initialTimerSeconds);
+  }, [stepIndex, initialTimerSeconds, resetTimer]);
 
   // 조리 중에는 화면이 꺼지지 않게 유지. useKeepAwake 훅은 Android에서
   // activity가 없을 때 unhandled rejection을 내는 사례가 있어 직접 호출 + catch.
@@ -431,8 +463,10 @@ export default function CookingStepScreen() {
       </View>
 
       {/* ── Main Content ──
-          긴 지시문/큰 글꼴/작은 화면에서도 잘리지 않게 스크롤. 짧은 단계는
-          contentContainer의 flexGrow + center로 기존처럼 중앙 정렬된다.
+          긴 지시문/큰 글꼴/작은 화면에서도 잘리지 않게 스크롤. 지시문 카드는
+          단계 카운터 바로 아래 고정 위치에 두고(타이머 유무와 무관하게 같은
+          자리), 타이머 블록만 남는 공간(flexGrow)에서 세로 중앙 정렬한다.
+          타이머 없는 단계에서 카드가 화면 중간에 떠 보이지 않게 한 배치다.
           key로 단계마다 새로 마운트해 이전 단계의 스크롤 위치가 남지 않게 한다.
           내용이 화면에 다 들어오는 단계는 iOS에서도 끌리지 않게 bounce를 끈다. */}
       <ScrollView
@@ -452,7 +486,7 @@ export default function CookingStepScreen() {
         </View>
 
         {hasTimer ? (
-          <>
+          <View style={styles.timerSection}>
             {/* Timer Display */}
             <View style={styles.timerArea}>
               <Text style={styles.timerLabel}>남은 시간</Text>
@@ -518,7 +552,7 @@ export default function CookingStepScreen() {
             <Text style={styles.timerAdjustText}>+10초</Text>
           </Pressable>
         </View>
-          </>
+          </View>
         ) : null}
       </ScrollView>
 
@@ -531,6 +565,7 @@ export default function CookingStepScreen() {
           onPress={goPrev}
           disabled={isFirst}
           accessibilityRole="button"
+          accessibilityLabel="이전 단계"
           testID="cooking-step.prev-button"
           style={({ pressed }) => [
             styles.navBtn,
@@ -557,6 +592,7 @@ export default function CookingStepScreen() {
         <Pressable
           onPress={goNext}
           accessibilityRole="button"
+          accessibilityLabel={isLast ? "요리 완료" : "다음 단계"}
           testID={
             isLast ? "cooking-step.complete-button" : "cooking-step.next-button"
           }
@@ -583,13 +619,13 @@ export default function CookingStepScreen() {
       <ConfirmModal
         visible={exitModalVisible}
         title="요리 중단"
-        subtitle="요리를 중단하고 나가시겠습니까?"
+        subtitle="요리를 중단하고 나갈까요?"
         confirmLabel="나가기"
         cancelLabel="계속하기"
         destructive
         onConfirm={() => {
           setExitModalVisible(false);
-          handleBack();
+          handleExitToRecipe();
         }}
         onCancel={() => setExitModalVisible(false)}
         onRequestClose={() => setExitModalVisible(false)}
@@ -660,8 +696,8 @@ const styles = StyleSheet.create({
   contentArea: {
     flexGrow: 1,
     paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.sm,
     paddingBottom: 112,
-    justifyContent: "center",
   },
 
   // Glass card
@@ -701,7 +737,12 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
   },
 
-  // Timer
+  // Timer — 카드 아래 남는 공간에서 세로 중앙. 내용이 넘치면 flexGrow는 0이
+  // 되고 ScrollView가 스크롤한다.
+  timerSection: {
+    flexGrow: 1,
+    justifyContent: "center",
+  },
   timerArea: {
     alignItems: "center",
     marginBottom: Spacing.lg,
