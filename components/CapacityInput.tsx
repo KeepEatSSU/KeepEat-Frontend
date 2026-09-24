@@ -39,6 +39,13 @@ interface CapacityInputProps {
 
 const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
+// 서버는 수량을 검증하지 않는다(실측 BE-ING-2: 1e9·0·음수 모두 201). 프론트
+// 상한은 정수부 6자리(999,999) — 타이핑·붙여넣기는 이 위로 받지 않고 inline
+// 으로 알리며, ± 버튼은 여기서 멈춘다. 0 이하는 호출부 검증 규칙이 막는다.
+const MAX_QUANTITY_DIGITS = 6;
+const MAX_QUANTITY = 10 ** MAX_QUANTITY_DIGITS - 1;
+const LIMIT_HINT = `수량은 ${MAX_QUANTITY_DIGITS}자리까지 입력할 수 있어요`;
+
 export function CapacityInput({
   value,
   unit,
@@ -53,6 +60,9 @@ export function CapacityInput({
   const inputRef = useRef<TextInput>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value != null ? String(value) : "");
+  // 상한 초과 입력을 막았거나 초과 값을 되돌렸을 때 true — 다음 유효
+  // 입력·유효 커밋·± 에서 내린다.
+  const [limitHit, setLimitHit] = useState(false);
 
   useEffect(() => {
     if (!editing) setDraft(value != null ? String(value) : "");
@@ -78,11 +88,28 @@ export function CapacityInput({
   const commitDraft = () => {
     setEditing(false);
     const parsed = parseInt(draft, 10);
-    if (!isNaN(parsed) && parsed >= min) {
+    if (!isNaN(parsed) && parsed >= min && parsed <= MAX_QUANTITY) {
+      setLimitHit(false);
       onValueChange(parsed);
     } else {
+      // 상한 초과로 되돌릴 때는 안내를 남겨 값이 사라진 이유를 보여준다
+      // (다른 클라이언트로 저장된 초과 행을 덜 지우고 blur 한 경우). NaN·
+      // min 미만은 기존대로 조용히 되돌린다.
+      setLimitHit(!isNaN(parsed) && parsed > MAX_QUANTITY);
       setDraft(value != null ? String(value) : "");
     }
+  };
+
+  // 커밋과 같은 해석(parseInt: 앞쪽 정수부)으로 상한을 본다. 상태를 바꾸지
+  // 않으면 RN 이 controlled value 로 네이티브 텍스트를 되돌린다. 이미 상한을
+  // 넘긴 값(다른 클라이언트로 저장된 행)을 지워서 줄이는 편집은 막지 않는다.
+  const handleChangeText = (text: string) => {
+    if (parseInt(text, 10) > MAX_QUANTITY && text.length >= draft.length) {
+      setLimitHit(true);
+      return;
+    }
+    setLimitHit(false);
+    setDraft(text);
   };
 
   // 입력 중(포커스 유지)에는 화면에 보이는 draft 가 기준값 — 옛 value 로
@@ -93,12 +120,17 @@ export function CapacityInput({
 
   const tapAdjust = (direction: 1 | -1) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const next = Math.max(min, current + direction * step);
+    const next = Math.min(
+      MAX_QUANTITY,
+      Math.max(min, current + direction * step),
+    );
     if (editing) setDraft(String(next));
+    setLimitHit(false);
     onValueChange(next);
   };
 
   const isMin = current <= min;
+  const isMax = current >= MAX_QUANTITY;
 
   return (
     <View style={styles.container}>
@@ -143,7 +175,7 @@ export function CapacityInput({
               setDraft(value != null ? String(value) : "");
             }}
             onBlur={commitDraft}
-            onChangeText={setDraft}
+            onChangeText={handleChangeText}
             onSubmitEditing={commitDraft}
             keyboardType="numeric"
             returnKeyType="done"
@@ -189,13 +221,16 @@ export function CapacityInput({
         </View>
 
         <Pressable
-          onPress={() => tapAdjust(1)}
+          onPress={() => !isMax && tapAdjust(1)}
           hitSlop={HIT_SLOP}
+          disabled={isMax}
           accessibilityRole="button"
           accessibilityLabel={`${step}${unit} 늘리기`}
+          accessibilityState={{ disabled: isMax }}
           style={({ pressed }) => [
             styles.sideBtn,
-            pressed && styles.sideBtnPressed,
+            isMax && styles.sideBtnDisabled,
+            pressed && !isMax && styles.sideBtnPressed,
           ]}
         >
           <Text
@@ -213,6 +248,16 @@ export function CapacityInput({
           />
         </Pressable>
       </View>
+      {/* 상한 초과 입력을 막았을 때의 inline 안내 — 호출부의 오류 행
+          (IngredientEditCard.errorRow)과 같은 모양 */}
+      {limitHit && (
+        <View style={styles.hintRow}>
+          <Ionicons name="information-circle" size={14} color={Colors.error} />
+          <Text style={styles.hintText} accessibilityLiveRegion="polite">
+            {LIMIT_HINT}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -297,5 +342,17 @@ const styles = StyleSheet.create({
     fontSize: FontSize.titleSm,
     fontWeight: FontWeight.bold,
     color: Colors.primary,
+  },
+  hintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    marginTop: Spacing.xs,
+  },
+  hintText: {
+    fontSize: FontSize.labelSm,
+    fontWeight: FontWeight.medium,
+    color: Colors.error,
   },
 });

@@ -6,6 +6,11 @@
 // 저장할 수 있었다. 지금은 서버 원문을 purchaseDateISO 로 함께 넘긴다 — 이
 // 필드가 빠지면 상세가 조용히 추정 폴백으로 돌아가므로 여기서 고정한다.
 //
+// 2026-09-24 데모 실측(docs/quality/backend-contract-probe-2026-09-24.md
+// BE-ING-6): 커스텀 행은 name/categoryName/subCategoryName 이 null 이고,
+// quantity/unit 은 등록 시 생략하면 null 로 돌아온다. 매퍼가 `${null}` 로
+// "null" 을 카드에 찍던 회귀를 여기서 막는다.
+//
 // snapshot 인자를 생략해 번들 seed 마스터로 카테고리를 정규화한다(네트워크 없음).
 
 import test from "node:test";
@@ -73,4 +78,44 @@ test("커스텀 항목은 customName 이 표시 이름과 별명 양쪽에 들�
   assert.equal(mapped.nickname, "엄마표 김치");
   assert.equal(mapped.ingredientId, null);
   assert.equal(mapped.isCustom, true);
+});
+
+test("수량이 null 이면 빈 값, 단위만 null 이면 숫자만 (실측 BE-ING-6: 'null' 문자열 금지)", () => {
+  assert.equal(
+    mapIngredientFromApi(dto({ quantity: null, unit: null })).quantity,
+    "",
+  );
+  assert.equal(mapIngredientFromApi(dto({ quantity: null })).quantity, "");
+  assert.equal(mapIngredientFromApi(dto({ unit: null })).quantity, "2");
+  // 서버는 0 도 그대로 저장한다 — 0 은 "없음"이 아니라 값이다.
+  assert.equal(mapIngredientFromApi(dto({ quantity: 0 })).quantity, "0개");
+});
+
+test("커스텀 행: name/categoryName/subCategoryName 이 null 이어도 customName 으로 표시한다", () => {
+  const mapped = mapIngredientFromApi(
+    dto({
+      ingredientId: null,
+      isCustom: true,
+      name: null,
+      categoryName: null,
+      subCategoryName: null,
+      customName: "엄마표 김치",
+      quantity: null,
+      unit: null,
+    }),
+  );
+  assert.equal(mapped.name, "엄마표 김치");
+  assert.equal(mapped.nickname, "엄마표 김치");
+  assert.equal(mapped.category, "");
+  assert.equal(mapped.quantity, "");
+  assert.equal(mapped.isCustom, true);
+});
+
+test("마스터 행: customName 이 null 이면 별명은 빈 문자열, subCategoryName 이 null 이면 categoryName 으로 정규화", () => {
+  const mapped = mapIngredientFromApi(
+    dto({ customName: null, subCategoryName: null, categoryName: "채소" }),
+  );
+  assert.equal(mapped.name, "양파");
+  assert.equal(mapped.nickname, "");
+  assert.equal(mapped.category, "채소");
 });

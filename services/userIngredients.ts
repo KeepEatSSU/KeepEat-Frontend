@@ -39,21 +39,34 @@ import {
 
 export { mapStorageTypeFromApi, mapStorageTypeToApi };
 
-// ─── Backend DTOs (kept private to this module) ──────────────────────────────
+// ─── Backend DTOs ────────────────────────────────────────────────────────────
+// 요청 DTO 는 이 모듈 밖에서 만들지 않는다. 응답 DTO(UserIngredientResponse)는
+// by-recipe 호출부가 그대로 받아 쓰므로 export 한다.
 
-interface UserIngredientResponse {
+/**
+ * 목록·검색·등록·수정·by-recipe 응답이 공유하는 행 DTO.
+ *
+ * 2026-09-24 데모 실측(docs/quality/backend-contract-probe-2026-09-24.md
+ * BE-ING-6): 커스텀("내 재료") 행은 `name`/`categoryName`/`subCategoryName` 이
+ * null 이고 표시명은 `customName` 에 온다. `quantity`/`unit` 은 등록 시
+ * 생략하면 null 로 저장·반환된다(다른 클라이언트·Swagger 로 만든 행). 날짜는
+ * 항상 `YYYY-MM-DD`.
+ */
+export interface UserIngredientResponse {
   id: number;
   /** Master ingredient ID — null/absent for custom ("내 재료") items. */
   ingredientId?: number | null;
   /** True when this row was added outside the master catalog. */
   isCustom?: boolean;
-  name: string;
-  customName?: string;
-  categoryName: string;
-  subCategoryName?: string;
+  /** 마스터 표시명. 커스텀 행은 null. */
+  name: string | null;
+  customName?: string | null;
+  categoryName: string | null;
+  subCategoryName?: string | null;
   storageType: ApiStorageType;
-  quantity: number;
-  unit: string;
+  /** 서버는 상한·하한·소수를 검증하지 않고 그대로 저장한다(BE-ING-2). */
+  quantity: number | null;
+  unit: string | null;
   purchaseDate: string; // YYYY-MM-DD
   expiryDate: string;   // YYYY-MM-DD
   daysLeft: number;
@@ -140,7 +153,7 @@ function getCategoryLookups(snapshot?: ResolvedSnapshot): {
 }
 
 export function categoryFromApi(
-  apiName: string | undefined,
+  apiName: string | null | undefined,
   snapshot?: ResolvedSnapshot,
 ): string {
   if (!apiName) return "";
@@ -162,9 +175,15 @@ export function mapIngredientFromApi(
   dto: UserIngredientResponse,
   snapshot?: ResolvedSnapshot,
 ): Ingredient {
-  const quantityDisplay = dto.unit
-    ? `${dto.quantity}${dto.unit}`
-    : `${dto.quantity}`;
+  // quantity/unit 은 null 로 올 수 있다(실측 BE-ING-6) — `${null}` 이 카드에
+  // "null" 로 찍히지 않게 수량이 없으면 빈 값, 단위만 없으면 숫자만 보여준다.
+  // 상세(deriveInit)는 빈 값을 수량 0 + 기본 단위로 복원한다.
+  const quantityDisplay =
+    dto.quantity == null
+      ? ""
+      : dto.unit
+        ? `${dto.quantity}${dto.unit}`
+        : `${dto.quantity}`;
 
   // Normalize whatever the backend returns (category or sub-category name)
   // into one of the 10 master categories. See `categoryFromApi`.
@@ -189,7 +208,7 @@ export function mapIngredientFromApi(
   return {
     id: String(dto.id),
     category: canonical,
-    name: isCustomRow ? customName : dto.name,
+    name: isCustomRow ? customName : (dto.name ?? customName),
     nickname: customName,
     storageType: mapStorageTypeFromApi(dto.storageType),
     quantity: quantityDisplay,
@@ -363,25 +382,16 @@ export async function deleteUserIngredients(ids: number[]): Promise<void> {
  * 보유 식재료 중 특정 레시피의 재료와 매칭되는 항목 (서버측 계산).
  * GET /api/v1/user-ingredients/by-recipe/{recipeId} — 204 → 빈 배열.
  *
- * cooking-complete의 "다 쓴 재료 삭제" 카드가 표시할 정보를 한 번에
- * 받아오기 위해 모든 보조 필드를 포함. 백엔드가 일부 필드를 누락해도
- * 화면이 작동하도록 name/id 외에는 옵셔널.
+ * 실측(BE-RCP-6): 응답은 축약형이 아니라 목록과 같은 `UserIngredientResponse`
+ * 전체이고, 같은 마스터의 중복 행을 전부 나열한다(양파 7행이면 7행). 매칭은
+ * 마스터 `ingredientId` 기준이라 커스텀 행(isCustom=true)은 이름이 같아도
+ * 포함되지 않는다 — 그래서 이 응답의 `name` 은 항상 마스터 표시명이고,
+ * 호출부(recipe-detail·cooking-ready)는 이를 레시피 재료 이름과 대조한다.
+ * 그 관찰을 타입으로 좁혀 둔다(`name: string`).
  */
-export interface OwnedRecipeIngredientDto {
-  /** user-ingredient row id — 삭제 키. 백엔드가 항상 제공. */
-  id: number;
+export type OwnedRecipeIngredientDto = UserIngredientResponse & {
   name: string;
-  /** 사용자 별명("customName"). 마스터 항목의 사용자 별명 + 커스텀 항목의
-   *  표시 이름 둘 다 이 필드로 들어온다. */
-  customName?: string;
-  storageType?: "실온" | "냉장" | "냉동";
-  /** "YYYY-MM-DD" 구매일. */
-  purchaseDate?: string;
-  /** 양수 = 남은 일자, 0 = 오늘, 음수 = 지남. */
-  daysLeft?: number;
-  /** "내 재료"(마스터 외 사용자 직접 추가) 여부. */
-  isCustom?: boolean;
-}
+};
 
 export async function getOwnedIngredientsByRecipe(
   recipeId: number,

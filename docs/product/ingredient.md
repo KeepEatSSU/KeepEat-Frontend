@@ -46,12 +46,16 @@
 
 확인된 매핑 규칙:
 
-- API의 `quantity`와 `unit`은 프론트 `Ingredient.quantity` 문자열로 합쳐 표시한다.
+- API의 `quantity`와 `unit`은 프론트 `Ingredient.quantity` 문자열로 합쳐 표시한다. 둘 다 nullable이다(2026-09-24 데모 실측 [BE-ING-6](../quality/backend-contract-probe-2026-09-24.md#be-ing-6): 등록 시 생략하면 서버가 `null`로 저장·반환). `quantity`가 `null`이면 빈 문자열, `unit`만 `null`이면 숫자만 표시한다 — `"null"` 문자열을 만들지 않는다. 상세(`deriveInit`)는 빈 문자열을 수량 0 + 기본 단위 `g`로 복원한다. 회귀 테스트: `scripts/test/user-ingredients-mapping.test.mjs`.
+- 커스텀 행은 `name`/`categoryName`/`subCategoryName`이 `null`이고 표시명은 `customName`에 온다(실측). 매퍼는 `customName`을 `name`/`nickname` 양쪽에 넣고 카테고리는 빈 문자열("전체"에만 노출)로 둔다. 마스터 행의 `customName`은 별명이며 `null`이면 빈 별명이다.
 - API의 `purchaseDate`는 `MM.DD` 표시 문자열(`Ingredient.purchaseDate`)로 변환하고, 서버 원문은 선택 필드 `Ingredient.purchaseDateISO`에 그대로 함께 싣는다(형식 검증은 소비처 몫). 회귀 테스트: `scripts/test/user-ingredients-mapping.test.mjs`.
 - API의 `expiryDate`는 `Date`로 파싱한다.
 - 커스텀 식재료는 `ingredientId: null`과 `customName`을 사용한다.
 - 등록 요청은 `{ items: [...] }` 형태로 감싼다.
+- 등록 요청의 `expiryDate`는 앱이 항상 보낸다(사용자가 고른 값 또는 보관 옵션 평균으로 자동 계산된 값). 서버 기본값은 이와 다르다 — 마스터 항목에서 `expiryDate`를 생략하면 서버가 `purchaseDate` + 해당 보관옵션 `maxDays`로 채우고(실측: 양파 냉장 +60일, 우유 냉장 +7일, 우유 냉동 +120일), 커스텀 항목은 생략 시 400 `INVALID_INPUT`이다. 프론트의 구매일 +7일 폴백은 소비기한이 비어 있을 때만 타는 프론트 안전망이라 서버 기본값과 같지 않다. 마스터 항목만 `expiryDate`를 생략해 서버 기본값에 맡기는 방안은 제품 결정 전까지 기록만 한다.
 - 벌크 삭제는 axios `DELETE`의 `data: { ids }` body를 사용한다.
+- `GET /api/v1/user-ingredients/by-recipe/{recipeId}` 응답은 축약형이 아니라 목록과 같은 `UserIngredientResponse` 전체 행이다(실측 [BE-RCP-6](../quality/backend-contract-probe-2026-09-24.md#be-rcp-6)). 매칭은 마스터 `ingredientId` 기준이라 커스텀 행은 이름이 같아도 포함되지 않고, 같은 마스터의 중복 행은 전부 나열된다. 코드의 `OwnedRecipeIngredientDto`는 이 DTO의 별칭이다(`name`은 마스터 표시명이라 non-null로 좁힘 — 호출부 `recipe-detail`·`cooking-ready`가 레시피 재료 이름과 대조한다).
+- 서버는 수량을 검증하지 않는다(실측 [BE-ING-2](../quality/backend-contract-probe-2026-09-24.md#be-ing-2): 0·음수·1e9 모두 201). 프론트는 0 이하를 `utils/ingredientEntryRules.ts`에서, 상한은 `components/CapacityInput.tsx`에서 정수부 6자리(999,999)로 막는다 — 초과 타이핑·붙여넣기는 받지 않고 필드 아래 inline 안내("수량은 6자리까지 입력할 수 있어요")를 띄우며, `+` 버튼은 상한에서 멈추고 비활성이 된다. 이미 상한을 넘겨 저장된 행(다른 클라이언트)은 지워서 줄이는 편집만 허용하고, 커밋 시 상한 초과 값은 `min` 미만과 같이 기존 값으로 되돌리되 같은 inline 안내를 남긴다(`-` 버튼은 그런 행을 999,999로 한 번에 내린다). 호출부 시그니처는 그대로다. 냉장고 카드는 수량을 표시하지 않으므로 `Ingredient.quantity` 문자열의 소비처는 상세 `deriveInit`뿐이다.
 
 ## 마스터 카탈로그
 
@@ -100,7 +104,7 @@
   - `id` 없는 진입(딥링크 등) 또는 목록에 없는 id(이미 삭제됨): "식재료를 찾을 수 없어요" `ErrorScreen`. 재시도해도 소용없으므로 retry 버튼은 없다.
 - 헤더의 식재료 이름은 읽기 전용이다. 수정 API가 master `ingredientId` 변경을 지원하지 않아 식재료 종류는 상세에서 바꿀 수 없다(바꾸려면 삭제 후 재등록). 지원되기 전까지 선택 UI(chevron/피커)를 두지 않는다.
 - 구매일 복원(`deriveInit`): mapper가 함께 넘겨주는 서버 원문 `purchaseDateISO`가 `YYYY-MM-DD` 형식이고 달력에 있는 날짜면 그 연도·월·일을 그대로 쓴다(1년 넘게 보관한 항목도 정확히 복원). 원문이 없거나 형식이 다를 때만 표시용 `"MM.DD"`(연도 없음)로 추정한다: 올해로 복원하되, 그 날짜가 오늘보다 미래면 작년 구매로 본다. 빠른 소비기한 칩과 만료일 없는 항목의 fallback(구매일 + 14일)도 이 복원된 구매일을 기준으로 한다.
-  - 알려진 한계: 서버에 미래 구매일이 저장된 행(등록 플로우에는 구매일 상한이 없다 → 아래 TODO)은 이제 추정 없이 그 미래 날짜 그대로 보인다. 값이 달력 상한(오늘)보다 뒤인 상태로 열리지만, 구매일을 건드리기 전에는 dirty가 아니라 서버 값은 그대로다. 이때 달력 표시가 어떻게 보이는지는 실기 확인 필요.
+  - 알려진 한계: 서버에 미래 구매일이 저장된 행(구매일 상한이 생기기 전에 등록됐거나 다른 클라이언트로 저장된 행 — 서버는 날짜 관계를 검증하지 않는다)은 이제 추정 없이 그 미래 날짜 그대로 보인다. 값이 달력 상한(오늘)보다 뒤인 상태로 열리지만, 구매일을 건드리기 전에는 dirty가 아니라 서버 값은 그대로다. 이때 달력 표시가 어떻게 보이는지는 실기 확인 필요.
 - 구매일은 오늘까지만 고를 수 있다(달력 `maximumDate` + 빠른 이동 `+1일/+7일` 결과도 오늘로 자름). 소비기한이 구매일보다 앞서는 입력은 막지 않는다(정책 확인 필요).
 - 저장 검증은 등록 플로우와 같은 규칙·문구(`utils/ingredientEntryRules.ts`의 `getIngredientDraftFieldErrors`)를 쓰되 **사용자가 손댄 필드에만** 적용한다. 과거에 수량 0/미입력으로 저장된 행도 다른 필드는 고칠 수 있어야 하기 때문이다.
   - 수량을 바꿨는데 0 이하이면 inline 오류 + "수정 완료" 비활성.
@@ -121,16 +125,15 @@
 - 이름, 수량, 보관 위치가 비어 있으면 확인 버튼을 막는다.
 - non-custom draft는 `ingredientId`가 필요하다.
 - `mapIngredientToCreateRequest()`가 등록 요청 DTO를 만든다.
-- 만료일이 비어 있으면 구매일 + 7일 fallback을 사용한다.
+- 만료일이 비어 있으면 구매일 + 7일 fallback을 사용한다(프론트 안전망. 서버 기본값은 보관옵션 `maxDays`로 다르다 — "API와 매핑" 참고).
+- 화면 단위 구매일 picker는 상세와 같이 오늘까지만 고를 수 있다(`maximumDate` + 빠른 이동 결과 자르기).
 
 ## TODO / 확인 필요
 
-- 백엔드의 정확한 `UserIngredientResponse` 최신 DTO와 필수/선택 필드.
 - 같은 식재료 중복 등록 허용 여부와 병합 정책.
 - 커스텀 식재료가 레시피 추천에 사용되지 않는다는 주석의 현재 백엔드 정책 확인.
-- 유통기한 fallback `+7일`이 제품 정책인지 임시 안전망인지 확인.
+- 소비기한 폴백 `+7일`은 서버 기본값(보관옵션 `maxDays`)과 다른 프론트 안전망임이 확인됐다(실측 BE-ING-6). 마스터 항목에서 `expiryDate`를 생략해 서버 기본값을 쓸지는 제품 결정 필요 — 현재는 사용자가 고른 값을 항상 보낸다.
 - 마스터 카탈로그 Stage 전환 완료 여부.
 - 삭제 실패 일부 성공 시 서버와 클라이언트 일관성 정책.
-- 등록 플로우 구매일 상한: `app/add-confirm.tsx`의 화면 단위 구매일 picker에는 `maximumDate`가 없어 미래 구매일 등록이 가능하다(`components/IngredientEditCard.tsx`에는 구매일 picker가 없고 소비기한 picker만 있다). 상세(`maximumDate` = 오늘 + 빠른 이동 결과 자르기)와 같은 방식으로 맞춰야 한다.
 - 이름/별명 길이 상한(`maxLength`): 백엔드 컬럼 길이 확인 후 등록·상세에 함께 적용. 현재는 어느 입력에도 상한이 없다.
 - 소비기한이 구매일보다 앞서는 입력을 허용할지 정책 확인.
