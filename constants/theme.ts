@@ -46,8 +46,11 @@ export const Colors = {
   outline: "#6C7B6D",
   outlineVariant: "#BBCBBB",
 
-  // Glassmorphism
-  glassBackground: "rgba(255, 255, 255, 0.82)",
+  // Glassmorphism. Base alpha for glass surfaces (bottom bars, AddMenuSheet).
+  // 0.82 let list text bleed through the floating tab bar and collide with the
+  // tab labels (2026-09-24 실기 QA 발견 8) — light-only app, so readability
+  // wins over see-through: near-opaque with a hint of translucency.
+  glassBackground: "rgba(255, 255, 255, 0.94)",
 
   // Input field surfaces (Task: unified input-field grammar)
   surfaceSubtle: "#F8FAF8",   // very pale mint-white — calendar container
@@ -148,10 +151,13 @@ export const Glass = {
   bottomBarSecondaryActionMinHeight: 30,
   bottomBarSecondaryActionGap: 0,
   bottomBarSecondaryActionOverlap: 14,
+  // Drawn on top of `backgroundColor` (BottomGlassSurface), so the effective
+  // alpha is 1 - (1 - 0.94) * (1 - stop). Raised together with glassBackground
+  // so scrolled content no longer shows through behind tab labels / CTAs.
   bottomBarGradient: [
-    "rgba(255, 255, 255, 0.70)",
-    "rgba(255, 255, 255, 0.82)",
-    "rgba(255, 255, 255, 0.88)",
+    "rgba(255, 255, 255, 0.90)",
+    "rgba(255, 255, 255, 0.95)",
+    "rgba(255, 255, 255, 0.98)",
   ] as const,
   bottomBarGradientStart: { x: 0, y: 0 },
   bottomBarGradientEnd: { x: 0, y: 1 },

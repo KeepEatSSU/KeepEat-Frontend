@@ -210,13 +210,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
-  // Android system navigation bar: match the tab bar's white bottom so the
-  // 3-button / gesture area blends into our bar. Under edge-to-edge the OS
-  // may keep the bar transparent and only honor button style — that's fine,
-  // our gradient already draws opaque white behind the inset area.
+  // Android system navigation bar. The app runs edge-to-edge
+  // (app.json android.edgeToEdgeEnabled), so the bar is transparent and only
+  // the button style can be set — expo-navigation-bar 5 turns
+  // setBackgroundColorAsync into a no-op plus a console warning on every boot.
+  // Our bottom glass surface already draws near-opaque white behind the inset
+  // area, so dark buttons are all that's needed.
   useEffect(() => {
     if (Platform.OS !== "android") return;
-    NavigationBar.setBackgroundColorAsync("#FFFFFF").catch(() => {});
     NavigationBar.setButtonStyleAsync("dark").catch(() => {});
   }, []);
 

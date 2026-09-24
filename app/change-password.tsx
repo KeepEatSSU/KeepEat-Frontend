@@ -124,7 +124,7 @@ export default function ChangePasswordScreen() {
       // setUser(null) → AuthGate가 /login으로 replace 하므로 back()은 없다.
       // 토스트는 ToastProvider가 AuthGate 바깥에 있어 화면 전환 후에도 남는다.
       showTopToast({
-        message: "비밀번호가 변경되어 모든 기기에서 로그아웃되었습니다",
+        message: "비밀번호가 변경되어 모든 기기에서 로그아웃됐어요",
         variant: "success",
       });
       await endLocalSession();

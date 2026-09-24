@@ -635,7 +635,7 @@ export default function RecipeScreen() {
           "• 소비기한이 얼마 남지 않은 재료를 우선 활용해요\n" +
           "• 가진 재료만으로 만드는 레시피 3개\n" +
           "• 한두 가지만 더 사면 만들 수 있는 레시피 2개\n\n" +
-          "총 5개의 맞춤 레시피를 제안해드립니다!"
+          "총 5개의 맞춤 레시피를 제안해드려요!"
         }
         onClose={() => setRecommendInfoVisible(false)}
       />

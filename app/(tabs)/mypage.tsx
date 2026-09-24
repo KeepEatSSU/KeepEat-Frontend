@@ -212,7 +212,7 @@ export default function MyPageScreen() {
     try {
       await logoutAll();
       showTopToast({
-        message: "모든 기기에서 로그아웃 되었습니다",
+        message: "모든 기기에서 로그아웃됐어요",
         variant: "success",
         dedupeKey: "logout-all:success",
       });
@@ -507,8 +507,8 @@ export default function MyPageScreen() {
 
       <ConfirmModal
         visible={logoutAllConfirmVisible}
-        title="모든 기기에서 로그아웃하시겠습니까?"
-        subtitle="현재 기기를 포함해 로그인된 모든 기기에서 로그아웃됩니다."
+        title="모든 기기에서 로그아웃할까요?"
+        subtitle="현재 기기를 포함해 로그인된 모든 기기에서 로그아웃돼요."
         confirmLabel="모두 로그아웃"
         cancelLabel="취소"
         destructive

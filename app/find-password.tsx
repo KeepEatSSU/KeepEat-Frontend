@@ -251,7 +251,7 @@ export default function FindPasswordScreen() {
         await resetPassword(resetToken, newPassword);
         // 204 — 비로그인 플로우라 지울 로컬 세션이 없다. 로그인 화면으로.
         showTopToast({
-          message: "비밀번호가 변경되었습니다. 새 비밀번호로 로그인해주세요",
+          message: "비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요",
           variant: "success",
         });
         router.replace("/login");

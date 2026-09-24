@@ -13,6 +13,7 @@ import {
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { isAxiosError } from "axios";
 import {
   Colors,
   Spacing,
@@ -71,6 +72,15 @@ export interface MappedRecipeDetail
 
 // 인분 스케일링(formatAmount)은 utils/recipeServings.ts에 있고 cooking-ready와
 // 공유한다. 표기별 동작은 그 파일 주석과 docs/product/recipe.md 참고.
+
+// 서버가 처리했는지 알 수 없는 실패: 응답 없이 끝난 요청(타임아웃·네트워크
+// 단절)과 5xx(게이트웨이 타임아웃처럼 앱 서버가 커밋한 뒤에도 올 수 있다).
+// 400/404 는 등록이 원자적이라(실측 BE-ING-3) 서버에 남는 것이 없다. 호출부가
+// 직접 취소한 요청은 제외.
+function isUnconfirmedRequestError(error: unknown): boolean {
+  if (!isAxiosError(error) || error.code === "ERR_CANCELED") return false;
+  return !error.response || error.response.status >= 500;
+}
 
 // Reaction toggle semantics (same as explore.tsx's card-level helper):
 //   current === type → clear  (count-1)
@@ -411,6 +421,10 @@ export default function RecipeDetailScreen() {
   // 바꿔 중복 등록을 막는다.
   const [addedNames, setAddedNames] = useState<string[]>([]);
   const ownedRefreshIdRef = useRef(0);
+  // 직전 "추가" 요청이 응답 없음·5xx 로 실패해 서버 반영 여부를 모르는 상태. 등록은
+  // 멱등이 아니라(같은 마스터 재전송 → 중복 행, 실측 BE-ING-1) 재시도 전에
+  // 보유 매칭으로 먼저 확인한다. 시트를 새로 열면 초기화.
+  const addUnconfirmedRef = useRef(false);
 
   const addValidationMessage = getFirstIngredientDraftValidationError(
     draftItem,
@@ -450,6 +464,7 @@ export default function RecipeDetailScreen() {
     });
     setAddTargetName(ingredientName);
     setAddSubmitting(false);
+    addUnconfirmedRef.current = false;
     setAddModalVisible(true);
     backdropOpacity.setValue(0);
     sheetTranslateY.setValue(SHEET_HEIGHT);
@@ -499,14 +514,15 @@ export default function RecipeDetailScreen() {
   // 부족 재료 추가 직후 보유 매칭만 다시 받아 isOwned를 재매핑한다. 실패하면
   // 기존 isOwned를 그대로 둔다 — 그 경우에도 addedNames의 "추가됨" 표시는 남는다.
   // 연속 추가로 재조회가 겹치면 마지막 요청의 응답만 반영한다(늦게 도착한
-  // 앞선 응답이 최신 매칭을 덮어쓰지 않게).
-  const refreshOwnedIngredients = async () => {
+  // 앞선 응답이 최신 매칭을 덮어쓰지 않게). 반환값은 반영된 보유 재료명
+  // 집합(실패·추월된 요청은 null) — 재시도 전 중복 확인에 쓴다.
+  const refreshOwnedIngredients = async (): Promise<Set<string> | null> => {
     const recipeId = Number(id);
-    if (!id || Number.isNaN(recipeId)) return;
+    if (!id || Number.isNaN(recipeId)) return null;
     const myRefreshId = ++ownedRefreshIdRef.current;
     try {
       const ownedItems = await getOwnedIngredientsByRecipe(recipeId);
-      if (ownedRefreshIdRef.current !== myRefreshId) return;
+      if (ownedRefreshIdRef.current !== myRefreshId) return null;
       const ownedSet = new Set(ownedItems.map((o) => o.name));
       setRecipe((prev) =>
         prev && prev.recipeId === recipeId
@@ -519,30 +535,46 @@ export default function RecipeDetailScreen() {
             }
           : prev,
       );
+      return ownedSet;
     } catch {
       // 무시 — 초기 로드와 같은 정책(보유 매칭 실패는 조용히 넘어간다).
+      return null;
     }
   };
 
   const handleAddToFridge = async () => {
     if (addSubmitting || addValidationMessage !== null) return;
     setAddSubmitting(true);
-    try {
-      const req = mapIngredientToCreateRequest(draftItem);
-      await createIngredients([req]);
-      const addedName = addTargetName ?? draftItem.name;
+    const addedName = addTargetName ?? draftItem.name;
+    const finishAsAdded = (message: string, variant: "success" | "info") => {
       setAddedNames((prev) =>
         prev.includes(addedName) ? prev : [...prev, addedName],
       );
-      refreshOwnedIngredients();
       closeAddModal(() => {
         setAddSubmitting(false);
-        showTopToast({
-          message: `${draftItem.name}을(를) 냉장고에 추가했어요`,
-          variant: "success",
-        });
+        showTopToast({ message, variant });
       });
+    };
+    try {
+      // 응답 없음·5xx 뒤의 재시도: 서버가 앞선 요청을 이미 처리했을 수 있으므로
+      // 보유 매칭을 먼저 다시 받아 이 재료가 잡히면 다시 보내지 않는다. 매칭은
+      // 마스터 ingredientId 기준이라(실측 BE-RCP-6) 커스텀 재료는 확인할 수 없어
+      // 그대로 재전송한다.
+      if (addUnconfirmedRef.current && draftItem.ingredientId != null) {
+        const ownedNames = await refreshOwnedIngredients();
+        if (ownedNames?.has(addedName)) {
+          addUnconfirmedRef.current = false;
+          finishAsAdded(`${draftItem.name}은(는) 이미 냉장고에 있어요`, "info");
+          return;
+        }
+      }
+      const req = mapIngredientToCreateRequest(draftItem);
+      await createIngredients([req]);
+      addUnconfirmedRef.current = false;
+      refreshOwnedIngredients();
+      finishAsAdded(`${draftItem.name}을(를) 냉장고에 추가했어요`, "success");
     } catch (e) {
+      addUnconfirmedRef.current = isUnconfirmedRequestError(e);
       showTopToast({
         message: getErrorMessage(e, "냉장고 추가에 실패했어요"),
         variant: "error",
@@ -964,6 +996,22 @@ export default function RecipeDetailScreen() {
                 }
                 hideDelete
               />
+              {/* 마스터 미매칭(커스텀) 재료는 by-recipe 보유 매칭이 이름을 보지
+                  않아 등록해도 이 레시피의 보유 재료로 잡히지 않는다(실측
+                  BE-RCP-6). 토글로 마스터를 다시 고르면 안내가 사라진다. */}
+              {(draftItem.isCustom === true || draftItem.ingredientId == null) && (
+                <View style={styles.modalInlineNotice}>
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={17}
+                    color={Colors.onSurfaceVariant}
+                  />
+                  <Text style={styles.modalInlineNoticeText}>
+                    목록에 없는 재료는 직접 추가돼요. 레시피 보유 재료로는
+                    표시되지 않아요
+                  </Text>
+                </View>
+              )}
               {addValidationMessage !== null && (
                 <View style={styles.modalInlineValidation}>
                   <Ionicons
@@ -1379,6 +1427,22 @@ const styles = StyleSheet.create({
   },
   modalScroll: {
     flexGrow: 0,
+  },
+  modalInlineNotice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.surfaceContainerLow,
+    marginTop: Spacing.md,
+  },
+  modalInlineNoticeText: {
+    flex: 1,
+    fontSize: FontSize.bodySm,
+    lineHeight: 18,
+    fontWeight: FontWeight.medium,
+    color: Colors.onSurfaceVariant,
   },
   modalInlineValidation: {
     flexDirection: "row",

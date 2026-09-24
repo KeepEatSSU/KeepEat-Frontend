@@ -774,7 +774,7 @@ export default function FridgeScreen() {
                     <Text style={styles.emptyText}>
                       {isTrulyEmpty
                         ? "냉장고가 비어있어요"
-                        : "검색된 식재료가 없습니다."}
+                        : "검색된 식재료가 없어요"}
                     </Text>
                     {isTrulyEmpty && (
                       <Text style={styles.emptySubText}>
