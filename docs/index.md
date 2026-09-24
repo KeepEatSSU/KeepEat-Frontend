@@ -59,4 +59,5 @@
 | `quality/prelaunch-qa-checklist.md` | 하드닝 수정의 실기 확인 시나리오 | 기기 QA, 릴리스 빌드 스모크 |
 | `quality/store-submission-checklist.md` | App Store / Google Play 첫 제출 절차 | 스토어 제출 준비 |
 | `quality/prelaunch-open-items.md` | 백엔드 확인 질문, 1.0 known issue, 결정 대기 항목 | 미결 항목을 확인하거나 닫을 때 |
+| `quality/backend-contract-probe-2026-09-24.md` | 데모 백엔드 실측 결과: 질문 id 별 요청·관찰·결론·프론트 영향, 예상 밖 관찰, 정리 상태, 다음 웨이브 입력 | 백엔드 계약을 코드·문서에 반영하기 전, `prelaunch-open-items.md` A절 질문의 실측 여부를 볼 때 |
 | `quality/frontend-audit-2026-07.md`, `quality/notification-feedback-audit-2026-07.md`, `quality/ingredient-entry-unification-audit.md` | 과거 감사 기록. 상태 표기는 작성 시점 기준이다 | 과거 결정의 배경이 필요할 때 |

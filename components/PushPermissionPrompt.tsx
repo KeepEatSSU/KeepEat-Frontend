@@ -21,6 +21,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -40,9 +41,21 @@ export function PushPermissionPrompt() {
       try {
         const asked = await AsyncStorage.getItem(ASKED_KEY);
         if (asked === "true") return;
-        const { status } = await Notifications.getPermissionsAsync();
-        // 이미 granted/denied면 사전 안내 의미 없음. undetermined만 진행.
-        if (status !== "undetermined") return;
+        const { status, canAskAgain } =
+          await Notifications.getPermissionsAsync();
+        if (status === "granted") return;
+        if (Platform.OS === "android") {
+          // Android 13+ 에서 expo-notifications 는 아직 묻지 않은 POST_NOTIFICATIONS
+          // 도 "denied" 로 보고한다(알림이 켜지기 전엔 areNotificationsEnabled 가
+          // false). "undetermined" 만 기다리면 신규 설치에서 사전 안내가 영영 뜨지
+          // 않아 소비기한 푸시를 받을 기회가 없다. 우리가 물어봤는지는 ASKED_KEY 가
+          // 기록하고, OS 상태는 시스템 다이얼로그를 아직 띄울 수 있는지만 본다.
+          if (canAskAgain === false) return;
+        } else if (status !== "undetermined") {
+          // iOS 는 한 번 거절하면 시스템 다이얼로그가 다시 뜨지 않는다 — 사전 안내
+          // 의미 없음.
+          return;
+        }
         if (!cancelled) setVisible(true);
       } catch {
         // 권한 API 없는 환경(웹 등) — 사전 안내 자체를 생략.
