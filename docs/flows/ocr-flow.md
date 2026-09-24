@@ -28,6 +28,7 @@
 - 업로드 전 `ImageManipulator`로 JPEG 변환(compress 0.8)을 한 번 더 수행한다.
 - 타임아웃은 공용 `API_TIMEOUT_MS`(15초) 대신 `OCR_UPLOAD_TIMEOUT_MS`(120초)를 쓴다. RN에서 axios timeout은 XHR 전체 시간(이미지 업로드 + 서버 OCR + 응답)이라 저속망에서 정상 요청이 끊기지 않도록 넉넉히 잡았다.
 - `parseReceiptImage(imageUri, signal?)`의 `signal`이 abort되면 `OcrParseError`(`cancelled === true`)로 reject한다. 전처리 중에 abort된 경우에는 업로드를 시작하지 않는다.
+- 관측 로그: 성공 시 release 빌드에도 `[ocr] parsed in <ms>ms, <n> candidates` 한 줄을 남긴다(`console.log`, `__DEV__` 가드 없음). 시간은 요청 시작부터 응답까지(JPEG 변환 제외)이고 토큰·이미지 정보는 담지 않는다. 실측 표본이 1건(20KB 합성 이미지 6.35초)뿐이라 `OCR_UPLOAD_TIMEOUT_MS` 조정 근거를 쌓는 용도다.
 
 엔드포인트:
 
@@ -38,6 +39,7 @@
 `app/crop.tsx` 기준:
 
 - 처리 중 오버레이(`ProcessingOverlay`)는 화면 전체를 덮어 상단 바의 "취소"를 가리므로, 오버레이 하단(OCR CTA 자리)에 자체 "취소" 버튼을 둔다.
+- 오버레이 "취소"는 불투명한 단독 버튼(`Colors.surfaceContainerHigh` 배경 + `Colors.onSurfaceVariant` 글자, `ConfirmModal` 취소 버튼과 같은 조합)이고, 처리 중에는 그 아래 CTA의 "식재료 인식하기" 라벨을 렌더하지 않는다(버튼 높이는 유지). 반투명 버튼이었을 때 비활성 CTA 라벨이 비쳐 "식재료 취소 인식하기"처럼 섞여 보였다(2026-09-24 실기 QA).
 - 오버레이가 돌려 가며 보여 주는 보관 팁은 `constants/ocrTips.ts`의 `OCR_LOADING_TIPS`다. 실서비스 문구(해요체)라 `mocks/`에서 옮겼다.
 - 오버레이 "취소"와 "식재료 인식하기"(OCR 시작 CTA)가 같은 자리에 있어 더블탭의 두 번째 탭이 반대 버튼에 떨어진다. 그래서 시작 직후 `TAP_THROUGH_GUARD_MS`(500ms) 안의 오버레이 "취소" 탭과, 오버레이 "취소" 직후 500ms 안의 "식재료 인식하기" 탭은 무시한다. Android 하드웨어 뒤로가기와 blur 취소에는 이 가드가 없다.
 - 취소는 업로드를 abort하고 진행률/팁 타이머와 add-confirm 이동 타이머를 정리한 뒤 crop 화면에 그대로 머문다. 사용자는 영역을 다시 맞추거나 재시도할 수 있다. 취소는 토스트를 띄우지 않는다.
@@ -48,22 +50,23 @@
 
 ## OCR DTO
 
-`OcrIngredientCandidate`에서 확인된 필드:
+`OcrIngredientCandidate` 필드(2026-09-24 실측, `docs/quality/backend-contract-probe-2026-09-24.md` BE-OCR-3):
 
-- `rawName`
-- `customName`
-- `quantity`
-- `unit`
-- `matchStatus`: `MATCHED` 또는 `UNMATCHED`
-- `ingredientId`
-- `ingredientName`
-- `storageOptions`
+- `rawName: string` — 인식 원문. `UNMATCHED`면 `"계란 10개"`처럼 수량·단위가 붙은 채로 온다.
+- `customName: string | null` — 실측 3건 모두 null. 의미·사용 우선순위는 확인 필요.
+- `quantity: number | null` — 실측에서는 `1.0`/`500.0`/`10.0`처럼 분리돼 왔다.
+- `unit: string` — 실측 `"개"`, `"ml"`.
+- `matchStatus`: `MATCHED` 또는 `UNMATCHED`. **`UNMATCHED`는 실제로 내려온다.** 서버는 동의어를 매칭하지 않는다(마스터에 `달걀`만 있어 `계란`은 `UNMATCHED`).
+- `ingredientId: number | null`, `ingredientName: string | null` — `UNMATCHED`면 둘 다 null.
+- `storageOptions` — `UNMATCHED`면 null이 아니라 빈 배열 `[]`.
 
 `storageOptions`:
 
 - `storageType`
 - `minDays`
 - `maxDays`
+
+후보 0개 응답의 형태는 미관찰(빈 이미지 요청은 비용상 보내지 않음).
 
 ## 후보 매핑
 
@@ -72,10 +75,11 @@
 - 단위가 `g`, `개`, `ml`에 없으면 `g`로 fallback한다.
 - local draft id는 `ocr-...` prefix와 random suffix를 사용한다.
 - `UNMATCHED` 또는 `ingredientId == null`이면:
-  - `ingredientId`를 비운다.
-  - 이름은 `customName` 또는 `rawName`을 사용한다.
-  - storage는 null로 둔다.
-  - 만료일은 기본 7일 뒤로 채운다.
+  - 이름은 `customName`이 있으면 그것(trim; 공백뿐이면 없는 것으로 본다), 없으면 `rawName`에서 끝에 붙은 수량(+단위) 토큰을 뗀 값(`stripTrailingQuantity`)이다. `"계란 10개"` → `"계란"`, `"우유 500ml"` → `"우유"`. 인정하는 단위는 서버가 분리해 준 `unit`, 앱 단위(`g`/`개`/`ml`), `kg`/`L`이고, 단위 없는 수량은 앞에 공백이 있을 때만 뗀다(`"비타500"`, `"1+1 우유"`는 유지). 떼고 나서 비면 원문을 쓴다.
+  - 정리한 이름이 `OCR_NAME_SYNONYMS`(`계란`→`달걀`, `무우`→`무`, `숙주나물`→`숙주`)에 있고 대상 이름이 현재 마스터 snapshot(`getMasterSnapshot().byName`)에 있으면 `MATCHED`와 같은 draft를 만든다: `ingredientId`·이름은 마스터 항목, storage/만료일은 snapshot의 보관옵션으로 아래 `MATCHED` 규칙과 같이 계산. 대상이 snapshot에 없으면 무시하고 아래 미연결 규칙을 탄다. 동의어 표는 `constants/ingredients-master.ts`에 실재하는 이름만 넣는다.
+  - 그 밖에는 `ingredientId`를 비운다. add-confirm은 `isCustom`이 아닌데 `ingredientId`가 없는 카드가 있으면 제출을 막고 "매칭이 필요한 항목이 있어요. 식재료를 선택해주세요"를 띄우며, 카드의 이름 오류는 "식재료를 선택해주세요"다. 사용자는 picker에서 마스터를 고르거나 "내 재료"로 전환한다.
+  - storage는 null로 둔다. `storageOptions`가 `[]`라 마스터 보관옵션이 없지만, 카드는 `getDraftStorageOptions()`(ingredientId 없음 → `undefined`) → `isStorageSelectable()`이 세 보관을 모두 허용하므로 사용자가 아무 보관이나 고를 수 있다. 보관 선택 시 자동 만료일 계산은 옵션이 없어 건너뛴다.
+  - 만료일은 기본 7일 뒤로 채운다(위 이유로 자동 계산이 없어 POST에서 누락되지 않게).
 - `MATCHED`이면:
   - 가능한 storage가 하나일 때만 storage와 평균 만료일을 자동 선택한다.
   - 여러 storage면 storage/expirationDate를 null로 둔다.
@@ -114,11 +118,12 @@
 
 ## TODO / 확인 필요
 
-- 최신 OCR API 응답에서 `UNMATCHED`가 실제로 내려오는지 여부. 파일 상단 주석은 서버가 MATCHED를 전제로 한다고 설명하지만 코드에는 UNMATCHED 방어가 있다.
-- OCR 후보가 빈 배열일 때 사용자에게 보여줄 최종 정책.
-- OCR 업로드 파일 크기 제한과 압축 품질 정책.
-- 백엔드 OCR 최대 처리 시간(p95). 확인되면 `OCR_UPLOAD_TIMEOUT_MS`(현재 120초)를 그에 맞춰 조정한다.
+- OCR 후보가 빈 배열일 때 사용자에게 보여줄 최종 정책. 후보 0개 응답의 형태 자체가 미관찰이다(BE-OCR-3).
+- OCR 업로드 파일 크기 제한과 압축 품질 정책. multipart 필드(`image`, `image/jpeg`)는 실측과 일치하지만 크기 상한·서버 리사이즈는 미확인(BE-OCR-2).
+- 백엔드 OCR 처리 시간 분포(p95). 실측은 20KB 합성 이미지 1회 6.35초뿐이라(BE-OCR-1) `OCR_UPLOAD_TIMEOUT_MS`(120초)는 유지한다. 실기의 `[ocr] parsed in` 로그가 쌓이면 조정한다.
+- 동의어 매칭은 백엔드 요청 대상(`계란`↔`달걀` 등). 프론트의 `OCR_NAME_SYNONYMS`는 그때까지의 최소 보정이다.
 - 타임아웃으로 끊겨도 서버는 OCR을 계속 처리할 수 있다. 재시도 시 OCR 비용은 중복되지만 등록은 add-confirm에서 하므로 데이터 중복은 없다. 서버 측 중복 방지가 필요한지 확인 필요.
 - crop은 iOS `fullScreenModal`이라 `components/Toast.tsx` 상단 Known Issue대로 실패/타임아웃 토스트가 보이지 않을 수 있다. 실기 확인 필요.
-- OCR 결과의 `customName` 의미와 사용 우선순위가 제품/서버 정책과 일치하는지.
+- OCR 결과의 `customName` 의미와 사용 우선순위. 실측에서는 항상 null이라 현재는 "오면 서버가 정한 표시명으로 보고 그대로 이름에 쓴다"로 두었다.
+- 실제 영수증 사진(이마트)에서 OCR이 엉뚱한 품목(풀무원 샘물·바나나·새우깡)을 읽은 사례가 있다(2026-09-24 실기 QA). 백엔드 품질 문제라 프론트는 결과 카드에서 사용자가 쉽게 고치게만 한다.
 - crop 영역 UI의 최종 요구사항.

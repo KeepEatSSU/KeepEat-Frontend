@@ -511,6 +511,10 @@ export default function CropScreen() {
         <Pressable
           onPress={startProcessing}
           disabled={isProcessing}
+          // Label on the Pressable so the screen reader still has a name for
+          // the button while its visible text is hidden during processing.
+          accessibilityRole="button"
+          accessibilityLabel="식재료 인식하기"
           style={({ pressed }) => [
             styles.ocrButton,
             isProcessing ? styles.ocrButtonDisabled : styles.ocrButtonActive,
@@ -518,14 +522,12 @@ export default function CropScreen() {
               pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
-          <Text
-            style={[
-              styles.ocrButtonText,
-              isProcessing && styles.ocrButtonTextDisabled,
-            ]}
-          >
-            식재료 인식하기
-          </Text>
+          {/* Label hidden while processing: the overlay "취소" sits exactly
+              on this button, and any bleed-through mixed the two labels
+              ("식재료 취소 인식하기" on device). The pill keeps its height. */}
+          {!isProcessing && (
+            <Text style={styles.ocrButtonText}>식재료 인식하기</Text>
+          )}
         </Pressable>
       </View>
 
@@ -736,9 +738,6 @@ const styles = StyleSheet.create({
     color: Colors.onPrimary,
     letterSpacing: LetterSpacing.tight,
   },
-  ocrButtonTextDisabled: {
-    color: Colors.outline,
-  },
   overlayProcessing: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0, 0, 0, 0.55)",
@@ -796,19 +795,19 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: Spacing.xl,
   },
+  // Opaque, same as ConfirmModal's cancel button — a translucent face let
+  // the disabled CTA underneath show through (device QA 2026-09-24).
   overlayCancelBtn: {
     height: 56,
     borderRadius: Radius.xl,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.45)",
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    backgroundColor: Colors.surfaceContainerHigh,
   },
   overlayCancelText: {
     fontSize: FontSize.bodyLg,
     fontWeight: FontWeight.bold,
-    color: "#FFFFFF",
+    color: Colors.onSurfaceVariant,
     letterSpacing: LetterSpacing.tight,
   },
 });

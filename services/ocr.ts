@@ -5,10 +5,13 @@
  * shape into `IngredientDraft` so the add-confirm screen can seed itself
  * with no further translation.
  *
- * Backend contract assumes every returned candidate is `MATCHED` — the
- * server runs an embedding-similarity step plus an AI fallback that
- * auto-creates new master ingredients when needed. The client therefore
- * doesn't surface UNMATCHED branches.
+ * 실측(2026-09-24, docs/quality/backend-contract-probe-2026-09-24.md BE-OCR-3):
+ * 후보는 `MATCHED`만 오지 않는다. 마스터에 없는 이름은 `UNMATCHED`로 내려오고
+ * (동의어도 매칭되지 않는다 — 마스터에 "달걀"만 있어 "계란"은 UNMATCHED),
+ * 이때 `ingredientId`/`ingredientName`은 null, `storageOptions`는 `[]`(null
+ * 아님)다. `customName`은 세 후보 모두 null이었다. `rawName`은 "계란 10개"처럼
+ * 수량·단위가 붙은 원문이고 `quantity`/`unit`은 따로 분리돼 온다. 후보 0개
+ * 응답의 형태는 미관찰.
  *
  * Usage:
  *   const candidates = await parseReceiptImage(localUri, signal);
@@ -21,7 +24,9 @@
 import { isAxiosError, isCancel } from "axios";
 import * as ImageManipulator from "expo-image-manipulator";
 import { api } from "@/services/api";
+import { getMasterSnapshot } from "@/services/ingredientMaster";
 import { UNITS, type IngredientDraft, type Unit } from "@/constants/domain";
+import type { IngredientMasterEntry } from "@/constants/ingredients-master";
 import type { ApiStorageType } from "@/types/ingredientMaster";
 import {
   addDays,
@@ -39,19 +44,69 @@ interface OcrStorageOption {
 }
 
 export interface OcrIngredientCandidate {
+  /** 인식 원문. UNMATCHED 면 "계란 10개"처럼 수량·단위가 붙은 채로 온다. */
   rawName: string;
-  customName: string;
+  /** 실측에서는 항상 null. 의미·사용 우선순위는 확인 필요. */
+  customName: string | null;
   quantity: number | null;
   unit: string;
   matchStatus: "MATCHED" | "UNMATCHED";
   /** Null when matchStatus === "UNMATCHED" — backend couldn't link to master. */
   ingredientId: number | null;
   ingredientName: string | null;
+  /** UNMATCHED 면 null 이 아니라 빈 배열. */
   storageOptions: OcrStorageOption[];
 }
 
 interface OcrParseResponse {
   candidates: OcrIngredientCandidate[];
+}
+
+// ─── UNMATCHED 이름 정리 ─────────────────────────────────────────────────────
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * UNMATCHED 후보의 `rawName`("계란 10개")에서 끝에 붙은 수량(+단위) 토큰을 떼어
+ * 이름만 남긴다. 수량·단위는 서버가 `quantity`/`unit`으로 이미 분리해 주므로
+ * 이름에 남을 이유가 없고, 그대로 두면 "계란 10개"라는 커스텀 행이 생긴다.
+ *
+ * - 단위가 붙은 수량("계란10개", "우유 500 ml")은 공백 없이도 뗀다. 인정하는
+ *   단위는 서버가 분리해 준 `unit`, 앱 단위(g/개/ml), 영수증에 흔한 kg/L 뿐이다.
+ * - 단위 없는 수량("제주삼다수 2")은 앞에 공백이 있을 때만 뗀다. 이름 중간이나
+ *   이름에 붙은 숫자("비타500", "1+1 우유")는 건드리지 않는다.
+ * - 떼고 나서 비면 원문을 그대로 돌려준다.
+ */
+export function stripTrailingQuantity(rawName: string, unit: string): string {
+  const units = new Set<string>([...UNITS, "kg", "l"]);
+  const trimmedUnit = unit.trim();
+  if (trimmedUnit) units.add(trimmedUnit);
+  const unitPattern = Array.from(units, escapeRegExp).join("|");
+  const number = "\\d+(?:[.,]\\d+)?";
+  const trailing = new RegExp(
+    `(?:\\s*${number}\\s*(?:${unitPattern})|\\s+${number})\\s*$`,
+    "i",
+  );
+  const stripped = rawName.replace(trailing, "").trim();
+  return stripped === "" ? rawName.trim() : stripped;
+}
+
+// 마스터에 없는 표기 → 마스터 이름. 서버는 동의어를 매칭하지 않아 실측에서
+// "계란"이 UNMATCHED 였다(마스터에는 "달걀"만 있음). 대상은
+// constants/ingredients-master.ts 에 실재하는 이름만 넣고, 런타임에도 현재
+// snapshot.byName 에 있을 때만 연결한다 — 서버 마스터에서 빠지면 자동으로 무시.
+const OCR_NAME_SYNONYMS = new Map<string, string>([
+  ["계란", "달걀"],
+  ["무우", "무"],
+  ["숙주나물", "숙주"],
+]);
+
+function resolveSynonymMaster(name: string): IngredientMasterEntry | undefined {
+  const target = OCR_NAME_SYNONYMS.get(name);
+  if (!target) return undefined;
+  return getMasterSnapshot().byName.get(target);
 }
 
 // ─── Mapping ─────────────────────────────────────────────────────────────────
@@ -72,22 +127,51 @@ export function mapOcrCandidateToDraft(
   const today = startOfDay(new Date());
 
   // UNMATCHED branch: backend couldn't link this scan to a master entry.
-  // Surface the raw text in `name` so the user sees what was detected, leave
-  // `ingredientId` undefined so the registration guard keeps the picker
-  // requirement, and force the user to pick a storage explicitly.
   if (candidate.matchStatus === "UNMATCHED" || candidate.ingredientId == null) {
+    // 수량·단위 토큰을 뗀 이름. customName 은 실측에서 항상 null 이었지만 오면
+    // 서버가 정한 표시명으로 보고 그대로 쓴다(공백뿐이면 없는 것으로 본다 —
+    // 빈 이름 카드가 되지 않게).
+    const detectedName =
+      candidate.customName?.trim() ||
+      stripTrailingQuantity(candidate.rawName ?? "", candidate.unit ?? "");
+
+    // 명백한 동의어("계란"→"달걀")는 현재 마스터 snapshot 에 대상이 있을 때만
+    // MATCHED 와 같은 draft 로 만든다. 보관옵션도 snapshot 의 것을 쓴다.
+    const synonym = resolveSynonymMaster(detectedName);
+    if (synonym) {
+      const { storage, expirationDate } = resolveInitialStorageAndExpiry(
+        getMasterSnapshot().optionsByIngredientId.get(synonym.id),
+        today,
+      );
+      return {
+        id: localId,
+        ingredientId: synonym.id,
+        name: synonym.name,
+        nickname: candidate.customName ?? "",
+        quantity: candidate.quantity,
+        unit,
+        storage,
+        expirationDate,
+      };
+    }
+
+    // Surface the detected name so the user sees what was read, leave
+    // `ingredientId` undefined so the registration guard keeps the picker
+    // requirement (add-confirm blocks submit until a master is picked or the
+    // card is switched to 내 재료), and force the user to pick a storage.
     return {
       id: localId,
       ingredientId: undefined,
-      name: candidate.customName ?? candidate.rawName ?? "",
+      name: detectedName,
       nickname: candidate.customName ?? "",
       quantity: candidate.quantity,
       unit,
-      // UNMATCHED는 마스터 보관옵션이 없어 storage 선택 시 autoExpiry 계산
-      // 경로(IngredientEditCard.handleStorageChange)도 ingredientId null에
-      // 막혀 스킵된다. 결과적으로 expirationDate가 null로 남아 POST에서
-      // 누락되는 경로 — 기본 7일 폴백으로 미리 채워 UI에도 즉시 표시.
-      // 사용자는 그 값을 보고 필요시 직접 수정 가능.
+      // UNMATCHED는 storageOptions가 []라 마스터 보관옵션이 없고, storage 선택 시
+      // autoExpiry 계산 경로(IngredientEditCard.handleStorageChange)도
+      // ingredientId undefined → getDraftStorageOptions() undefined 로 스킵된다
+      // (isStorageSelectable 은 옵션이 없으면 세 보관 모두 허용). 결과적으로
+      // expirationDate가 null로 남아 POST에서 누락되는 경로 — 기본 7일 폴백으로
+      // 미리 채워 UI에도 즉시 표시. 사용자는 그 값을 보고 필요시 직접 수정 가능.
       storage: null,
       expirationDate: addDays(today, 7),
     };
@@ -171,7 +255,9 @@ const CANCELLED_MESSAGE = "식재료 인식을 취소했어요";
 // OCR + response. The shared 15s default would cut normal requests on slow
 // links, so this is deliberately generous; the crop screen offers a cancel
 // button so the user is never stuck waiting for it.
-// 확인 필요: 백엔드 OCR 최대 처리 시간(p95)이 확인되면 그 값에 맞춰 조정한다.
+// 실측(2026-09-24, BE-OCR-1): 20KB 합성 이미지 1회 6.35초(업로드 포함). 분포·
+// p95·실사진 크기에서의 값은 미측정이라 120초를 유지한다. 조정 근거는 아래
+// `[ocr] parsed in` 로그로 쌓는다.
 const OCR_UPLOAD_TIMEOUT_MS = 120_000;
 
 // ─── Service ─────────────────────────────────────────────────────────────────
@@ -230,6 +316,7 @@ export async function parseReceiptImage(
   );
 
   try {
+    const startedAt = Date.now();
     const { data } = await api.post<OcrParseResponse>(
       "/api/v1/ocr/parse",
       form,
@@ -238,13 +325,14 @@ export async function parseReceiptImage(
         signal,
       },
     );
+    const candidates = data.candidates ?? [];
 
-    if (__DEV__) {
-      console.log(
-        `[OCR] received ${data.candidates?.length ?? 0} candidates`,
-      );
-    }
-    return data.candidates ?? [];
+    // release 에도 남기는 한 줄 관측 로그(토큰·이미지 정보 없음). 요청 시작부터
+    // 응답까지의 시간(JPEG 변환 제외)이라 OCR_UPLOAD_TIMEOUT_MS 조정 근거가 된다.
+    console.log(
+      `[ocr] parsed in ${Date.now() - startedAt}ms, ${candidates.length} candidates`,
+    );
+    return candidates;
   } catch (error: unknown) {
     if (isCancel(error) || signal?.aborted) {
       throw new OcrParseError(CANCELLED_MESSAGE, undefined, true);
