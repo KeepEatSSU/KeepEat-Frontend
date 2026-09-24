@@ -55,6 +55,8 @@
 | `/me` 또는 refresh가 401/403으로 거절, 혹은 실패 후 저장된 access token이 이미 없음(인터셉터가 만료 처리) | 삭제 | 비인증 → `/login` + 만료 안내 토스트 |
 | 응답 없음(오프라인)·타임아웃·5xx 등 그 밖의 실패 | **유지** | `bootError = true`, 재시도 화면 |
 
+403 분기는 앞단 프록시/게이트웨이가 401 대신 403을 줄 가능성에 대비한 것이다. 실측(demo, 2026-09-24, [BE-AUTH-2](../quality/backend-contract-probe-2026-09-24.md#be-auth-2))에서는 Bearer 없음·무작위·위조·refresh token을 Bearer로·로그아웃으로 폐기된 access token 모두 앱 서버가 직접 401 `{ error: "Unauthorized", message }`를 주고 403이나 프록시/WAF 흔적은 없었다. 분기는 무해하므로 유지하되, prod 앞단 구성은 미확인이다.
+
 `bootError` 동안 `isLoading`은 true로 남는다. 세션 유무가 아직 확정되지 않았으므로 `isLoading === false && !isAuthenticated`를 로그아웃으로 읽는 정리 로직(`RecipeRecommendationContext`의 AI 추천 캐시 삭제 등)이 돌면 안 되기 때문이다.
 
 `app/_layout.tsx`의 `AuthGate`:
@@ -79,7 +81,33 @@
 - refresh 요청이 **일시적으로 실패**하면(응답 없음·타임아웃·5xx·408/429) 토큰을 유지하고 logout event도 내지 않는다. refresh를 기다리던 요청들은 그 에러로 reject되어 각 화면의 에러 상태로 흘러가고, 다음 401에서 refresh를 새로 시도한다. 판별 함수는 `services/api.ts`가 `createAuthRefreshCoordinator`에 `isTransientError`로 주입한다(`services/authSession.ts`는 axios 비의존).
 - `emitLogout(reason)`의 reason은 `"expired"`(서버가 세션을 거절 — 만료 안내 대상) 또는 `"silent"`(탈퇴 완료, 이미 토큰이 없는 상태에서 늦게 도착한 401 — 안내 없음)이다.
 - `AuthContext`는 logout event를 구독해 로컬 세션을 정리하고 `user`를 null로 만든다. reason이 `"expired"`이고 사용자가 직접 끝내는 중(logout/logoutAll/탈퇴 진행 중)이 아닐 때만 `sessionExpiredNotice`를 켠다.
-- 백엔드가 무효 refresh token에 주는 정확한 status는 확인 필요. 현재는 "4xx 응답이면 만료, 응답 없음/5xx면 유지"로 둔다.
+- refresh 제외 경로(401이 와도 refresh하지 않고 원본 에러를 그대로 던짐): login, signup, refresh, OAuth code 교환, 이메일 인증 send/verify, `/api/users/password/` prefix, `/oauth2/`, `/login/oauth2/`. **`/api/users/logout`과 `/api/users/logout-all`은 제외 경로가 아니다** — 아래 "로그아웃과 access token 만료" 참고.
+
+실측으로 확인된 refresh 계약(demo 서버, 2026-09-24, [BE-AUTH-1](../quality/backend-contract-probe-2026-09-24.md#be-auth-1); prod는 별도 호스트라 미확인):
+
+- 무효 refresh token은 관찰된 4가지 변형(무작위 문자열, 위조 JWT, 회전으로 폐기된 옛 토큰, 로그아웃으로 폐기된 토큰) 모두 **401 `{ status: "error", code: "INVALID_TOKEN", message }`** 다. body에 refreshToken이 없으면 400 `INVALID_INPUT`, access token을 refreshToken으로 보내도 401 `INVALID_TOKEN`(tokenType 검사). 어떤 무효 케이스에서도 5xx는 없었다. 따라서 위 "응답 있는 4xx → 만료" 분류를 그대로 둔다. 만료 안내 분기는 status만 보므로 `code`를 추가로 읽지 않는다. 서명은 유효한데 exp만 지난 refresh token(14일 TTL)은 재현하지 못해 미확인.
+- JWT 메타: HS512, claims `[exp, iat, id, role, sid, sub, tokenType]`, **access TTL 1시간, refresh TTL 14일**.
+- refresh는 access/refresh를 둘 다 새 값으로 회전하되 `sid`는 유지한다. 옛 refresh token은 개별 거절(401 `INVALID_TOKEN`)되지만 **재사용 탐지(패밀리 폐기)는 없다** — 최신 토큰 체인은 계속 유효하다. 회전 후에도 옛 access token은 자기 exp까지 `/me` 200이라, 회전 직후 옛 헤더로 나간 요청이 실패하지 않는다.
+- access token은 순수 stateless가 아니라 세션(`sid`)에 묶여 있다. 인증된 logout으로 `sid`가 폐기되면 JWT exp가 남아 있어도 즉시 401이다.
+- 두 refresh가 경합해 stale token을 보낸 쪽은 401 → 강제 로그아웃된다(서버 세션은 살아 있음). refresh coordinator의 단일 in-flight 공유가 이를 막는 구조이므로 현 설계를 유지한다.
+
+### 로그아웃과 access token 만료
+
+실측([BE-PUSH-3](../quality/backend-contract-probe-2026-09-24.md#be-push-3)): `POST /api/users/logout`은 **유효한 access token이 필수**다. Bearer 없이/만료된 상태로 `{ refreshToken, deviceToken }`만 보내면 보안 필터가 body를 보기 전에 401로 끝내고 서버 세션(refresh 14일)과 기기 푸시 토큰이 그대로 남는다(직후 같은 refreshToken으로 refresh가 200). 반면 인증된 logout은 body의 refreshToken이 이미 회전 폐기된 값이어도 200 plain 문자열 "로그아웃되었습니다."이고 `sid` 전체(access token 포함)를 즉시 폐기한다(1회 관찰).
+
+그래서 logout은 refresh 제외 경로에서 뺐다. `AuthContext.logout()` 기준 흐름:
+
+| 상황 | 동작 |
+| --- | --- |
+| access token 유효 | logout 200 → `clearLocalSession()` |
+| access token 만료, refresh 성공 | logout 401 → 인터셉터가 refresh → 새 Bearer로 **같은 body**를 1회 재시도 → 200. body의 refreshToken은 회전 전 값이지만 서버는 access token의 `sid` 기준으로 폐기한다 |
+| access token 만료, refresh 확정 거절(refresh token 만료/폐기) | 인터셉터의 `expireSession`이 토큰을 지우고 `emitLogout("expired")`. `AuthContext`는 `logoutInFlightRef`가 채워진 동안 `sessionExpiredNotice`를 켜지 않는다(ref는 요청이 나가기 전 동기 구간에 채워진다). `logout()`은 원래 요청의 401을 삼키고 `clearLocalSession()`으로 끝낸다. 서버 세션은 보통 이미 무효(만료·폐기)이지만, 회전된 refresh token을 클라이언트가 잃은 경우(실측 BE-AUTH-1: stale token 쪽만 401, 서버 세션은 유지)에는 남는다. 기기 푸시 토큰은 두 경우 모두 서버에서 해제되지 않는다 |
+| access token 만료, refresh 일시 실패(오프라인·5xx) | 토큰을 지우지 않은 채 그 에러가 `logout()`으로 오고, `logout()`이 삼킨 뒤 `clearLocalSession()`. 서버 세션·기기 푸시 토큰은 남는다 — 클라이언트가 더 할 수 있는 것은 없다 |
+| 저장된 토큰이 이미 없음 | logout 401 → refresh token이 없어 `emitLogout("silent")` → 로컬 정리. 만료 안내 없음 |
+
+`logoutAll()`(`POST /api/users/logout-all`)은 원래부터 제외 경로가 아니라 같은 401 → refresh → 재시도를 탄다. 실측은 logout-all을 보내지 않았으므로(미실측) 서버가 access token을 요구한다는 것은 logout과 같은 보안 필터 뒤에 있다는 점에서 추정이다. 비밀번호 변경 후 경로는 `endLocalSession()`이라 서버 logout을 호출하지 않는다.
+
+계약 테스트: `scripts/test/api-auth.test.mjs` 12절(access 만료 → logout 401 → refresh 200 → 재시도 200 / refresh 확정 거절 / 일시 실패 / 토큰 없음 / logout-all). `sessionExpiredNotice` 억제 자체는 React 렌더러가 없어 하네스에서 실행하지 못하고 코드 경로로 확인한다.
 
 에러 문구 helper `getErrorMessage(error, fallback)`:
 
@@ -180,10 +208,10 @@ iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고
 
 | 경로 | 서버 push token 해제 |
 | --- | --- |
-| `logout()` | `/logout` body의 `deviceToken`으로 전달한다. 서버 로그아웃은 best-effort이며 실패해도 로컬 세션은 정리한다. |
+| `logout()` | `/logout` body의 `deviceToken`으로 전달한다. 서버 로그아웃은 best-effort이며 실패해도 로컬 세션은 정리한다. access token이 만료돼 있으면 인터셉터가 refresh 후 1회 재시도한다(위 "로그아웃과 access token 만료"). 서버가 `deviceToken`을 실제로 삭제하는지는 조회 API가 없고 DELETE가 멱등이라 실측으로 판별하지 못했다(미확인). |
 | `logoutAll()` | `logout-all` 호출 **전에** `clearPushTokenOnServer()`로 이 기기 token을 명시적으로 해제한다. `logout-all`이 실패하면 세션이 남으므로 같은 user로 `ensurePushTokenRegistered()`를 다시 불러 되돌린다. |
 | `deleteAccount()` | 탈퇴 요청 **전에** `clearPushTokenOnServer()`로 해제한다(세션이 살아 있어야 DELETE가 인증된다). 탈퇴가 거절되면(비밀번호 오류·네트워크) 같은 user로 `ensurePushTokenRegistered()`를 다시 불러 되돌린다. 세션 만료가 원인이면 토큰이 이미 없어 재등록은 조용히 skip된다. |
-| 강제 로그아웃(세션 만료), access token이 만료된 상태의 `logout()` | 클라이언트에서 해제하지 않는다 — 인증된 DELETE를 보낼 세션이 없다. 아래 TODO 참고. |
+| 강제 로그아웃(세션 만료), `logout()` 중 refresh까지 실패한 경우(refresh token 만료/폐기 또는 오프라인·5xx) | 클라이언트에서 해제하지 않는다 — 인증된 요청을 보낼 세션이 없다. refresh token까지 만료/폐기된 경우 서버 세션은 무효이지만 기기 토큰 매핑이 함께 정리되는지는 미확인(아래 TODO "같은 Expo push token이 다른 유저로 등록될 때" 항목, `docs/quality/prelaunch-open-items.md` BE-PUSH-4), 일시 실패인 경우에는 서버 세션·기기 토큰이 그대로 남는다. |
 
 `clearPushTokenOnServer()`는 `getExpoPushTokenForLogout()`과 같은 가드 아래에서 token을 읽는다. token 조회가 일으킨 네이티브 token 이벤트가 끝나가는 세션을 다시 등록하지 않게 하기 위해서다. 같은 이유로 logout/logoutAll/탈퇴 진행 중에는 token refresh 이벤트에 의한 재등록도 건너뛴다.
 
@@ -212,27 +240,27 @@ iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고
 
 ## TODO / 확인 필요
 
-- 회원가입(`app/signup-profile.tsx`)의 비밀번호 regex는 아직 서버
-  `SignUpRequest` 규칙과 대조하지 않았다. 확인 필요.
-  (비밀번호 변경 화면은 서버 `PasswordChangeRequest`와 정렬 완료.)
+- 회원가입 비밀번호 규칙은 실측([BE-AUTH-7](../quality/backend-contract-probe-2026-09-24.md#be-auth-7))으로 서버 `SignUpRequest`와 대조 완료 — 8~15자 + 영문·숫자·특수문자 필수 + 화이트리스트로 `utils/passwordPolicy.ts`의 `PASSWORD_REGEX`와 일치한다(`app/signup-profile.tsx`도 같은 모듈을 쓴다). 닉네임은 서버가 NotBlank + 50자 이하를 강제한다(51자 → 400 `INVALID_INPUT` "닉네임은 50자 이하여야 합니다."). 가입 API에는 이메일당 5회/60분 rate limit(429 `RATE_LIMIT_EXCEEDED` + `Retry-After`)이 있다. 화면 반영 여부는 `app/signup-profile.tsx`를 기준으로 확인한다.
 - 이메일 인증번호 만료 시간과 재전송 제한 정책. 프론트는 서버가 429 + `Retry-After`를 줄 때만 재전송을 잠근다.
 - `SignUpRequest`에 약관 동의 필드(동의 여부·시각·문서 버전)가 있는지. 현재 동의 값은 서버에 남지 않는다(`docs/quality/prelaunch-open-items.md`의 C-2).
 - `UserInfo.provider` casing 정책. 현재 코드는 `LOCAL`/`google` 혼재를 방어한다.
 - 서버의 알림 설정 API와 현재 마이페이지 OS 권한 중심 UX의 최종 정책.
-- 무효/만료 refresh token에 대한 `/api/users/refresh`의 응답 status. 5xx로 내려오면
-  현재 분류상 세션이 유지되어 만료 처리가 되지 않는다.
+- 무효/만료 refresh token의 `/api/users/refresh` 응답 status는 실측으로 닫았다(위 "토큰과 refresh":
+  401 `INVALID_TOKEN`, 누락 400 `INVALID_INPUT`, 5xx 없음). 남은 미확인: 서명은 유효한데 exp만
+  지난 refresh token(14일), prod 호스트.
 - 부팅 시점에 refresh token이 만료된 사용자에게도 로그인 화면에서 만료 안내 토스트가
   뜬다. 의도된 동작인지 확인 필요.
-- 5xx에서 서버가 의도적으로 내려주는 한국어 안내가 있는지. 있다면 `getErrorMessage`가
-  공용 서버 오류 문구로 덮는다.
+- 5xx에서 서버가 의도적으로 내려주는 한국어 안내가 있는지. 실측 범위([BE-ERR-BODY](../quality/backend-contract-probe-2026-09-24.md#be-err-body))의 500은
+  `{ status: "error", code: "INTERNAL_ERROR", message: "서버 내부 오류가 발생했습니다" }`뿐이라 `getErrorMessage`가
+  공용 문구로 덮어도 잃는 정보가 없다. 다른 5xx 안내문은 관찰되지 않음(prod 미확인).
 - 세션 종료 시 서버의 push token 처리 (백엔드 확인 필요, 클라이언트는 추측하지 않는다):
   - `logout-all`이 해당 유저의 Expo push token을 모두 삭제하는지. 삭제한다면 `logoutAll()`의
-    사전 해제(`clearPushTokenOnServer()`)는 중복이지만 무해하다.
+    사전 해제(`clearPushTokenOnServer()`)는 중복이지만 무해하다. (실측은 logout-all을 보내지 않음.)
   - 회원 탈퇴가 push token을 cascade 삭제하는지. 확인되면 `deleteAccount()`의 사전 해제를
-    없애 "탈퇴 실패 시 재등록" 복구 경로 자체를 제거할 수 있다.
-  - `/api/users/logout`이 access token 없이 `refreshToken + deviceToken`만으로 처리되는지.
-    logout은 refresh 제외 경로라 access token이 만료된 상태에서는 401로 끝나고 클라이언트가
-    이를 삼킨다 — 이때 `deviceToken` 해제가 반영되는지 알 수 없다.
+    없애 "탈퇴 실패 시 재등록" 복구 경로 자체를 제거할 수 있다. (실측은 탈퇴를 보내지 않음.)
+  - `/api/users/logout`은 access token 없이는 처리되지 않는다 — 실측으로 닫았다(위 "로그아웃과
+    access token 만료"). 남은 미확인: 인증된 logout이 `deviceToken`을 실제로 삭제하는지(조회 API가
+    없고 DELETE가 멱등이라 REST로 판별 불가), body의 `refreshToken`이 null/`{}`일 때 200인지.
   - 같은 Expo push token이 다른 유저로 등록될 때 이전 유저 매핑이 제거되는지. 강제
     로그아웃(세션 만료)은 서버 token 해제 없이 끝나므로, 제거되지 않으면 다음 사용자가
     로그인하기 전까지 이전 사용자의 푸시가 이 기기에 올 수 있다.

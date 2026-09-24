@@ -430,9 +430,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             : null;
 
         try {
+          // 서버 logout 은 유효한 access token 이 필수다(실측 BE-PUSH-3). access
+          // token 이 만료된 401 은 인터셉터가 refresh → 재시도로 처리한다. refresh
+          // 가 확정 거절되면 expireSession 이 `emitLogout("expired")` 를 내는데,
+          // 위 onLogout 구독은 logoutInFlightRef 가 채워진 동안 만료 안내를 켜지
+          // 않는다 — ref 는 이 IIFE 의 첫 await 전에 아래에서 채워진다.
           await apiLogout({ refreshToken, deviceToken });
         } catch {
           // Server logout is best-effort; local logout must always complete.
+          // refresh 가 일시 실패(오프라인·5xx)하거나 확정 실패한 경우 서버 세션·
+          // 기기 푸시 토큰이 남을 수 있지만, 클라이언트가 더 할 수 있는 것은 없다.
         }
       }
 
@@ -444,6 +451,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logoutInFlightRef.current = null;
       }
     });
+    // 동기 구간: `operation` 의 IIFE 는 첫 await(Promise.allSettled)에서 멈춰 있고
+    // apiLogout 은 아직 나가지 않았다. 따라서 그 요청이 일으키는 logout/refresh
+    // 이벤트는 모두 ref 가 채워진 뒤에 도착한다.
     logoutInFlightRef.current = tracked;
     return tracked;
   }, [clearLocalSession]);

@@ -6,7 +6,13 @@
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { isAxiosError } from "axios";
-import { api, changePassword, deleteAccount } from "@/services/api";
+import {
+  api,
+  changePassword,
+  deleteAccount,
+  logout,
+  logoutAll,
+} from "@/services/api";
 import { tokenStorage } from "@/services/tokenStorage";
 import { installTransport, seedSession } from "./support/transport.mjs";
 
@@ -462,4 +468,108 @@ test("11c. refresh는 성공했지만 재시도한 요청이 실패하면 그 �
 
   assert.equal(calls, 2);
   assert.equal(error.response?.status, 503);
+});
+
+// ── 12. logout rides the 401 → refresh → retry path (BE-PUSH-3) ─────────────
+//
+// 실측(docs/quality/backend-contract-probe-2026-09-24.md BE-PUSH-3): POST
+// /api/users/logout 은 유효한 access token 이 필수다. 만료 상태로 보내면 보안
+// 필터가 401 로 끝내고 서버 세션(14일)과 기기 푸시 토큰이 남는다. 그래서
+// logout 은 refresh 제외 목록에 없어야 하고, 재시도는 새 access token 으로
+// 나가야 한다. 재시도 body 의 refreshToken 은 회전 전 값이지만 서버는 access
+// token 의 sid 기준으로 세션을 폐기한다(실측: stale refreshToken 이어도 200).
+
+const LOGOUT_PATH = "/api/users/logout";
+const LOGOUT_ALL_PATH = "/api/users/logout-all";
+const LOGOUT_REQUEST = { refreshToken: "refresh-1", deviceToken: "ExponentPushToken[dev]" };
+// 실측 성공 body: JSON 인코딩되지 않은 plain 문자열.
+const logoutExpiredThenOk = (attempt) =>
+  attempt === 1
+    ? { status: 401, data: EXPIRED_401 }
+    : { status: 200, data: "로그아웃되었습니다." };
+
+test("12a. access 만료 → logout 401 → refresh 200 → logout 재시도 200 (새 Bearer)", async () => {
+  const t = install({ routes: { [LOGOUT_PATH]: logoutExpiredThenOk } });
+
+  await logout(LOGOUT_REQUEST);
+
+  assert.equal(t.refreshAttempts.length, 1, "refresh runs exactly once");
+  const tries = t.attemptsFor(LOGOUT_PATH);
+  assert.equal(tries.length, 2, "logout retried exactly once");
+  assert.match(String(tries[0].authorization), /Bearer access-1/);
+  assert.match(String(tries[1].authorization), /Bearer access-2/, "retry uses the rotated access token");
+  // 재시도 body 는 원본 그대로(회전 전 refreshToken) — 실측상 서버는 이를 허용한다.
+  assert.deepEqual(JSON.parse(tries[1].data), LOGOUT_REQUEST);
+  // 서버 세션은 폐기됐고 로컬 정리는 AuthContext.clearLocalSession 몫이다 —
+  // 여기서는 logout 이벤트도, 토큰 삭제도 일어나지 않는다.
+  assert.equal(t.logoutEvents.length, 0);
+  assert.equal(await tokenStorage.getAccessToken(), "access-2");
+  assert.equal(await tokenStorage.getRefreshToken(), "refresh-2");
+});
+
+test("12b. logout 401 → refresh 확정 거절(401 INVALID_TOKEN): 토큰은 지워지고 호출부는 원래 401 을 받는다", async () => {
+  // 실측 BE-AUTH-1: 무효/폐기된 refresh token 은 401 { status, code: "INVALID_TOKEN", message }.
+  const t = install({
+    routes: { [LOGOUT_PATH]: fail401(EXPIRED_401) },
+    refresh: () => ({
+      status: 401,
+      data: { status: "error", code: "INVALID_TOKEN", message: "유효하지 않거나 만료된 토큰입니다." },
+    }),
+  });
+
+  const error = await expectRejection(logout(LOGOUT_REQUEST));
+
+  assert.equal(t.refreshAttempts.length, 1);
+  assert.equal(t.attemptsFor(LOGOUT_PATH).length, 1, "no token to retry with");
+  // AuthContext.logout() 은 이 에러를 삼키고 clearLocalSession 으로 마무리한다.
+  assert.equal(error.response?.status, 401);
+  assert.equal(error.config?.url, LOGOUT_PATH, "rejection is the logout request's own 401");
+  // 로컬 정리(토큰)는 expireSession 이 이미 끝냈다.
+  assert.equal(await tokenStorage.getAccessToken(), null);
+  assert.equal(await tokenStorage.getRefreshToken(), null);
+  // "expired" 이벤트는 나가지만, AuthContext 는 logoutInFlightRef 가 채워진 동안
+  // sessionExpiredNotice 를 켜지 않는다(context/AuthContext.tsx onLogout 구독).
+  // 하네스에 React 렌더러가 없어 그 분기는 여기서 실행하지 못한다.
+  assert.deepEqual(t.logoutReasons, ["expired"]);
+});
+
+test("12c. logout 401 → refresh 일시 실패(오프라인): 토큰은 남고 logout 이벤트 없이 그 에러로 reject", async () => {
+  const t = install({
+    routes: { [LOGOUT_PATH]: fail401(EXPIRED_401) },
+    refresh: () => ({ networkError: "ERR_NETWORK" }),
+  });
+
+  const error = await expectRejection(logout(LOGOUT_REQUEST));
+
+  assert.equal(t.refreshAttempts.length, 1);
+  assert.equal(t.attemptsFor(LOGOUT_PATH).length, 1);
+  assert.equal(error.code, "ERR_NETWORK");
+  // 로컬 로그아웃은 AuthContext 가 이어서 완료한다. 서버 세션은 남는다(클라이언트가 할 수 있는 것 없음).
+  await expectSessionKept(t);
+});
+
+test("12d. 이미 토큰이 없는 상태의 logout 은 refresh 없이 silent 로 끝난다", async () => {
+  await tokenStorage.clearTokens();
+  const t = install({ routes: { [LOGOUT_PATH]: fail401(EXPIRED_401) } });
+
+  const error = await expectRejection(logout({ refreshToken: null, deviceToken: null }));
+
+  assert.equal(t.refreshAttempts.length, 0, "no refresh token to send");
+  assert.equal(t.attemptsFor(LOGOUT_PATH).length, 1);
+  assert.equal(error.response?.status, 401);
+  assert.deepEqual(t.logoutReasons, ["silent"], "nothing to expire — must not read as a session expiry");
+});
+
+test("12e. logout-all 도 같은 경로를 탄다 (refresh 제외 목록에 없음)", async () => {
+  // 실측은 logout-all 을 보내지 않았다(미실측). 같은 보안 필터 뒤에 있으므로
+  // logout 과 같은 취급을 유지한다 — 이 테스트는 그 현상 유지를 고정한다.
+  const t = install({ routes: { [LOGOUT_ALL_PATH]: logoutExpiredThenOk } });
+
+  await logoutAll();
+
+  assert.equal(t.refreshAttempts.length, 1);
+  const tries = t.attemptsFor(LOGOUT_ALL_PATH);
+  assert.equal(tries.length, 2);
+  assert.match(String(tries[1].authorization), /Bearer access-2/);
+  assert.equal(t.logoutEvents.length, 0);
 });

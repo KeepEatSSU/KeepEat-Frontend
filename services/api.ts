@@ -298,12 +298,19 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
+// `AUTH_ENDPOINTS.logout` / `logoutAll`은 의도적으로 이 목록에 없다. 실측
+// (docs/quality/backend-contract-probe-2026-09-24.md BE-PUSH-3)상 POST
+// /api/users/logout 은 유효한 access token 이 필수다 — Bearer 없이/만료 상태로
+// 보내면 보안 필터가 body 를 보기 전에 401 로 끝나고 서버 세션(refresh 14일)과
+// 기기 푸시 토큰이 그대로 남는다. 그래서 access token 이 만료된 로그아웃은 다른
+// 인증 API 처럼 401 → refresh → 1회 재시도를 타야 한다. 재시도 body 의
+// refreshToken 은 회전 전 값이지만, 인증된 logout 은 stale refreshToken 이어도
+// 200 이고 `sid` 전체(access token 포함)를 즉시 폐기한다(실측 1회).
 const REFRESH_EXCLUDED_PATHS = new Set<string>([
   AUTH_ENDPOINTS.login,
   AUTH_ENDPOINTS.signup,
   AUTH_ENDPOINTS.refresh,
   AUTH_ENDPOINTS.oauthExchange,
-  AUTH_ENDPOINTS.logout,
   AUTH_ENDPOINTS.emailSend,
   AUTH_ENDPOINTS.emailVerify,
 ]);
@@ -392,7 +399,14 @@ async function requestRefreshTokens(refreshToken: string): Promise<unknown> {
  * refresh 요청 실패 중 "세션이 무효라는 증거가 아닌" 것들. 응답 자체가 없거나
  * (오프라인·타임아웃), 서버 장애(5xx)이거나, 408/429처럼 다시 보내면 되는
  * 응답이다. 이 경우 토큰을 지우지 않는다 — 그 밖의 4xx만 세션 만료로 본다.
- * (백엔드가 무효 refresh token에 주는 정확한 status는 확인 필요.)
+ *
+ * 실측(demo, 2026-09-24, BE-AUTH-1): 무효 refresh token 은 관찰된 4가지 변형
+ * (무작위 문자열·위조 JWT·회전으로 폐기된 옛 토큰·로그아웃으로 폐기된 토큰)
+ * 모두 401 `{ status: "error", code: "INVALID_TOKEN", message }`, body 누락은
+ * 400 `INVALID_INPUT`, access token 을 refreshToken 으로 보내도 401
+ * `INVALID_TOKEN`. 어떤 무효 케이스에서도 5xx 는 없었다. 즉 "응답 있는 4xx =
+ * 만료" 분류가 그대로 맞는다. 서명은 유효한데 exp 만 지난 refresh token(14일)은
+ * 재현 불가라 미확인. prod 는 별도 호스트라 미확인.
  */
 function isTransientRefreshError(error: unknown): boolean {
   if (!isAxiosError(error)) return false;
@@ -771,6 +785,14 @@ export type LogoutRequest = {
 /**
  * Invalidates the current backend session. Local cleanup is owned by
  * AuthContext so it still runs when this request fails.
+ *
+ * 서버는 유효한 access token 을 요구한다(실측 BE-PUSH-3). 이 경로는 refresh
+ * 제외 목록에 없으므로 access token 이 만료돼 401 이 오면 인터셉터가 refresh 후
+ * 같은 body 로 1회 재시도한다 — body 의 refreshToken 이 회전 전 값이어도 서버는
+ * access token 의 `sid` 기준으로 세션을 폐기한다. refresh 가 확정 거절되면
+ * 인터셉터의 expireSession 이 토큰을 지우고 `emitLogout("expired")` 를 내지만,
+ * AuthContext 는 logout 진행 중(logoutInFlightRef)에는 만료 안내를 켜지 않는다.
+ * 성공 body 는 JSON 이 아닌 plain 문자열("로그아웃되었습니다.")이며 쓰지 않는다.
  */
 export async function logout(request: LogoutRequest): Promise<void> {
   await api.post(AUTH_ENDPOINTS.logout, request);
