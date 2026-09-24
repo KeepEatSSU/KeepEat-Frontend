@@ -56,7 +56,8 @@ API (`services/recipes.ts`):
 결과 매핑 방어:
 
 - AI 생성 JSON이라 `requiredIngredients`/`instructions`가 빠져 와도 빈 배열로 매핑한다.
-- 매핑된 `Recipe.matchCount`/`totalCount`는 둘 다 `requiredIngredients.length`로 채운 자리값이며 실제 보유 수가 아니다. 생성 결과에 `isOwned`가 실려 오는지 확인되지 않았기 때문이다. 스와이프 카드는 이 값을 표시에 쓰지 않는다(아래 "스와이프 카드 표시").
+- `GeneratedRecipeDto.calories`는 number다(실측 2026-09-24: 목록·상세·`/result` 모두). 도메인 `Recipe.kcal`은 string이라 매핑에서 `String(dto.calories)`로 바꾸고, 빠져 오면 빈 문자열로 둔다(`String(undefined)`가 "undefined"로 렌더되는 것을 막는다). `cookingTime`은 "N분" 문자열이다.
+- 매핑된 `Recipe.matchCount`/`totalCount`는 둘 다 `requiredIngredients.length`로 채운 자리값이며 실제 보유 수가 아니다. `/result`의 `requiredIngredients`에는 `isOwned` 키 자체가 없다(실측 2026-09-24, 31개 항목 모두 부재). 스와이프 카드는 이 값을 표시에 쓰지 않는다(아래 "스와이프 카드 표시").
 - 그래도 매핑이 throw하면 `handleCompletion`이 직접 `status = "error"` + 에러 toast로 전이한다. poller는 완료 시점에 이미 비활성이라 `handlePollingTerminal` 경로에 기대지 않는다.
 - 2차 안전망: `RecipeResultPoller`는 `onComplete`가 throw하면 삼키지 않고 `onTerminal({ reason: "terminal-error" })`로 알린다(그 사이 새 run이 시작됐으면 알리지 않는다). 어느 경로든 status가 `loading`에 고정되지 않는다.
 
@@ -102,14 +103,18 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 스와이프 카드 표시:
 
 - 메타 첫 줄은 "보유 N/N"이 아니라 "재료 N개"(`recipe.ingredients.length`, 0이면 칩 자체를 숨김)를 보여준다. 매핑이 `matchCount`와 `totalCount`를 같은 값으로 채워, 재료를 더 사야 하는 추천까지 전부 보유로 보였기 때문이다. `matchCount`가 아니라 재료 목록 길이로 세므로 24시간 캐시에서 복원된 옛 덱에도 그대로 적용된다.
-- 보유 수를 다시 표시하려면 `GET /api/v1/recipes/result`의 `requiredIngredients[].isOwned` 계약부터 확인해야 한다(아래 TODO). 필드가 없을 때 `isOwned !== false`로 세면 지금과 똑같이 N/N이 나온다.
+- 보유 수는 서버 값으로 되살릴 수 없다 — `/result`에 `isOwned`가 없다(실측). 되살리려면 클라이언트가 재료명 → 마스터 `byName` → 냉장고 `ingredientId`를 대조해 계산하거나 BE에 `/result` `isOwned` 추가를 요청해야 한다(아래 TODO). 필드가 없을 때 `isOwned !== false`로 세면 지금과 똑같이 N/N이 나온다. 상세(`/detail/{id}`)의 `isOwned`는 실제 계산값이라 `cooking-ready` 폴백은 그대로 신뢰한다.
 
 저장 결과 처리 (`saveState`: `idle` → `saving` → `saved` | `failed`):
 
-- `flushSaves()`는 `Promise<boolean>`을 돌려준다. 저장 성공 또는 저장할 항목 없음이면 `true`, POST 실패면 `false`.
+- `flushSaves()`는 `Promise<boolean>`을 돌려준다. 저장 성공 또는 저장할 항목 없음이면 `true`, 실패면 `false`.
+- 저장 전 `isSavableGeneratedRecipe()`(`services/recipes.ts`)로 `requiredIngredients`/`instructions`가 null·빈 배열인 DTO를 묶음에서 뺀다. 서버는 그런 레시피가 하나만 섞여도 400 INVALID_INPUT으로 묶음 전체를 거절한다(실측 2026-09-24, my-recipes 생성 없음). 뺀 DTO는 다시 보내도 같은 결과라 버퍼에 되돌리지 않고, warning toast("재료나 조리법이 없는 레시피 N개는 저장할 수 없어 제외했어요")를 띄운 뒤 `likedCount`에서도 뺀다. 전부 빠지면 POST 없이 `true`를 돌려주고 완료 화면은 "저장한 레시피가 없어요"가 된다.
+- `POST /api/v1/recipes`는 멱등이 아니고 201 body가 비어 생성 id를 알 수 없으며, 공용 레시피 생성 + 내 레시피 등록을 함께 한다. 중복은 공용 목록에도 남고 지울 API가 없다(실측 2026-09-24). 그래서 응답 없는 실패(타임아웃·네트워크·5xx, `isUnconfirmedSaveFailure()`) 뒤에는 그 POST를 보낸 시각(실패를 안 시각이 아니다 — 15초 timeout이 자정을 넘기면 서버 `createdAt`은 전날이다)을 `unconfirmedSaveSinceRef`에 남기고, 다음 flush("다시 저장"·완료·나가기·`beforeRemove` 안전망 모두)는 재전송 전에 `getMyRecipes()`로 `recipeName`이 같고 `createdAt`(시간 없는 `YYYY-MM-DD`)이 그 POST를 보낸 날 또는 오늘(기기 로컬)인 항목을 `excludeAlreadySavedRecipes()`로 묶음에서 빼고 남은 것만 POST한다. 같은 이름이 묶음에 여러 개면 서버 항목 수만큼만 뺀다. 4xx는 서버에 저장되지 않은 거절이라 확인 없이 그대로 재전송한다.
+- 확인 조회(`getMyRecipes()`)가 실패하면 POST하지 않고 실패로 처리한다(error toast "저장 여부를 확인하지 못했어요…"). 중복은 되돌릴 수 없지만 확인은 다시 할 수 있기 때문이다. `unconfirmedSaveSinceRef`는 저장 성공에서만 지운다 — 4xx 뒤에도 그 전의 미확인 POST가 서버에서 아직 처리 중이었을 수 있다.
+- 한계: 클라이언트 timeout(15초) 직후 바로 재시도하면 서버가 첫 POST를 아직 처리 중일 수 있어 확인 조회가 그 결과를 못 볼 수 있다. 서버 `createdAt`의 시간대는 확인 필요(기기 로컬 날짜와 어긋나면 걸러지지 않는다). 근본 해결은 서버 멱등 키 또는 201 body의 생성 id다(백엔드 요청).
 - 진행 중인 POST는 `flushInFlightRef`에 보관하고, 그동안 들어온 호출은 같은 promise를 받는다. 버퍼는 요청 전에 비워지므로, 이 공유가 없으면 두 번째 호출이 "저장할 항목 없음 = 성공"으로 오판해 저장이 끝나기 전에 화면을 떠난다. 중복 POST 방지도 겸한다.
-- 성공: success toast + `clearPersistedCache()`.
-- 실패: DTO를 `savedDtosRef`에 되돌리고 error toast를 띄운 뒤 `save-failed` 뷰로 전환한다. 완료 화면의 "N개의 레시피가 저장되었어요!"는 `saveState === "saved"`일 때만 나오고, 그 전에는 "저장하고 있어요" 상태를 보여준다.
+- 성공: success toast(확인 조회에서 이미 저장돼 있던 것도 포함해 묶음 전체 수) + `clearPersistedCache()`.
+- 실패: DTO를 `savedDtosRef`에 되돌리고(이미 저장된 것으로 확인된 항목도 함께 — 다음 확인 조회가 다시 걸러낸다) error toast를 띄운 뒤 `save-failed` 뷰로 전환한다. 완료 화면의 "N개의 레시피가 저장되었어요!"는 `saveState === "saved"`일 때만 나오고, 그 전에는 "저장하고 있어요" 상태를 보여준다.
 - deck 완료 시 자동 저장은 마운트당 한 번만 실행한다. 이후 재시도는 사용자가 누르는 "다시 저장"뿐이다.
 - 완료 화면 개수는 context `savedRecipes`가 아니라 이번 진입에서 버퍼에 쌓은 수(`likedCount`)를 쓴다.
 
@@ -142,6 +147,7 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 서버의 "마지막 추천 결과 조회 GET" 도입 여부. 코드 주석에는 R2로 언급되어 있다.
 - AI 추천 완료 push가 백엔드에서 어떤 시점에 발송되는지.
 - foreground 안내와 remote push 중복 방지의 최종 정책.
-- `POST /api/v1/recipes`의 중복/멱등 정책(백엔드 확인 필요, `docs/product/recipe.md` TODO와 동일). 프론트는 실패 시 같은 DTO 묶음을 그대로 다시 POST한다. 클라이언트 timeout으로 실패 처리됐지만 서버에서는 저장이 끝난 경우 "다시 저장"이 중복 레시피를 만들 수 있다.
+- 백엔드 요청: `POST /api/v1/recipes`에 멱등 키(예: 생성 배치 id) 또는 201 body에 생성 `recipeId`. 실측(2026-09-24)으로 멱등 아님·201 빈 body·공용 레시피 삭제 API 없음이 확인됐고, 프론트의 재전송 전 확인 조회는 우회일 뿐 timeout 직후 재시도 경합은 막지 못한다("저장 결과 처리" 참고).
+- 확인 필요: 내 레시피 `createdAt`(`YYYY-MM-DD`)의 시간대. 기기 로컬 날짜와 어긋나면 확인 조회가 걸러내지 못한다. demo 실측은 KST 낮 시간대라 구분되지 않았다.
 - `discardRecipe()`가 현재 no-op인 것이 의도된 최종 동작인지.
-- `GET /api/v1/recipes/result`의 `requiredIngredients[]`에 `isOwned`가 실려 오는지(백엔드 확인 필요). `services/recipes.ts` 타입상 optional이라 코드만으로는 알 수 없다. 확인되기 전까지 스와이프 카드는 보유 수 대신 "재료 N개"만 보여준다. 안내 모달의 "한두 가지만 더 사면 만들 수 있는 레시피"를 카드에서 구분해 보여주려면 이 필드가 필요하다.
+- `/result`의 `requiredIngredients[]`에는 `isOwned`가 없다(실측 2026-09-24). 스와이프 카드는 보유 수 대신 "재료 N개"만 보여준다. 안내 모달의 "한두 가지만 더 사면 만들 수 있는 레시피"를 카드에서 구분해 보여주려면 BE에 `/result` `isOwned` 추가를 요청하거나 클라이언트에서 마스터·냉장고 대조로 계산해야 한다.

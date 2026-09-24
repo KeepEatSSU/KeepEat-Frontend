@@ -135,17 +135,22 @@ function mapGeneratedRecipes(
     title: dto.recipeName,
     time: dto.cookingTime,
     difficulty: mapDifficulty(dto.difficulty),
-    kcal: dto.calories,
+    // calories는 number(실측 2026-09-24: 목록·상세·/result 모두). 도메인
+    // Recipe.kcal은 string이라 여기서 바꾼다. AI 생성 JSON이라 빠져 올 수도
+    // 있는데 String(undefined)는 "undefined"로 렌더되므로 빈 문자열로 둔다.
+    kcal: typeof dto.calories === "number" ? String(dto.calories) : "",
     method: dto.cookingMethod,
     // AI 생성 JSON이라 배열 필드가 빠져 올 수 있다 — 누락은 빈 배열로 본다.
     ingredients: (dto.requiredIngredients ?? []).map(
       (ingredient) => ingredient.name,
     ),
     steps: dto.instructions ?? [],
-    // 확인 필요: 생성 결과의 requiredIngredients에 isOwned가 실려 오는지 백엔드
-    // 계약이 확인되지 않았다. 아래 두 값은 Recipe 타입을 채우기 위한 자리값일
-    // 뿐 실제 보유 수가 아니므로, 스와이프 카드는 "보유 N/N" 대신 재료 수만
-    // 표시한다 (24h 캐시에 남은 옛 값도 같은 이유로 표시에 쓰지 않는다).
+    // /result에는 isOwned 키가 없음(실측 2026-09-24, requiredIngredients 31개
+    // 항목 모두 부재). 아래 두 값은 Recipe 타입을 채우기 위한 자리값일 뿐 실제
+    // 보유 수가 아니므로, 스와이프 카드는 "보유 N/N" 대신 재료 수만 표시한다
+    // (24h 캐시에 남은 옛 값도 같은 이유로 표시에 쓰지 않는다). 보유 수를
+    // 되살리려면 클라이언트가 재료명 → 마스터 → 냉장고 ingredientId를 대조해
+    // 계산하거나 BE에 /result isOwned 추가를 요청해야 한다.
     matchCount: (dto.requiredIngredients ?? []).length,
     totalCount: (dto.requiredIngredients ?? []).length,
   }));

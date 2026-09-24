@@ -11,8 +11,16 @@ import {
   Spacing,
 } from "@/constants/theme";
 import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
-import { saveRecipes, type GeneratedRecipeDto } from "@/services/recipes";
+import {
+  excludeAlreadySavedRecipes,
+  getMyRecipes,
+  isSavableGeneratedRecipe,
+  isUnconfirmedSaveFailure,
+  saveRecipes,
+  type GeneratedRecipeDto,
+} from "@/services/recipes";
 import { getErrorMessage } from "@/services/api";
+import { toISODate } from "@/utils/dateUtils";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -254,9 +262,9 @@ function SwipeCard({
           <Text style={styles.cardTitle}>{recipe.title}</Text>
           <View style={styles.metaContainer}>
             {/* Row 1: 재료 수 (emphasized) · kcal.
-                "보유 N/N"은 쓰지 않는다 — 생성 결과에 보유 여부(isOwned)가 실려
-                오는지 확인되지 않아 matchCount가 항상 totalCount와 같고, 재료를
-                더 사야 하는 추천까지 전부 보유로 보였다. */}
+                "보유 N/N"은 쓰지 않는다 — /result의 requiredIngredients에는
+                isOwned 키가 없어(실측 2026-09-24) matchCount가 항상 totalCount와
+                같고, 재료를 더 사야 하는 추천까지 전부 보유로 보였다. */}
             <View style={styles.metaRow}>
               {ingredientCount > 0 && (
                 <>
@@ -541,36 +549,92 @@ export default function RecipeSwipeScreen() {
     "idle" | "saving" | "saved" | "failed"
   >("idle");
   // 이번 진입에서 오른쪽으로 넘긴(저장 대상) 레시피 수. 완료/실패 화면 문구용.
+  // 저장할 수 없어 묶음에서 뺀 레시피는 flushSaves가 여기서도 뺀다.
   const [likedCount, setLikedCount] = useState(0);
+  // 응답 없는 실패(타임아웃·네트워크·5xx)로 끝난 첫 POST를 "보낸" 시각(실패를
+  // 안 시각이 아니다 — 15초 timeout이 자정을 넘기면 서버 createdAt은 전날이다).
+  // POST /api/v1/recipes는 멱등이 아니고 201 body가 비어 생성 id를 알 수 없으며,
+  // 중복은 공용 레시피에도 남아 지울 API가 없다(실측 2026-09-24). 이 값이 있으면
+  // 다음 flush는 재전송 전에 내 레시피 목록으로 이미 저장된 것을 걸러낸다. 저장
+  // 성공에서만 지운다 — 4xx 뒤에도 그 전의 미확인 POST가 서버에서 아직 처리
+  // 중이었을 수 있다.
+  const unconfirmedSaveSinceRef = useRef<number | null>(null);
 
   // 저장 성공(또는 저장할 항목 없음)이면 true, POST 실패면 false.
   const flushSaves = useCallback((): Promise<boolean> => {
     if (flushInFlightRef.current) return flushInFlightRef.current;
-    const dtos = savedDtosRef.current;
-    if (dtos.length === 0) return Promise.resolve(true);
+    const buffered = savedDtosRef.current;
+    if (buffered.length === 0) return Promise.resolve(true);
     // Clear up front so any re-entry (beforeRemove firing after isComplete
     // already flushed, etc.) is a no-op instead of double-posting.
     savedDtosRef.current = [];
+
+    // 조리법·재료가 비어 있는 DTO 하나가 400으로 묶음 전체를 막는다(실측). 묶음에서
+    // 빼고 안내한다. 다시 보내도 같은 결과라 버퍼에 되돌리지 않고, 완료/실패
+    // 화면의 개수(likedCount)에서도 뺀다.
+    const dtos = buffered.filter(isSavableGeneratedRecipe);
+    const skippedCount = buffered.length - dtos.length;
+    if (skippedCount > 0) {
+      setLikedCount((c) => Math.max(0, c - skippedCount));
+      showTopToast({
+        message: `재료나 조리법이 없는 레시피 ${skippedCount}개는 저장할 수 없어 제외했어요`,
+        variant: "warning",
+      });
+    }
+    if (dtos.length === 0) return Promise.resolve(true);
+
     setSaveState("saving");
     const run = (async () => {
+      // 실패 문구용 — 저장 여부 확인(GET) 단계와 저장(POST) 단계를 구분한다.
+      let phase: "check" | "save" = "save";
+      // 미확인 실패 창의 시작점. POST 직전이 아니라 run 시작으로 잡아 확인 조회에
+      // 걸린 시간만큼 이르게(안전한 쪽으로) 둔다.
+      const attemptStartedAt = Date.now();
       try {
-        await saveRecipes(dtos);
+        let toSave = dtos;
+        const unconfirmedSince = unconfirmedSaveSinceRef.current;
+        if (unconfirmedSince !== null) {
+          // 확인 조회가 실패하면 재전송하지 않는다 — 중복은 되돌릴 수 없지만
+          // 확인은 다시 할 수 있다. 서버 createdAt은 시간 없는 날짜라 미확인
+          // POST를 보낸 날과 오늘(기기 로컬) 두 날짜를 본다(자정 경과 대비).
+          phase = "check";
+          const myRecipes = await getMyRecipes();
+          toSave = excludeAlreadySavedRecipes(dtos, myRecipes, [
+            toISODate(new Date(unconfirmedSince)),
+            toISODate(new Date()),
+          ]).toSave;
+          phase = "save";
+        }
+        if (toSave.length > 0) await saveRecipes(toSave);
+        unconfirmedSaveSinceRef.current = null;
         setSaveState("saved");
         // 저장까지 끝난 덱이 앱 재시작 때 복원돼 다시 저장되지 않게 한다.
         clearPersistedCache();
+        // 이미 저장돼 있던 것도 사용자에게는 저장된 레시피다 — 묶음 전체를 센다.
         showTopToast({
           message: `${dtos.length}개 레시피가 내 레시피에 저장되었어요`,
           variant: "success",
         });
         return true;
       } catch (e) {
-        // 실패하면 고른 레시피를 버퍼에 되돌려 재시도할 수 있게 한다.
+        // 실패하면 고른 레시피를 버퍼에 되돌려 재시도할 수 있게 한다. 이미 저장된
+        // 것으로 확인된 항목도 함께 되돌린다 — 다음 flush의 확인 조회가 다시
+        // 걸러내므로 중복 POST는 없다.
         savedDtosRef.current = [...dtos, ...savedDtosRef.current];
+        if (
+          phase === "save" &&
+          unconfirmedSaveSinceRef.current === null &&
+          isUnconfirmedSaveFailure(e)
+        ) {
+          unconfirmedSaveSinceRef.current = attemptStartedAt;
+        }
         setSaveState("failed");
         showTopToast({
           message: getErrorMessage(
             e,
-            "레시피 저장에 실패했어요. 잠시 후 다시 시도해 주세요",
+            phase === "check"
+              ? "저장 여부를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
+              : "레시피 저장에 실패했어요. 잠시 후 다시 시도해 주세요",
           ),
           variant: "error",
         });
