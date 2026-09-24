@@ -19,7 +19,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { getErrorMessage } from "@/services/api";
+import {
+  getErrorCode,
+  getErrorMessage,
+  getErrorStatus,
+  getRetryAfterSeconds,
+} from "@/services/api";
 import { LEGAL_URLS } from "@/constants/config";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import {
@@ -45,6 +50,26 @@ import {
 // @Pattern은 change/reset과 문자 단위로 동일하다. 인라인 정규식(허용 특수문자
 // 집합이 서버보다 넓고 화이트리스트 검사 없음)은 "체크리스트는 초록인데
 // 서버는 400"을 만들었으므로 재도입 금지.
+
+// 닉네임 상한 — 서버 SignUpRequest는 NotBlank + 50자 이하를 강제한다(실측:
+// 51자 → 400 INVALID_INPUT "닉네임은 50자 이하여야 합니다.",
+// docs/quality/backend-contract-probe-2026-09-24.md BE-AUTH-7). 서버(Java
+// String.length)와 JS .length 모두 UTF-16 코드 유닛 기준이라 같은 값을 센다.
+// maxLength 만으로는 Android IME 조합 입력이 새는 경우가 있어 inline 검증을 겸한다.
+const NICKNAME_MAX_LENGTH = 50;
+
+// 이메일 인증 상태가 없거나 만료된 가입 요청은 계정 존재 여부와 무관하게
+// 400 BAD_REQUEST "이메일 인증을 진행해 주세요."다(실측 BE-AUTH-6). 같은 입력을
+// 다시 보내도 결과는 같고 가입 rate limit(이메일당 5회/60분)만 소모하므로,
+// 문구만 띄우는 대신 이메일 인증 단계로 돌려보낸다. 중복 이메일의 code는
+// 미관찰이라 로그인 유도 분기는 두지 않는다.
+function isEmailVerificationLostError(error: unknown): boolean {
+  return (
+    getErrorStatus(error) === 400 &&
+    getErrorCode(error) === "BAD_REQUEST" &&
+    getErrorMessage(error, "").includes("이메일 인증")
+  );
+}
 
 // 약관/처리방침 URL — https가 아니거나 미설정이면 null(constants/config.ts).
 const TERMS_URL = LEGAL_URLS.termsOfService;
@@ -83,6 +108,17 @@ export default function SignupProfileScreen() {
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  // 가입 요청 429 + Retry-After(초)가 올 때만 그 초만큼 가입 버튼을 잠근다 —
+  // signup.tsx 재전송과 같은 정책(헤더 없으면 잠그지 않음). 창이 60분이라
+  // 남은 시간은 분 단위로 보여준다.
+  const [signupCooldown, setSignupCooldown] = useState(0);
+  // 남은 초는 만료 시각에서 매 tick 다시 계산한다(cooking-step의 endAt 보정과
+  // 같은 이유). 1초 감산 방식은 백그라운드에서 JS 타이머가 멈추는 만큼(iOS)
+  // 뒤처지는데, 창이 60분이라 그 지연이 그대로 불필요한 대기로 이어진다.
+  const signupCooldownEndAtRef = useRef(0);
+  // 서버가 이메일 인증 상태 소실로 거절한 뒤 — 재제출을 막고 인증 단계 복귀
+  // 링크를 보여준다(isEmailVerificationLostError).
+  const [emailReverifyRequired, setEmailReverifyRequired] = useState(false);
   // 가입 그만두기 확인 팝업 — 헤더 ← 와 안드 하드웨어 뒤로가기 양쪽에서
   // 띄움. 확인 시 router.replace("/login")으로 스택 깔끔 정리.
   const [leaveModalVisible, setLeaveModalVisible] = useState(false);
@@ -103,7 +139,11 @@ export default function SignupProfileScreen() {
     passwordConfirm.length > 0 && password === passwordConfirm;
   const showPwMismatch =
     passwordConfirm.length > 0 && password !== passwordConfirm;
-  const isNicknameValid = nickname.trim().length > 0;
+  // 서버로는 trim한 값을 보내므로 길이도 같은 값 기준.
+  const isNicknameTooLong = nickname.trim().length > NICKNAME_MAX_LENGTH;
+  const isNicknameValid = nickname.trim().length > 0 && !isNicknameTooLong;
+  const signupCooldownActive = signupCooldown > 0;
+  const signupCooldownMinutes = Math.max(1, Math.ceil(signupCooldown / 60));
   const canSubmit =
     email.length > 0 &&
     isNicknameValid &&
@@ -113,7 +153,22 @@ export default function SignupProfileScreen() {
     isPwMatch &&
     agreedTerms &&
     agreedPrivacy &&
+    !signupCooldownActive &&
+    !emailReverifyRequired &&
     !submitting;
+
+  useEffect(() => {
+    if (!signupCooldownActive) return;
+    const id = setInterval(() => {
+      setSignupCooldown(
+        Math.max(
+          0,
+          Math.ceil((signupCooldownEndAtRef.current - Date.now()) / 1000),
+        ),
+      );
+    }, 1000);
+    return () => clearInterval(id);
+  }, [signupCooldownActive]);
 
   // iOS 엣지 스와이프백은 헤더 ←/하드웨어 뒤로가기의 leave 모달을 건너뛰고
   // signup 화면으로 돌아가는데, 그 화면에는 인증 완료 후 다시 진행할 버튼이
@@ -137,6 +192,17 @@ export default function SignupProfileScreen() {
   const handleLeaveConfirm = () => {
     setLeaveModalVisible(false);
     router.replace("/login");
+  };
+
+  // 이메일 인증 단계로 복귀. signup 화면은 스택에 남아 있으므로(login → signup
+  // → 여기) dismissTo로 거기까지 pop하면서 reverify nonce를 넘긴다 — signup.tsx가
+  // 이 param으로 인증 전 상태(codeSent=false, 인증번호 비움)로 되돌린다.
+  // 스택에 없으면(딥링크 진입) 같은 href로 새로 열린다.
+  const handleReverifyEmail = () => {
+    router.dismissTo({
+      pathname: "/signup",
+      params: { email, reverify: String(Date.now()) },
+    });
   };
 
   const handleOpenLegal = async (url: string) => {
@@ -163,19 +229,31 @@ export default function SignupProfileScreen() {
     try {
       await signUp(email, password, nickname.trim());
       showTopToast({
-        message: "회원가입이 완료되었습니다!",
+        message: "회원가입이 완료되었어요!",
         variant: "success",
       });
       router.replace("/(tabs)");
     } catch (e) {
-      // Prefer the backend's localized message ("이미 사용 중인 이메일입니다"
-      // etc.). Only the `message` field is forwarded — never the full body.
-      setSubmitError(
-        getErrorMessage(
-          e,
-          "가입 중 문제가 발생했어요. 잠시 후 다시 시도해주세요",
-        ),
-      );
+      // 429(RATE_LIMIT_EXCEEDED)는 Retry-After가 있을 때만 쿨다운으로 바꾼다.
+      // 헤더가 없거나 0이면 아래 일반 문구로 흘려보낸다 — 대기 시간을 지어내지
+      // 않음(find-password/signup.tsx와 같은 정책).
+      const retryAfter =
+        getErrorStatus(e) === 429 ? getRetryAfterSeconds(e) : null;
+      if (retryAfter !== null && retryAfter > 0) {
+        signupCooldownEndAtRef.current = Date.now() + retryAfter * 1000;
+        setSignupCooldown(retryAfter);
+      } else if (isEmailVerificationLostError(e)) {
+        setEmailReverifyRequired(true);
+      } else {
+        // Prefer the backend's localized message ("이미 사용 중인 이메일입니다"
+        // etc.). Only the `message` field is forwarded — never the full body.
+        setSubmitError(
+          getErrorMessage(
+            e,
+            "가입 중 문제가 발생했어요. 잠시 후 다시 시도해주세요",
+          ),
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -268,10 +346,16 @@ export default function SignupProfileScreen() {
                   placeholderTextColor={Colors.outline}
                   style={styles.input}
                   testID="signup-profile.nickname.input"
+                  maxLength={NICKNAME_MAX_LENGTH}
                   returnKeyType="next"
                   onSubmitEditing={() => passwordRef.current?.focus()}
                 />
               </View>
+              {isNicknameTooLong && (
+                <Text style={styles.fieldError}>
+                  {`닉네임은 ${NICKNAME_MAX_LENGTH}자 이하로 입력해주세요`}
+                </Text>
+              )}
             </View>
 
             {/* Password — login.tsx prop set verbatim. No extra props. */}
@@ -474,6 +558,49 @@ export default function SignupProfileScreen() {
               </View>
             </View>
 
+            {signupCooldownActive && (
+              <View style={styles.submitErrorRow}>
+                <Ionicons
+                  name="alert-circle"
+                  size={14}
+                  color={Colors.error}
+                />
+                <Text style={styles.submitErrorText}>
+                  {`가입 요청이 너무 많았어요. ${signupCooldownMinutes}분 후 다시 시도해주세요`}
+                </Text>
+              </View>
+            )}
+
+            {/* 인증 상태 소실 — 재제출은 canSubmit에서 막히고, 이 링크가
+                유일한 진행 경로다. */}
+            {emailReverifyRequired && (
+              <View style={styles.reverifyBox}>
+                <View style={styles.submitErrorRow}>
+                  <Ionicons
+                    name="alert-circle"
+                    size={14}
+                    color={Colors.error}
+                  />
+                  <Text style={styles.submitErrorText}>
+                    이메일 인증이 만료됐거나 확인되지 않았어요. 이메일 인증을
+                    다시 진행해주세요
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={handleReverifyEmail}
+                  hitSlop={8}
+                  accessibilityRole="link"
+                  testID="signup-profile.reverify-link"
+                  style={({ pressed }) => [
+                    styles.reverifyBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.reverifyText}>이메일 인증 다시 하기</Text>
+                </Pressable>
+              </View>
+            )}
+
             {submitError !== "" && (
               <View style={styles.submitErrorRow}>
                 <Ionicons
@@ -508,7 +635,9 @@ export default function SignupProfileScreen() {
                     !canSubmit && styles.primaryBtnTextDisabled,
                   ]}
                 >
-                  가입하기
+                  {signupCooldownActive
+                    ? `가입하기 (${signupCooldownMinutes}분 후 가능)`
+                    : "가입하기"}
                 </Text>
               )}
             </Pressable>
@@ -686,9 +815,26 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   submitErrorText: {
+    // 두 줄 안내(인증 만료, 쿨다운)가 아이콘 옆에서 줄바꿈되도록 남은 폭을 차지.
+    flex: 1,
     fontSize: FontSize.bodySm,
     fontWeight: FontWeight.medium,
     color: Colors.error,
+  },
+
+  // 이메일 인증 복귀 링크 — signup.tsx resendBtn/resendText 톤
+  reverifyBox: {
+    gap: Spacing.xs,
+  },
+  reverifyBtn: {
+    alignSelf: "flex-start",
+    paddingVertical: Spacing.xs,
+  },
+  reverifyText: {
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
+    textDecorationLine: "underline",
   },
 
   // Primary button

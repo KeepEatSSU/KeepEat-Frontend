@@ -16,7 +16,7 @@ import {
   verifyEmailCode,
 } from "@/services/api";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -80,6 +80,27 @@ export default function SignupScreen() {
     }, 1000);
     return () => clearInterval(id);
   }, [sendCooldownActive]);
+
+  // signup-profile의 "이메일 인증 다시 하기" 진입(router.dismissTo + reverify
+  // nonce). 이 화면은 스택에 남아 있어(login → signup → signup-profile) codeSent와
+  // 옛 인증번호가 그대로라, 인증 전 상태로 되돌려 "인증번호 전송"부터 다시
+  // 시작하게 한다. 스택에 없어 새로 열린 경우(딥링크)에는 이메일만 채운다.
+  // 발송 쿨다운은 그 이메일에 대한 서버 응답이므로 건드리지 않는다. 정상
+  // 진입(login → signup)에는 param이 없어 아무 일도 하지 않는다.
+  const params = useLocalSearchParams<{ email?: string; reverify?: string }>();
+  const reverifyNonce =
+    typeof params.reverify === "string" ? params.reverify : "";
+  const reverifyEmail =
+    typeof params.email === "string" ? params.email.trim() : "";
+
+  useEffect(() => {
+    if (reverifyNonce === "") return;
+    if (reverifyEmail !== "") setEmail(reverifyEmail);
+    setCodeSent(false);
+    setVerifyCode("");
+    setVerifyError("");
+    setSendError("");
+  }, [reverifyNonce, reverifyEmail]);
 
   // 자동완성이 붙이는 끝 공백은 형식 오류가 아니다 — 전송/검증/params가 모두
   // email.trim()을 쓰므로 검사도 같은 값 기준(find-password와 동일).
