@@ -187,9 +187,40 @@ export function getDraftStorageOptions(
   return snapshot?.optionsByIngredientId.get(draft.ingredientId);
 }
 
+/**
+ * 아직 아무 값도 없는 필드인지. 빈 카드(수동 추가 진입 직후)에서 "입력해주세요"
+ * 류 오류를 사용자가 손대기 전까지 숨기는 표시 정책에 쓴다 — 값이 있는데 틀린
+ * 경우(OCR 미매칭 이름, 0 이하 수량, 미지원 보관, 구매일보다 앞선 소비기한)는
+ * false 라 즉시 표시된다. 검증 자체(getIngredientDraftFieldErrors)는 이 값과
+ * 무관하게 항상 전체를 검사한다.
+ */
+export function isIngredientDraftFieldEmpty(
+  draft: IngredientDraft,
+  field: IngredientDraftValidationField,
+): boolean {
+  switch (field) {
+    case "name":
+      return draft.name.trim() === "";
+    case "quantity":
+      return draft.quantity === null;
+    case "unit":
+      return !draft.unit;
+    case "storage":
+      return draft.storage == null;
+    case "expirationDate":
+      return draft.expirationDate == null;
+  }
+}
+
+/**
+ * @param purchaseDate 구매일. 주면 소비기한이 이보다(날짜 단위) 앞설 때 오류.
+ *   서버는 날짜 관계를 검증하지 않아(daysLeft 음수 행이 그대로 생김) 프론트가
+ *   전송 전에 막는다. 생략·null·Invalid Date 면 이 규칙은 건너뛴다.
+ */
 export function getIngredientDraftFieldErrors(
   draft: IngredientDraft,
   snapshot?: ResolvedSnapshot | null,
+  purchaseDate?: Date | null,
 ): IngredientDraftFieldErrors {
   const errors: IngredientDraftFieldErrors = {};
 
@@ -225,6 +256,14 @@ export function getIngredientDraftFieldErrors(
     Number.isNaN(draft.expirationDate.getTime())
   ) {
     errors.expirationDate = "소비기한을 선택해주세요";
+  } else if (
+    draft.expirationDate != null &&
+    purchaseDate != null &&
+    !Number.isNaN(purchaseDate.getTime()) &&
+    startOfDay(draft.expirationDate).getTime() <
+      startOfDay(purchaseDate).getTime()
+  ) {
+    errors.expirationDate = "소비기한은 구매일보다 빠를 수 없어요";
   }
 
   return errors;
@@ -233,8 +272,13 @@ export function getIngredientDraftFieldErrors(
 export function getFirstIngredientDraftValidationError(
   draft: IngredientDraft,
   snapshot?: ResolvedSnapshot | null,
+  purchaseDate?: Date | null,
 ): IngredientDraftValidationResult | null {
-  const fieldErrors = getIngredientDraftFieldErrors(draft, snapshot);
+  const fieldErrors = getIngredientDraftFieldErrors(
+    draft,
+    snapshot,
+    purchaseDate,
+  );
   for (const field of VALIDATION_FIELD_ORDER) {
     const message = fieldErrors[field];
     if (message) return { field, message, fieldErrors };
@@ -245,6 +289,10 @@ export function getFirstIngredientDraftValidationError(
 export function isIngredientDraftValid(
   draft: IngredientDraft,
   snapshot?: ResolvedSnapshot | null,
+  purchaseDate?: Date | null,
 ): boolean {
-  return getFirstIngredientDraftValidationError(draft, snapshot) === null;
+  return (
+    getFirstIngredientDraftValidationError(draft, snapshot, purchaseDate) ===
+    null
+  );
 }

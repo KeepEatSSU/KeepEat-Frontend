@@ -272,6 +272,9 @@ export function IngredientPickerSheet({
                 autoCorrect={false}
                 autoCapitalize="none"
                 returnKeyType="search"
+                // 검색어가 그대로 "직접 추가하기"의 이름(customName)이 된다 —
+                // 서버 상한 100자.
+                maxLength={100}
               />
               {search.length > 0 && (
                 <Pressable
@@ -851,16 +854,19 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
     textAlign: "center",
   },
+  // 좌측 칼럼은 폭 100 − 좌우 패딩 20 = 80pt. bodySm(13)이면 둘째 줄
+  // "재료가 없어요"(한글 6자 ≈ 80pt+)가 넘쳐 "요"만 셋째 줄로 떨어진다 —
+  // 칼럼의 다른 라벨(paneLabel·recentName)과 같은 11pt 로 맞추고 가로 패딩을
+  // 없애 두 줄로 고정한다.
   recentEmpty: {
     paddingVertical: Spacing.xl,
-    paddingHorizontal: Spacing.xs,
   },
   recentEmptyText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.labelSm,
     fontWeight: FontWeight.medium,
     color: Colors.outline,
     textAlign: "center",
-    lineHeight: 18,
+    lineHeight: 16,
   },
   categoryGrid: {
     flexDirection: "row",

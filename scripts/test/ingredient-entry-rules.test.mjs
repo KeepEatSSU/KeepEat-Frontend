@@ -7,7 +7,10 @@
 //   - 단위: constants/domain.ts UNITS 안의 값만
 //   - 보관: 필수. 마스터 재료는 snapshot의 storage option에 있는 보관만
 //   - 소비기한: null 허용(서비스가 구매일+7일로 폴백), 과거 날짜도 막지 않음,
-//     Invalid Date만 오류
+//     Invalid Date 는 오류. 구매일을 함께 주면 그보다(날짜 단위) 앞선 소비기한도
+//     오류 — 서버가 날짜 관계를 검증하지 않아 프론트가 막는다(BE-ING-5).
+//   - isIngredientDraftFieldEmpty: "아직 값이 없음"(오류를 손대기 전까지 숨김)과
+//     "값이 있는데 틀림"(즉시 표시)을 가르는 표시 정책 헬퍼
 // 규칙을 바꾸면 이 파일도 같이 바꿀 것.
 
 import test from "node:test";
@@ -23,6 +26,7 @@ import {
   getIngredientDraftFieldErrors,
   getStorageWindowDays,
   getSupportedStorages,
+  isIngredientDraftFieldEmpty,
   isIngredientDraftValid,
   isStorageSelectable,
   mapStorageTypeFromApi,
@@ -194,6 +198,76 @@ test("소비기한: null과 과거 날짜는 막지 않고 Invalid Date만 오�
   assert.equal(expiryError(new Date(2000, 0, 1)), undefined);
   assert.equal(expiryError(new Date(2099, 11, 31)), undefined);
   assert.equal(expiryError(new Date(Number.NaN)), "소비기한을 선택해주세요");
+});
+
+test("소비기한: 구매일을 주면 그보다 앞선 날짜만 막고, 같은 날·시각 차이는 통과", () => {
+  const purchase = local(2026, 9, 24, 23, 59);
+  // 기본값 인자를 쓰지 않는다 — `undefined` 를 명시적으로 넘기는 "구매일 생략"
+  // 케이스가 기본값으로 대체되면 그 케이스를 검사하지 못한다.
+  const expiryError = (expirationDate, purchaseDate) =>
+    getIngredientDraftFieldErrors(makeDraft({ expirationDate }), undefined, purchaseDate)
+      .expirationDate;
+  const TOO_EARLY = "소비기한은 구매일보다 빠를 수 없어요";
+
+  assert.equal(expiryError(local(2026, 9, 23), purchase), TOO_EARLY);
+  assert.equal(expiryError(local(2000, 1, 1), purchase), TOO_EARLY);
+  // 날짜 단위 비교 — 구매일 23:59 vs 소비기한 00:00 같은 날은 통과.
+  assert.equal(expiryError(local(2026, 9, 24, 0, 0), purchase), undefined);
+  assert.equal(expiryError(local(2026, 9, 25), purchase), undefined);
+  // 구매일보다 뒤인 과거 날짜(이미 지난 재료)는 여전히 등록할 수 있다.
+  assert.equal(expiryError(local(2026, 9, 25), local(2026, 9, 1)), undefined);
+  // 구매일을 모르면(생략·null·Invalid Date) 순서 규칙은 건너뛴다.
+  assert.equal(expiryError(local(2000, 1, 1), undefined), undefined);
+  assert.equal(expiryError(local(2000, 1, 1), null), undefined);
+  assert.equal(expiryError(local(2000, 1, 1), new Date(Number.NaN)), undefined);
+  // 소비기한이 없으면 순서 규칙도 없다(서비스 폴백이 구매일 기준이라 안전).
+  assert.equal(expiryError(null, purchase), undefined);
+  // Invalid Date 는 순서보다 먼저 잡힌다.
+  assert.equal(expiryError(new Date(Number.NaN), purchase), "소비기한을 선택해주세요");
+
+  // 첫 오류·유효성 판정도 구매일을 그대로 넘긴다.
+  const draft = makeDraft({ expirationDate: local(2026, 9, 23) });
+  assert.deepEqual(getFirstIngredientDraftValidationError(draft, makeSnapshot(), purchase), {
+    field: "expirationDate",
+    message: "소비기한은 구매일보다 빠를 수 없어요",
+    fieldErrors: { expirationDate: "소비기한은 구매일보다 빠를 수 없어요" },
+  });
+  assert.equal(isIngredientDraftValid(draft, makeSnapshot(), purchase), false);
+  assert.equal(isIngredientDraftValid(draft, makeSnapshot()), true);
+});
+
+// ─── 표시 정책: 빈 필드 vs 틀린 값 ────────────────────────────────────────────
+
+test("isIngredientDraftFieldEmpty: 값이 없으면 true, 값이 있는데 틀리면 false", () => {
+  const empty = makeDraft({
+    ingredientId: undefined,
+    name: "",
+    quantity: null,
+    unit: "",
+    storage: null,
+    expirationDate: null,
+  });
+  for (const field of ["name", "quantity", "unit", "storage", "expirationDate"]) {
+    assert.equal(isIngredientDraftFieldEmpty(empty, field), true, field);
+  }
+  // 공백뿐인 이름도 비어 있다.
+  assert.equal(isIngredientDraftFieldEmpty(makeDraft({ name: "  " }), "name"), true);
+
+  const filled = makeDraft();
+  for (const field of ["name", "quantity", "unit", "storage", "expirationDate"]) {
+    assert.equal(isIngredientDraftFieldEmpty(filled, field), false, field);
+  }
+  // OCR 미매칭(이름은 있는데 ingredientId 없음) → 비어 있지 않음 = 즉시 표시 대상.
+  const unmatched = makeDraft({ ingredientId: undefined, name: "계란 10개" });
+  assert.equal(isIngredientDraftFieldEmpty(unmatched, "name"), false);
+  assert.equal(getIngredientDraftFieldErrors(unmatched).name, "식재료를 선택해주세요");
+  // 0 수량·미지원 보관·구매일보다 앞선 소비기한도 "값이 있는데 틀림".
+  assert.equal(isIngredientDraftFieldEmpty(makeDraft({ quantity: 0 }), "quantity"), false);
+  assert.equal(isIngredientDraftFieldEmpty(makeDraft({ storage: "frozen" }), "storage"), false);
+  assert.equal(
+    isIngredientDraftFieldEmpty(makeDraft({ expirationDate: local(2000, 1, 1) }), "expirationDate"),
+    false,
+  );
 });
 
 // ─── 검증: 첫 오류 순서 ─────────────────────────────────────────────────────────

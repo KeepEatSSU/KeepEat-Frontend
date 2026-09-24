@@ -86,6 +86,9 @@ export default function AddConfirmScreen() {
   // 경로는 화면이 곧 언마운트되므로 되돌리지 않고, 실패(catch)에서만 푼다.
   const actionLockRef = useRef(false);
   const [validationError, setValidationError] = useState("");
+  // 비활성 '완료'를 탭한 시점에 있던 카드 id — 그 카드들은 빈 필드의 오류까지
+  // 모두 드러낸다. 그 뒤 추가된 새 카드는 다시 손대기 전까지 조용하다.
+  const [revealedIds, setRevealedIds] = useState<readonly string[]>([]);
 
   // Modal state
   const [isCancelModalVisible, setIsCancelModalVisible] = useState(false);
@@ -132,7 +135,9 @@ export default function AddConfirmScreen() {
   };
 
   const hasAnyError = items.some(
-    (it) => getFirstIngredientDraftValidationError(it, snapshot) !== null,
+    (it) =>
+      getFirstIngredientDraftValidationError(it, snapshot, purchaseDate) !==
+      null,
   );
   // 카드를 전부 삭제하면 hasAnyError(some)가 false 라 빈 목록이 제출될 수 있다.
   const noItems = items.length === 0;
@@ -180,7 +185,13 @@ export default function AddConfirmScreen() {
   };
 
   const handleConfirm = async () => {
-    if (cannotSubmit || submitting || actionLockRef.current) return;
+    if (submitting || actionLockRef.current) return;
+    // 비활성 상태의 '완료'는 제출하지 않고, 아직 숨겨 둔 빈 필드 오류를 카드에
+    // 드러내기만 한다 — 사용자가 "입력 확인 필요"가 무엇인지 볼 수 있게.
+    if (cannotSubmit) {
+      setRevealedIds(items.map((it) => it.id));
+      return;
+    }
 
     // Every non-custom draft must be linked to a master ingredient before
     // submit. OCR can return UNMATCHED rows that look filled but have no
@@ -321,6 +332,7 @@ export default function AddConfirmScreen() {
               key={item.id}
               item={item}
               purchaseDate={purchaseDate}
+              showAllErrors={revealedIds.includes(item.id)}
               onUpdate={(patch) => updateItem(item.id, patch)}
               onDelete={() => deleteItem(item.id)}
               onCategoryPress={() => openCategoryPicker(item.id)}
@@ -373,7 +385,11 @@ export default function AddConfirmScreen() {
 
         <Pressable
           onPress={handleConfirm}
-          disabled={cannotSubmit || submitting}
+          // cannotSubmit 이어도 탭은 받는다(제출은 handleConfirm 이 막고 카드의
+          // 숨은 오류만 드러냄). 모양·보조기술 상태는 그대로 비활성.
+          disabled={submitting}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: cannotSubmit || submitting }}
           style={({ pressed }) => [
             styles.confirmBtn,
             (cannotSubmit || submitting) && styles.confirmBtnDisabled,
@@ -408,7 +424,7 @@ export default function AddConfirmScreen() {
       <ConfirmModal
         visible={isCancelModalVisible}
         title="등록 취소"
-        subtitle={"입력 중인 식재료 정보가 사라집니다.\n정말 나가시겠습니까?"}
+        subtitle={"입력한 식재료 정보가 사라져요.\n정말 나갈까요?"}
         confirmLabel="나가기"
         cancelLabel="계속 작성"
         destructive

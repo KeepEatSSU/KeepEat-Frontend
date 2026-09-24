@@ -373,8 +373,8 @@ function DetailEditor({
   // 등록 플로우(add-confirm)와 같은 규칙·문구를 쓴다. 단, 이름·수량은 손댄
   // 경우에만 검사한다 — 과거에 수량 0/미입력으로 저장된 행도 다른 필드는 고칠
   // 수 있어야 한다. 보관 방식은 상세에서 마스터 옵션 밖으로도 옮길 수 있어
-  // (예: 냉동 보관) 등록 규칙을 적용하지 않고, 소비기한 규칙(Invalid Date)은
-  // picker 가 항상 유효한 날짜만 내므로 여기선 해당 없다.
+  // (예: 냉동 보관) 등록 규칙을 적용하지 않는다. 소비기한은 Invalid Date 는
+  // picker 가 내지 않아 해당 없고, 구매일보다 앞서는 순서 오류만 건다(아래).
   // 커스텀 항목은 별명(customName)이 곧 표시 이름이라 비우면 이름 없는 카드가
   // 된다 (mapIngredientFromApi 참고).
   const nicknameIsDisplayName = init.isCustom || init.ingredientId == null;
@@ -391,6 +391,7 @@ function DetailEditor({
       isCustom,
     },
     snapshot,
+    purchaseDate,
   );
   // 이름 규칙은 별명이 곧 표시 이름인 행에만 건다 — 마스터 항목의 이름은
   // 상세에서 바꿀 수 없어, 거기서 걸리면 사용자가 풀 방법이 없다.
@@ -400,7 +401,15 @@ function DetailEditor({
       : "";
   const quantityError =
     capacity !== init.capacity ? (fieldErrors.quantity ?? "") : "";
-  const firstValidationError = nameError || quantityError;
+  // 소비기한 순서 오류(구매일보다 앞섬)는 구매일이나 소비기한을 손댄 경우에만
+  // — 과거에 그렇게 저장된 행도 다른 필드는 고칠 수 있어야 한다. 서버는 날짜
+  // 관계를 검증하지 않는다.
+  const expiryError =
+    !sameDay(expirationDate, init.expirationDate) ||
+    !sameDay(purchaseDate, init.purchaseDate)
+      ? (fieldErrors.expirationDate ?? "")
+      : "";
+  const firstValidationError = nameError || quantityError || expiryError;
   const canSave = isDirty && firstValidationError === "" && !submitting;
 
   // 딥링크 등으로 뒤 스택 없이 진입했으면 back()이 무동작이라 탭으로 보낸다
@@ -615,6 +624,9 @@ function DetailEditor({
               multiline
               returnKeyType="done"
               blurOnSubmit
+              // 서버 customName 상한 — 초과하면 PATCH 가 409 DATA_CONFLICT 로
+              // 실패해 원인을 알 수 없다.
+              maxLength={100}
               placeholder="이름을 입력하세요"
               placeholderTextColor={Colors.outline}
             />
@@ -669,32 +681,44 @@ function DetailEditor({
               container so the connection between them reads visually. Same
               shape as the add-confirm card. Falls back to standalone date
               picker when there's no master-record match for these chips. */}
-          {hasQuickExpiry ? (
-            <View style={styles.expiryGroup}>
-              <Text style={styles.expiryGroupLabel}>소비기한</Text>
-              <QuickExpiryPicker
-                ingredientId={masterIngredientId}
-                storage={storage}
-                purchaseDate={purchaseDate}
-                expirationDate={expirationDate}
-                onPick={setExpirationDate}
-                showLabel={false}
-                inGroup
-              />
+          <View style={styles.fieldWithError}>
+            {hasQuickExpiry ? (
+              <View style={styles.expiryGroup}>
+                <Text style={styles.expiryGroupLabel}>소비기한</Text>
+                <QuickExpiryPicker
+                  ingredientId={masterIngredientId}
+                  storage={storage}
+                  purchaseDate={purchaseDate}
+                  expirationDate={expirationDate}
+                  onPick={setExpirationDate}
+                  showLabel={false}
+                  inGroup
+                />
+                <ExpandableDatePicker
+                  value={expirationDate}
+                  onChange={setExpirationDate}
+                  suffix="까지"
+                />
+              </View>
+            ) : (
               <ExpandableDatePicker
+                label="소비기한"
                 value={expirationDate}
                 onChange={setExpirationDate}
                 suffix="까지"
               />
-            </View>
-          ) : (
-            <ExpandableDatePicker
-              label="소비기한"
-              value={expirationDate}
-              onChange={setExpirationDate}
-              suffix="까지"
-            />
-          )}
+            )}
+            {expiryError !== "" && (
+              <View style={styles.errorRow}>
+                <Ionicons
+                  name="information-circle"
+                  size={14}
+                  color={Colors.error}
+                />
+                <Text style={styles.errorText}>{expiryError}</Text>
+              </View>
+            )}
+          </View>
 
         </View>
 
@@ -745,7 +769,7 @@ function DetailEditor({
       {/* ── Delete Confirm Modal ── */}
       <ConfirmModal
         visible={deleteModalVisible}
-        message="삭제하시겠습니까?"
+        message="삭제할까요?"
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteModalVisible(false)}
         onRequestClose={() => setDeleteModalVisible(false)}
