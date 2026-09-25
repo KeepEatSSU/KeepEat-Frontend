@@ -22,6 +22,7 @@ import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { ExpandableDatePicker } from "@/components/ExpandableDatePicker";
 import { QuickExpiryPicker } from "@/components/QuickExpiryPicker";
 import { ErrorScreen } from "@/components/ErrorScreen";
+import { withParticle } from "@/utils/koreanParticle";
 import { IngredientIcon } from "@/components/IngredientIcon";
 import { useToast } from "@/components/Toast";
 import {
@@ -571,7 +572,8 @@ function DetailEditor({
 
   // 삭제 확인 부제 — 무엇을 지우는지 말한다. 이름이 비어 있는 행(빈 customName)
   // 은 대상 없이 묻는다. `name` 은 이 편집기가 떠 있는 동안 바뀌지 않는다.
-  const deleteTarget = name.trim() !== "" ? `${name}을(를) ` : "";
+  const deleteTarget =
+    name.trim() !== "" ? `${withParticle(name.trim(), "을/를")} ` : "";
   const deleteSubtitle = `${deleteTarget}냉장고에서 삭제할까요?\n삭제한 식재료는 되돌릴 수 없어요`;
 
   return (
