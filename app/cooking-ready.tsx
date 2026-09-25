@@ -26,7 +26,7 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { getRecipeDetail, type RecipeDetailDto } from "@/services/recipes";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { formatAmount } from "@/utils/recipeServings";
 import { getOwnedIngredientsByRecipe } from "@/services/userIngredients";
 
@@ -94,7 +94,9 @@ export default function CookingReadyScreen() {
         setIsError(false);
         setLoadError(null);
       } catch (e) {
-        if (!cancelled) {
+        // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject된 경우는 곧
+        // /login으로 교체된다 — 그 위에 오류 화면을 겹쳐 띄우지 않는다.
+        if (!cancelled && getErrorStatus(e) !== 401) {
           setIsError(true);
           setLoadError(e);
         }
@@ -293,7 +295,9 @@ export default function CookingReadyScreen() {
             pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
           ]}
         >
-          <Text style={styles.ctaText}>바로 요리하러 가기</Text>
+          <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
+            바로 요리하러 가기
+          </Text>
           <Ionicons name="play" size={18} color={Colors.onPrimary} />
         </Pressable>
       </GlassBottomBar>
@@ -506,8 +510,11 @@ const styles = StyleSheet.create({
   // cooking-step의 navBtnPrimary와 통일 — gradient/큰 텍스트로 인한 시각적
   // 과중을 덜고 두 화면이 같은 톤의 primary CTA를 갖도록. "시작" 강조는
   // play 아이콘으로 유지.
+  // 고정 height 는 큰 글꼴에서 문구가 2줄이 되면 버튼 밖으로 삐져나갔다.
+  // minHeight 로 늘어나게 하고, 텍스트는 maxFontSizeMultiplier 1.3 으로 묶어
+  // 하단 바가 scrollContent paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
   ctaButton: {
-    height: Glass.bottomBarActionHeight,
+    minHeight: Glass.bottomBarActionHeight,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

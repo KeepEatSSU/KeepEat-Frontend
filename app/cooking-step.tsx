@@ -31,11 +31,21 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { getRecipeDetail, type RecipeDetailDto } from "@/services/recipes";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 
 // ─── Time Parsing ─────────────────────────────────────────────────────────────
 
-const TIME_REGEX = /(\d+분\s*\d*초?|\d+분|\d+초)/g;
+// 뒤에 '의'("3분의 1" 같은 분수)나 '도'("1초도" 같은 강조)가 오면 시간이 아니므로
+// 룩어헤드로 제외한다. '초' 그룹을 묶어 둬야 "10분 30초도"에서 백트래킹으로
+// "10분 30"(초 탈락)에 걸리지 않고 "10분"으로 물러난다. 파싱 테스트가 없어
+// 기대값을 여기 고정한다(node 로 확인):
+//   "양파 3분의 1개를 썬다" → 없음         "1초도 쉬지 말고"     → 없음
+//   "10분 30초 끓인다"     → "10분 30초"    "10분 30초도 끓인다"  → "10분"
+//   "3분 동안 볶는다"      → "3분"          "약 5~7분 끓인다"     → "7분"
+//   "1분 후 2분 더"        → "1분", "2분"   "5분이면 돼요"        → "5분"
+// 이전 정규식은 "3분 동안"에서 뒤 공백까지 "3분 "을 칩에 넣었다 — 이제 공백은
+// 칩 밖이다.
+const TIME_REGEX = /(\d+분(?:\s*\d+초)?|\d+초)(?![의도])/g;
 // .test() 전용 non-global 사본. /g 정규식은 lastIndex가 호출 사이에 남아 같은
 // 입력에도 결과가 달라질 수 있다.
 const HAS_TIME_REGEX = new RegExp(TIME_REGEX.source);
@@ -92,6 +102,15 @@ function formatTimer(seconds: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+/** 스크린리더용 남은 시간 — "2분 30초", "2분", "30초", "0초". */
+function formatTimerA11y(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  if (m > 0 && s > 0) return `${m}분 ${s}초`;
+  if (m > 0) return `${m}분`;
+  return `${s}초`;
+}
+
 // ─── Rich Instruction Text ────────────────────────────────────────────────────
 
 function RichInstruction({
@@ -105,6 +124,11 @@ function RichInstruction({
 }) {
   const segments = useMemo(() => parseInstruction(text), [text]);
 
+  // 중첩 Text 의 onPress 는 그대로는 스크린리더에 잡히지 않는다(Android 는
+  // role=link 인 조각만 접근성 링크 노드로 만든다). 링크로 두면 TalkBack 은
+  // 링크 메뉴에서, VoiceOver 는 링크 요소로 활성화할 수 있다. 주 경로는
+  // 아래 재생 버튼(단계 진입 시 첫 시간으로 미리 채워짐)이고, 이 링크는
+  // 종료 뒤 다시 시작하거나 다른 시간을 고르는 보조 경로다.
   return (
     <Text style={styles.instructionText}>
       {segments.map((seg, i) =>
@@ -116,6 +140,7 @@ function RichInstruction({
                 ? () => seg.seconds && onTimeTap(seg.seconds)
                 : undefined
             }
+            accessibilityRole={hasTimer ? "link" : undefined}
             style={hasTimer ? styles.timeChipInline : styles.timeChipStatic}
           >
             {seg.value}
@@ -270,7 +295,9 @@ export default function CookingStepScreen() {
         const detail = await getRecipeDetail(recipeId);
         if (!cancelled) setRecipe(detail);
       } catch (e) {
-        if (!cancelled) {
+        // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject된 경우는 곧
+        // /login으로 교체된다 — 그 위에 오류 화면을 겹쳐 띄우지 않는다.
+        if (!cancelled && getErrorStatus(e) !== 401) {
           setIsError(true);
           setLoadError(e);
         }
@@ -492,6 +519,7 @@ export default function CookingStepScreen() {
               <Text style={styles.timerLabel}>남은 시간</Text>
               <Text
                 maxFontSizeMultiplier={1.2}
+                accessibilityLabel={formatTimerA11y(timer.remaining)}
                 style={[
                   styles.timerText,
                   timer.remaining > 0 && timer.isRunning && styles.timerActive,
@@ -516,11 +544,23 @@ export default function CookingStepScreen() {
                 <Text style={styles.timerAdjustText}>-10초</Text>
               </Pressable>
 
+              {/* 스크린리더의 타이머 시작 경로. 지시문 속 시간 칩은 중첩 Text 라
+                  직접 활성화가 어렵고, 단계 진입 시 첫 시간이 미리 채워지므로 이
+                  버튼이 몇 분짜리를 시작하는지 라벨로 밝힌다. */}
               <Pressable
                 onPress={timer.toggle}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  timer.isRunning ? "타이머 일시정지" : "타이머 시작"
+                  timer.isRunning
+                    ? "타이머 일시정지"
+                    : timer.remaining > 0
+                      ? `${formatTimerA11y(timer.remaining)} 타이머 시작`
+                      : "타이머 시작"
+                }
+                accessibilityHint={
+                  !timer.isRunning && timer.remaining === 0
+                    ? "지시문의 시간 링크나 10초 늘리기로 시간을 정하면 시작할 수 있어요"
+                    : undefined
                 }
                 accessibilityState={{ disabled: timer.remaining === 0 }}
                 style={({ pressed }) => [
@@ -580,6 +620,7 @@ export default function CookingStepScreen() {
             color={isFirst ? Colors.outlineVariant : Colors.onSecondaryContainer}
           />
           <Text
+            maxFontSizeMultiplier={1.3}
             style={[
               styles.navBtnSecondaryText,
               isFirst && styles.navBtnTextDisabled,
@@ -602,7 +643,7 @@ export default function CookingStepScreen() {
             pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
           ]}
         >
-          <Text style={styles.navBtnPrimaryText}>
+          <Text style={styles.navBtnPrimaryText} maxFontSizeMultiplier={1.3}>
             {isLast ? "요리 완료" : "다음 단계"}
           </Text>
           {!isLast && (
@@ -682,10 +723,12 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     letterSpacing: LetterSpacing.tight,
   },
+  // outlineVariant 는 COOKING_BG 위에서 1.62:1 이라 사실상 안 보였다. outline 은
+  // 4:1 이상으로 큰 글자 기준(3:1)을 넘는다.
   stepTotal: {
     fontSize: FontSize.headlineSm,
     fontWeight: FontWeight.medium,
-    color: Colors.outlineVariant,
+    color: Colors.outline,
   },
 
   // Content
@@ -765,8 +808,10 @@ const styles = StyleSheet.create({
   timerActive: {
     color: Colors.primary,
   },
+  // 시작 전/종료 후 00:00. outline(중간 회색)이라 실행 중(primary)·일시정지
+  // (onSurface 진한 색)와 여전히 구분되면서 배경 대비는 4:1 이상.
   timerDimmed: {
-    color: Colors.outlineVariant,
+    color: Colors.outline,
   },
 
   // Timer controls
@@ -809,9 +854,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
+  // 고정 height 는 큰 글꼴에서 문구가 2줄이 되면 버튼 밖으로 삐져나갔다.
+  // minHeight 로 늘어나게 하고, 텍스트는 maxFontSizeMultiplier 1.3 으로 묶어
+  // 하단 바가 contentArea paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
   navBtn: {
     flex: 1,
-    height: Glass.bottomBarActionHeight,
+    minHeight: Glass.bottomBarActionHeight,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

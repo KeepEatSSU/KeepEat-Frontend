@@ -132,7 +132,9 @@ export default function CookingCompleteScreen() {
         setIsError(false);
         setLoadError(null);
       } catch (e) {
-        if (!cancelled) {
+        // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject된 경우는 곧
+        // /login으로 교체된다 — 그 위에 오류 화면을 겹쳐 띄우지 않는다.
+        if (!cancelled && getErrorStatus(e) !== 401) {
           setIsError(true);
           setLoadError(e);
         }
@@ -209,13 +211,17 @@ export default function CookingCompleteScreen() {
           await completeCooking(recipeId);
           cookRecordedRef.current = true;
         } catch (e) {
-          showTopToast({
-            message: getErrorMessage(
-              e,
-              "요리 기록 저장에 실패했어요. 다시 시도해 주세요",
-            ),
-            variant: "error",
-          });
+          // 세션 만료(401)면 곧 /login으로 교체된다 — 토스트만 생략하고 잠금
+          // 해제는 그대로 실행한다.
+          if (getErrorStatus(e) !== 401) {
+            showTopToast({
+              message: getErrorMessage(
+                e,
+                "요리 기록 저장에 실패했어요. 다시 시도해 주세요",
+              ),
+              variant: "error",
+            });
+          }
           setSubmitting(false);
           return;
         }
@@ -237,13 +243,16 @@ export default function CookingCompleteScreen() {
             ? await deleteWithoutStaleIds(deleteIds)
             : false;
           if (!recovered) {
-            showTopToast({
-              message: getErrorMessage(
-                e,
-                "재료 삭제에 실패했어요. 다시 시도해 주세요",
-              ),
-              variant: "error",
-            });
+            // 401(세션 만료)은 토스트만 생략 — 잠금 해제는 그대로.
+            if (getErrorStatus(e) !== 401) {
+              showTopToast({
+                message: getErrorMessage(
+                  e,
+                  "재료 삭제에 실패했어요. 다시 시도해 주세요",
+                ),
+                variant: "error",
+              });
+            }
             setSubmitting(false);
             return;
           }
@@ -489,7 +498,7 @@ export default function CookingCompleteScreen() {
           {submitting ? (
             <ActivityIndicator color={Colors.onPrimary} />
           ) : (
-            <Text style={styles.ctaText}>
+            <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
               {selectedIds.size > 0
                 ? `선택한 ${selectedIds.size}개 비우고 식사하러 가기`
                 : `비울 재료 없이 식사하러 가기`}
@@ -717,8 +726,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
+  // 고정 height 는 큰 글꼴에서 "선택한 N개 비우고 식사하러 가기"가 2줄이 되면
+  // 버튼 밖으로 삐져나갔다. minHeight 로 늘어나게 하고, 텍스트는
+  // maxFontSizeMultiplier 1.3 으로 묶어 하단 바가 scrollContent
+  // paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
   ctaButton: {
-    height: Glass.bottomBarActionHeight,
+    minHeight: Glass.bottomBarActionHeight,
     backgroundColor: GlassAction.primaryBackground,
     borderRadius: Radius.xl,
     alignItems: "center",
@@ -733,5 +746,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.bodyLg,
     fontWeight: FontWeight.bold,
     color: Colors.onPrimary,
+    // 큰 글꼴에서 2줄이 되면 줄이 왼쪽으로 붙는다 — 1줄일 때는 영향 없음.
+    textAlign: "center",
   },
 });
