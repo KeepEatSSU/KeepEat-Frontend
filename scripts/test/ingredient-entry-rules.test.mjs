@@ -11,6 +11,8 @@
 //     오류 — 서버가 날짜 관계를 검증하지 않아 프론트가 막는다(BE-ING-5).
 //   - isIngredientDraftFieldEmpty: "아직 값이 없음"(오류를 손대기 전까지 숨김)과
 //     "값이 있는데 틀림"(즉시 표시)을 가르는 표시 정책 헬퍼
+//   - reanchorAutoExpiryToPurchaseDate: 등록 화면 구매일 변경 시 자동 계산 소비
+//     기한만 새 구매일+평균으로 옮기고, 직접 고른 값은 유지
 // 규칙을 바꾸면 이 파일도 같이 바꿀 것.
 
 import test from "node:test";
@@ -32,6 +34,7 @@ import {
   mapStorageTypeFromApi,
   mapStorageTypeToApi,
   normalizeOcrStorageOption,
+  reanchorAutoExpiryToPurchaseDate,
   resolveInitialStorageAndExpiry,
   startOfDay,
 } from "@/utils/ingredientEntryRules";
@@ -538,4 +541,43 @@ test("getAutoExpiryForStorageChange: 사용자가 직접 고친 소비기한은 
       undefined,
     );
   }
+});
+
+test("reanchorAutoExpiryToPurchaseDate: 구매일이 바뀌면 자동 소비기한만 새 구매일+평균으로 옮기고, 직접 고른 값·보관 미선택·옵션을 모르는 draft는 같은 객체 그대로", () => {
+  const snapshot = makeSnapshot();
+  const newPurchase = local(2026, 9, 18);
+
+  // 9/21 구매 기준 냉장 평균(+21일)이던 자동값 → 9/18 기준 10/9 로 따라온다.
+  const auto = makeDraft({ expirationDate: local(2026, 10, 12) });
+  const moved = reanchorAutoExpiryToPurchaseDate(auto, snapshot, newPurchase);
+  assert.notEqual(moved, auto);
+  assert.deepEqual(ymd(moved.expirationDate), [2026, 10, 9]);
+  assert.equal(moved.quantity, auto.quantity);
+  assert.equal(moved.storage, auto.storage);
+  // 원본은 건드리지 않는다.
+  assert.deepEqual(ymd(auto.expirationDate), [2026, 10, 12]);
+
+  // 이미 그 날짜면 같은 객체(카드 메모가 깨지지 않게).
+  assert.equal(reanchorAutoExpiryToPurchaseDate(moved, snapshot, newPurchase), moved);
+  // 소비기한이 아직 없어도(null) 보관과 옵션이 있으면 채운다.
+  const empty = makeDraft({ expirationDate: null });
+  assert.deepEqual(
+    ymd(reanchorAutoExpiryToPurchaseDate(empty, snapshot, newPurchase).expirationDate),
+    [2026, 10, 9],
+  );
+
+  // 직접 고른 값(달력·빠른 칩 모두 expirationManuallySet)은 그대로.
+  const manual = makeDraft({ expirationManuallySet: true });
+  assert.equal(reanchorAutoExpiryToPurchaseDate(manual, snapshot, newPurchase), manual);
+  // 보관 미선택·내 재료·스냅샷 밖 id·옵션에 없는 보관(양파 냉동)·snapshot 없음도 그대로.
+  for (const untouched of [
+    makeDraft({ storage: null }),
+    makeDraft({ isCustom: true, ingredientId: undefined }),
+    makeDraft({ ingredientId: 999 }),
+    makeDraft({ storage: "frozen" }),
+  ]) {
+    assert.equal(reanchorAutoExpiryToPurchaseDate(untouched, snapshot, newPurchase), untouched);
+  }
+  const noSnapshot = makeDraft();
+  assert.equal(reanchorAutoExpiryToPurchaseDate(noSnapshot, null, newPurchase), noSnapshot);
 });

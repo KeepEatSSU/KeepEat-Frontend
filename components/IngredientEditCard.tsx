@@ -576,11 +576,11 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     opacity: 0.7,
   },
+  // 대비: error 를 흐리게(0.6) 깔면 흰 카드 위 3.1:1 로 AA 미달 — 불투명하게.
   deleteText: {
     fontSize: FontSize.bodySm,
     fontWeight: FontWeight.medium,
     color: Colors.error,
-    opacity: 0.6,
   },
   nicknameInput: {
     backgroundColor: Colors.fieldBackground,
@@ -635,11 +635,11 @@ const styles = StyleSheet.create({
   storageLabelError: {
     color: Colors.error,
   },
+  // '필수' 라벨 — onSurfaceVariant 를 0.55 로 흐리면 2.8:1 로 AA 미달.
   storageRequiredText: {
     fontSize: FontSize.labelSm,
     fontWeight: FontWeight.bold,
     color: Colors.onSurfaceVariant,
-    opacity: 0.55,
   },
   storageRequiredTextError: {
     color: Colors.error,
@@ -667,11 +667,13 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
     opacity: 0.5,
   },
+  // 미선택(선택 가능) 칩 글자. 예전 opacity 0.5 는 surfaceContainerHigh 위에서
+  // 2.4:1 로 AA 미달이었고 미지원 칩(storageChipDisabled)과 같은 '흐린 회색'
+  // 으로 보였다 — 불투명(7.6:1)으로 두고, 선택 칩은 primary 채움으로 구분한다.
   storageChipText: {
     fontSize: FontSize.labelMd,
     fontWeight: FontWeight.bold,
     color: Colors.onSurfaceVariant,
-    opacity: 0.5,
   },
   storageChipTextNeedsAction: {
     color: Colors.error,

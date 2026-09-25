@@ -85,9 +85,18 @@ export function CapacityInput({
     return () => subs.forEach((sub) => sub.remove());
   }, [editing]);
 
+  // 수량은 정수만 받는다. Android 'numeric' 패드는 '.'·'-' 키가 있어 "1.5" 가
+  // parseInt 로 조용히 1 이 됐고, 서버에 소수로 저장된 행(OCR 경로)은 상세에서
+  // 수량칸을 탭했다 떼기만 해도 "0.5"→0 으로 커밋돼 저장이 막혔다. 키보드는
+  // number-pad(숫자만), 입력 중 숫자 외 문자는 버리고(붙여넣기·외부 키보드),
+  // 그래도 정수가 아닌 draft(서버 소수 행을 열었다 그대로 닫은 경우)는 커밋하지
+  // 않고 원래 값으로 되돌린다 — 안 건드린 소수 행은 그대로 남는다. 소수 수량
+  // 자체의 정책(BE-ING-2)은 미결.
+  const isIntegerDraft = (text: string) => /^\d+$/.test(text);
+
   const commitDraft = () => {
     setEditing(false);
-    const parsed = parseInt(draft, 10);
+    const parsed = isIntegerDraft(draft) ? parseInt(draft, 10) : NaN;
     if (!isNaN(parsed) && parsed >= min && parsed <= MAX_QUANTITY) {
       setLimitHit(false);
       onValueChange(parsed);
@@ -104,17 +113,23 @@ export function CapacityInput({
   // 않으면 RN 이 controlled value 로 네이티브 텍스트를 되돌린다. 이미 상한을
   // 넘긴 값(다른 클라이언트로 저장된 행)을 지워서 줄이는 편집은 막지 않는다.
   const handleChangeText = (text: string) => {
-    if (parseInt(text, 10) > MAX_QUANTITY && text.length >= draft.length) {
+    // number-pad 는 숫자만 내지만 붙여넣기·외부 키보드는 다른 문자를 낼 수 있다
+    // (signup 인증코드와 같은 방어).
+    const digits = text.replace(/\D/g, "");
+    if (parseInt(digits, 10) > MAX_QUANTITY && digits.length >= draft.length) {
       setLimitHit(true);
       return;
     }
     setLimitHit(false);
-    setDraft(text);
+    setDraft(digits);
   };
 
   // 입력 중(포커스 유지)에는 화면에 보이는 draft 가 기준값 — 옛 value 로
-  // 계산하면 화면엔 draft 가 남은 채 다른 값이 저장된다.
-  const draftValue = editing ? parseInt(draft, 10) : NaN;
+  // 계산하면 화면엔 draft 가 남은 채 다른 값이 저장된다. 정수가 아닌 draft
+  // (서버 소수 행 "0.5")는 커밋되지 않을 값이라 믿지 않고 value 로 계산한다
+  // — 편집 중이 아닐 때의 ± 와 같은 결과(0.5 → 1.5).
+  const draftValue =
+    editing && isIntegerDraft(draft) ? parseInt(draft, 10) : NaN;
   const current =
     !isNaN(draftValue) && draftValue >= min ? draftValue : (value ?? 0);
 
@@ -177,7 +192,10 @@ export function CapacityInput({
             onBlur={commitDraft}
             onChangeText={handleChangeText}
             onSubmitEditing={commitDraft}
-            keyboardType="numeric"
+            // 'numeric' 은 Android 에서 '.'·'-' 키, iOS 에서 '.' 키가 있는 패드라
+            // 정수 입력에 맞지 않다. number-pad 는 두 플랫폼 모두 숫자만
+            // (iOS 는 numeric 과 같이 return 키 없음 → onBlur 커밋 그대로).
+            keyboardType="number-pad"
             returnKeyType="done"
             selectTextOnFocus
             accessibilityLabel={

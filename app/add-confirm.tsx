@@ -20,10 +20,11 @@ import {
   createIngredients,
   mapIngredientToCreateRequest,
 } from "@/services/userIngredients";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { ocrPending, mapOcrCandidateToDraft } from "@/services/ocr";
 import {
   getFirstIngredientDraftValidationError,
+  reanchorAutoExpiryToPurchaseDate,
   resolveInitialStorageAndExpiry,
 } from "@/utils/ingredientEntryRules";
 import { CommonActions } from "@react-navigation/native";
@@ -32,7 +33,7 @@ import {
   useNavigation,
   useLocalSearchParams,
 } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -60,6 +61,38 @@ function createEmptyDraft(): IngredientDraft {
     expirationDate: expiry,
   };
 }
+
+// 카드 하나의 한 글자 입력마다 모든 카드가 재렌더되지 않게(OCR 다건에서 controlled
+// TextInput 의 한글 조합이 끊길 위험) 카드별 클로저는 이 안에서 만들고 memo 로
+// 감싼다. 부모가 넘기는 updateItem/deleteItem/openCategoryPicker 는 setter 만
+// 닫는 useCallback([]) 이라 참조가 고정되고, item 은 바뀐 카드만 새 객체다 →
+// 다른 카드는 props 가 같아 건너뛴다. IngredientEditCard 의 API·testID 는 그대로.
+const AddConfirmCard = memo(function AddConfirmCard({
+  item,
+  purchaseDate,
+  showAllErrors,
+  onUpdateItem,
+  onDeleteItem,
+  onOpenPicker,
+}: {
+  item: IngredientDraft;
+  purchaseDate: Date;
+  showAllErrors: boolean;
+  onUpdateItem: (id: string, patch: Partial<IngredientDraft>) => void;
+  onDeleteItem: (id: string) => void;
+  onOpenPicker: (id: string) => void;
+}) {
+  return (
+    <IngredientEditCard
+      item={item}
+      purchaseDate={purchaseDate}
+      showAllErrors={showAllErrors}
+      onUpdate={(patch) => onUpdateItem(item.id, patch)}
+      onDelete={() => onDeleteItem(item.id)}
+      onCategoryPress={() => onOpenPicker(item.id)}
+    />
+  );
+});
 
 export default function AddConfirmScreen() {
   const navigation = useNavigation();
@@ -110,17 +143,22 @@ export default function AddConfirmScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const updateItem = (id: string, patch: Partial<IngredientDraft>) => {
-    setValidationError("");
-    setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, ...patch } : it)),
-    );
-  };
+  // setter 만 닫아 참조를 고정한다 — AddConfirmCard(memo) 가 카드별로 건너뛰는
+  // 근거. 다른 state 를 읽어야 하면 함수형 setState 로 읽을 것.
+  const updateItem = useCallback(
+    (id: string, patch: Partial<IngredientDraft>) => {
+      setValidationError("");
+      setItems((prev) =>
+        prev.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+      );
+    },
+    [],
+  );
 
-  const deleteItem = (id: string) => {
+  const deleteItem = useCallback((id: string) => {
     setValidationError("");
     setItems((prev) => prev.filter((it) => it.id !== id));
-  };
+  }, []);
 
   const addEmpty = () => {
     setValidationError("");
@@ -223,13 +261,18 @@ export default function AddConfirmScreen() {
       });
       resetToHome();
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(
-          e,
-          "등록하지 못했어요. 잠시 후 다시 시도해 주세요",
-        ),
-        variant: "error",
-      });
+      // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject 된 경우는 곧
+      // /login 으로 교체된다 — 그 위에 실패 안내를 겹쳐 띄우지 않는다(냉장고
+      // 탭과 동일). 잠금 해제는 그대로.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(
+            e,
+            "등록하지 못했어요. 잠시 후 다시 시도해 주세요",
+          ),
+          variant: "error",
+        });
+      }
       // 실패 시에만 되돌린다 — 성공 경로는 resetToHome 으로 언마운트되며,
       // finally 에서 풀면 전환 중 '완료'가 다시 눌려 중복 등록될 수 있다.
       actionLockRef.current = false;
@@ -237,10 +280,10 @@ export default function AddConfirmScreen() {
     }
   };
 
-  const openCategoryPicker = (itemId: string) => {
+  const openCategoryPicker = useCallback((itemId: string) => {
     setEditingItemId(itemId);
     setCategoryPickerVisible(true);
-  };
+  }, []);
 
   const handleCategorySelect = (entry: { id: number; name: string }) => {
     if (!editingItemId) return;
@@ -320,7 +363,17 @@ export default function AddConfirmScreen() {
             // 않는다 — 미래 구매일이 등록되지 않게 여기서 한 번 더 자른다 (detail 과 동일).
             onChange={(next) => {
               const now = new Date();
-              setPurchaseDate(next.getTime() > now.getTime() ? now : next);
+              const clamped = next.getTime() > now.getTime() ? now : next;
+              setPurchaseDate(clamped);
+              // 카드의 자동 소비기한은 식재료/보관을 고른 시점의 구매일 기준
+              // (OCR 카드는 오늘 기준)이라 구매일을 옮기면 '구매일+평균' 이 깨진
+              // 채 등록됐다 — 직접 고른 값(expirationManuallySet, 빠른 칩 포함)은
+              // 두고 자동값만 새 구매일로 다시 맞춘다.
+              setItems((prev) =>
+                prev.map((it) =>
+                  reanchorAutoExpiryToPurchaseDate(it, snapshot, clamped),
+                ),
+              );
             }}
             maximumDate={new Date()}
             variant="compact"
@@ -328,14 +381,14 @@ export default function AddConfirmScreen() {
 
           {/* Ingredient cards */}
           {items.map((item) => (
-            <IngredientEditCard
+            <AddConfirmCard
               key={item.id}
               item={item}
               purchaseDate={purchaseDate}
               showAllErrors={revealedIds.includes(item.id)}
-              onUpdate={(patch) => updateItem(item.id, patch)}
-              onDelete={() => deleteItem(item.id)}
-              onCategoryPress={() => openCategoryPicker(item.id)}
+              onUpdateItem={updateItem}
+              onDeleteItem={deleteItem}
+              onOpenPicker={openCategoryPicker}
             />
           ))}
 

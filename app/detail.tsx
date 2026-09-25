@@ -49,7 +49,7 @@ import {
   mapIngredientToUpdateRequest,
   type IngredientUpdate,
 } from "@/services/userIngredients";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import { mapStorageTypeFromApi } from "@/services/userIngredients";
 import { CapacityInput } from "@/components/CapacityInput";
@@ -88,6 +88,11 @@ function StorageChips({
           <Pressable
             key={key}
             onPress={() => onSelect(key)}
+            // 등록 카드(IngredientEditCard)의 보관 칩과 같은 라벨/상태 — 없으면
+            // TalkBack 이 '냉장' 텍스트만 읽고 버튼·선택 여부를 알리지 않는다.
+            accessibilityRole="button"
+            accessibilityLabel={`${label} 보관 방법`}
+            accessibilityState={{ selected: isActive }}
             style={({ pressed }) => [
               styles.storageChip,
               isActive && styles.storageChipActive,
@@ -221,7 +226,10 @@ export default function DetailScreen() {
         }
         if (!cancelled) setInit(deriveInit(found));
       } catch (e) {
-        if (!cancelled) {
+        // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject 된 경우는 곧
+        // /login 으로 교체된다 — 그 위에 오류 화면을 겹치지 않는다(냉장고 탭과
+        // 동일). 그때까지는 스피너가 남는다.
+        if (!cancelled && getErrorStatus(e) !== 401) {
           setLoadError(true);
           setLoadErrorObj(e);
         }
@@ -472,10 +480,14 @@ function DetailEditor({
     setSaveModalVisible(false);
     if (submitting || actionLockRef.current) return;
     if (firstValidationError !== "") {
-      // 하단 버튼은 이 상태에서 비활성이라 여기로 오는 건 '변경사항이 사라져요'
+      // 하단 버튼은 이 상태에서 비활성이라 여기로 오는 건 '변경사항을 저장할까요?'
       // 모달의 '저장하기'뿐이다. 화면에 남겨 inline 안내를 고치게 하되, 모달만
-      // 닫히고 아무 일도 없어 보이지 않게 같은 문구를 한 번 띄운다.
-      showTopToast({ message: firstValidationError, variant: "error" });
+      // 닫히고 아무 일도 없어 보이지 않게 — 결과가 '저장'이 아니라는 것부터
+      // 말하고 같은 문구를 한 번 띄운다.
+      showTopToast({
+        message: `저장하지 못했어요. ${firstValidationError}`,
+        variant: "error",
+      });
       return;
     }
     actionLockRef.current = true;
@@ -504,13 +516,17 @@ function DetailEditor({
       }
       leaveAfterSuccess();
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(
-          e,
-          "저장 중 문제가 생겼어요. 잠시 후 다시 시도해주세요",
-        ),
-        variant: "error",
-      });
+      // 세션 만료(401)로 reject 된 경우는 곧 /login 으로 교체된다 — 안내만
+      // 생략하고 아래 잠금 해제는 그대로 한다.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(
+            e,
+            "저장 중 문제가 생겼어요. 잠시 후 다시 시도해주세요",
+          ),
+          variant: "error",
+        });
+      }
       // 실패에서만 푼다 — 성공 경로는 곧 언마운트되며, finally 에서 풀면 전환
       // 애니메이션 동안 '수정 완료'가 다시 눌려 중복 저장·이중 back 이 된다.
       actionLockRef.current = false;
@@ -533,13 +549,16 @@ function DetailEditor({
       showTopToast({ message: "삭제되었어요", variant: "success" });
       leaveAfterSuccess();
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(
-          e,
-          "삭제하지 못했어요. 잠시 후 다시 시도해 주세요",
-        ),
-        variant: "error",
-      });
+      // 저장과 같은 이유로 401 은 안내만 생략.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(
+            e,
+            "삭제하지 못했어요. 잠시 후 다시 시도해 주세요",
+          ),
+          variant: "error",
+        });
+      }
       // 저장과 같은 이유로 실패에서만 푼다.
       actionLockRef.current = false;
       setSubmitting(false);
@@ -550,6 +569,11 @@ function DetailEditor({
     setUnit((prev) => UNITS[(UNITS.indexOf(prev) + 1) % UNITS.length]);
   };
 
+  // 삭제 확인 부제 — 무엇을 지우는지 말한다. 이름이 비어 있는 행(빈 customName)
+  // 은 대상 없이 묻는다. `name` 은 이 편집기가 떠 있는 동안 바뀌지 않는다.
+  const deleteTarget = name.trim() !== "" ? `${name}을(를) ` : "";
+  const deleteSubtitle = `${deleteTarget}냉장고에서 삭제할까요?\n삭제한 식재료는 되돌릴 수 없어요`;
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
@@ -557,6 +581,9 @@ function DetailEditor({
         <Pressable
           onPress={tryClose}
           disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
+          accessibilityState={{ disabled: submitting }}
           style={({ pressed }) => [
             styles.headerBtn,
             submitting && styles.headerActionDisabled,
@@ -578,6 +605,9 @@ function DetailEditor({
         <Pressable
           onPress={() => setDeleteModalVisible(true)}
           disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel="식재료 삭제"
+          accessibilityState={{ disabled: submitting }}
           style={({ pressed }) => [
             styles.deleteBtn,
             submitting && styles.headerActionDisabled,
@@ -627,8 +657,14 @@ function DetailEditor({
               // 서버 customName 상한 — 초과하면 PATCH 가 409 DATA_CONFLICT 로
               // 실패해 원인을 알 수 없다.
               maxLength={100}
-              placeholder="이름을 입력하세요"
+              // 마스터 항목의 별명은 선택 입력이고 이름은 이미 헤더에 있다 —
+              // '이름을 입력하세요' 는 큰 회색 제목처럼 보여 필수로 오해됐다
+              // (실기 QA 19). 커스텀 항목은 이 칸이 곧 표시 이름이라 필수.
+              placeholder={
+                nicknameIsDisplayName ? "이름을 입력해주세요" : "별명 (선택)"
+              }
               placeholderTextColor={Colors.outline}
+              accessibilityLabel={nicknameIsDisplayName ? "이름" : "별명 (선택)"}
             />
           </View>
           <View style={styles.heroUnderline} />
@@ -755,7 +791,10 @@ function DetailEditor({
       {/* ── Unsaved-changes Modal — surfaces on back when there are pending edits ── */}
       <ConfirmModal
         visible={saveModalVisible}
-        title="변경사항이 사라져요"
+        // 질문형 제목 + 결과를 말하는 부제 — 예전 단정문 '변경사항이 사라져요'
+        // 는 주버튼 '저장하기'와 모순됐다(다른 이탈 모달과 같은 구조).
+        title="변경사항을 저장할까요?"
+        subtitle="저장하지 않고 나가면 변경한 내용이 사라져요"
         confirmLabel="저장하기"
         cancelLabel="나가기"
         onConfirm={handleSaveAndExit}
@@ -767,9 +806,16 @@ function DetailEditor({
       />
 
       {/* ── Delete Confirm Modal ── */}
+      {/* 앱의 다른 파괴적 확인(냉장고 비우기·알림 삭제·탈퇴)과 같은 구조 —
+          무엇을 지우는지·되돌릴 수 없음을 말하고 빨간 '삭제하기'/'취소'. 예전엔
+          legacy message 만 넘겨 기본 '예/아니요' + 초록 확인 버튼이었다. */}
       <ConfirmModal
         visible={deleteModalVisible}
-        message="삭제할까요?"
+        title="식재료 삭제"
+        subtitle={deleteSubtitle}
+        confirmLabel="삭제하기"
+        cancelLabel="취소"
+        destructive
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteModalVisible(false)}
         onRequestClose={() => setDeleteModalVisible(false)}

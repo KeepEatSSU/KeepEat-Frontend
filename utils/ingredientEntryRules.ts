@@ -188,6 +188,30 @@ export function getDraftStorageOptions(
 }
 
 /**
+ * 화면 단위 구매일이 바뀌었을 때 draft 의 자동 계산 소비기한을 새 구매일 기준
+ * 평균으로 다시 맞춘다. 등록 화면의 자동값은 식재료/보관을 고른 시점의 구매일로
+ * 계산되므로 그 뒤 구매일을 옮기면 '구매일+평균' 이 깨진 채 등록됐다. 사용자가
+ * 직접 고른 값(`expirationManuallySet` — 빠른 칩 선택 포함)·보관 미선택·마스터
+ * 옵션을 모르는 draft(커스텀, 스냅샷 밖 id, 옵션에 없는 보관)는 그대로 둔다.
+ * 바뀔 것이 없으면 같은 객체를 돌려준다(카드 메모가 깨지지 않게).
+ */
+export function reanchorAutoExpiryToPurchaseDate(
+  draft: IngredientDraft,
+  snapshot: ResolvedSnapshot | null | undefined,
+  purchaseDate: Date,
+): IngredientDraft {
+  if (draft.expirationManuallySet || draft.storage == null) return draft;
+  const next = getAutoExpiryForStorageChange({
+    options: getDraftStorageOptions(draft, snapshot),
+    storage: draft.storage,
+    purchaseDate,
+  });
+  if (!next) return draft;
+  if (draft.expirationDate?.getTime() === next.getTime()) return draft;
+  return { ...draft, expirationDate: next };
+}
+
+/**
  * 아직 아무 값도 없는 필드인지. 빈 카드(수동 추가 진입 직후)에서 "입력해주세요"
  * 류 오류를 사용자가 손대기 전까지 숨기는 표시 정책에 쓴다 — 값이 있는데 틀린
  * 경우(OCR 미매칭 이름, 0 이하 수량, 미지원 보관, 구매일보다 앞선 소비기한)는

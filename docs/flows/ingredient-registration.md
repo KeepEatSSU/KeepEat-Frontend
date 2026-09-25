@@ -57,8 +57,9 @@
 `components/CapacityInput.tsx`에서 확인된 동작(등록 카드, `detail`, `recipe-detail` 추가 시트 공통):
 
 - 타이핑 중 값은 로컬 draft에만 있고 blur 또는 키보드 완료(submit) 때 부모로 커밋된다. 빈 값/`min` 미만이면 커밋하지 않고 기존 값으로 되돌린다.
+- 수량은 정수만 받는다. 키보드는 `number-pad`(Android `numeric`은 `.`·`-` 키가 있어 `1.5`가 `parseInt`로 조용히 `1`이 됐다). 입력 중 숫자 외 문자(붙여넣기·외부 키보드)는 버리고, 그래도 `^\d+$`가 아닌 draft는 커밋하지 않고 기존 값으로 되돌린다. 서버에 소수로 저장된 행(OCR 경로, BE-ING-2 미결)을 상세에서 열고 수량칸을 탭했다 떼기만 하면 예전엔 `0.5`→`0`으로 커밋돼 저장이 막혔는데, 이제는 되돌아가 손대지 않은 소수 행은 그대로 남는다. 상한은 정수부 6자리.
 - Android는 뒤로가기/IME 닫기 버튼으로 키보드를 내려도 TextInput이 blur되지 않으므로, 입력 중에만 `keyboardDidHide`(RN `Keyboard` + keyboard-controller `KeyboardEvents`)를 blur로 연결해 같은 커밋 경로를 탄다.
-- 입력 중 `±` 버튼은 화면에 보이는 draft 기준으로 계산하고 draft도 함께 갱신한다.
+- 입력 중 `±` 버튼은 화면에 보이는 draft 기준으로 계산하고 draft도 함께 갱신한다. 정수가 아닌 draft(서버 소수 행)는 커밋되지 않을 값이라 `value` 기준으로 계산한다(`0.5` + 1 → `1.5`).
 
 ## OCR 등록
 
@@ -87,6 +88,8 @@ OCR 결과 카드는 값이 채워진 채 열리므로 위 표시 정책에 따�
 - 선택된 storage의 `(min + max) / 2` 일수를 평균으로 사용해 만료일을 잡는다.
 - 여러 보관 타입이 가능하면 storage를 비워 사용자가 선택하게 한다.
 - 새 마스터를 선택하면 `expirationManuallySet`을 false로 리셋한다.
+- 화면 구매일을 바꾸면 카드의 자동 계산 소비기한을 새 구매일 기준 평균으로 다시 맞춘다(`reanchorAutoExpiryToPurchaseDate`). 자동값은 식재료/보관을 고른 시점의 구매일(OCR 카드는 오늘) 기준이라 그대로 두면 `구매일+평균`이 깨진 채 등록됐다. 사용자가 직접 고른 값(달력·빠른 칩 모두 `expirationManuallySet: true`)·보관 미선택·마스터 옵션을 모르는 카드(커스텀, 스냅샷 밖 id, 옵션에 없는 보관)는 건드리지 않는다 — 빠른 칩으로 고른 최소/최대는 따라오지 않아 칩 강조가 사라지므로 재선택이 필요하다(칩 선택을 규칙으로 저장해 재계산하는 방안은 1.0 범위 밖).
+- 카드 렌더: `AddConfirmCard`(memo)가 카드별 클로저를 안에서 만들고, 부모의 `updateItem/deleteItem/openCategoryPicker`는 setter만 닫는 `useCallback([])`이라 참조가 고정된다 → 카드 하나의 입력은 그 카드만 재렌더한다(OCR 다건에서 controlled `TextInput` 한글 조합 끊김 방지). 한 카드의 patch가 다른 카드 표시에 영향을 주는 규칙을 앞으로 넣으면 이 메모를 다시 봐야 한다.
 
 `services/userIngredients.ts`에서 확인된 fallback:
 
@@ -106,7 +109,7 @@ OCR 결과 카드는 값이 채워진 채 열리므로 위 표시 정책에 따�
 - 카드가 0개(전부 삭제)임.
 - 구매일은 오늘까지(`maximumDate` + 빠른 이동 결과 자르기, 상세와 동일).
 - 이름·별명·직접 추가 검색어 `TextInput`은 `maxLength={100}` — 서버 `customName` 상한. 초과분은 등록 400 `INVALID_INPUT "size must be between 0 and 100"`, 수정 409 `DATA_CONFLICT`로 실패해 사용자가 원인을 알 수 없다(BE-ING-2 실측).
-- API 실패 시 `getErrorMessage()` fallback으로 toast를 보여준다. 일괄 등록은 원자적이라(BE-ING-3 실측: 항목 하나가 400/404면 전체 미등록, 목록 변화 없음) 응답 있는 실패 뒤 재시도로 중복이 생기지 않는다. 다만 어느 항목이 실패했는지는 응답에 없어 항목 단위 안내는 불가.
+- API 실패 시 `getErrorMessage()` fallback으로 toast를 보여준다. 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject된 경우는 곧 `/login`으로 교체되므로 toast만 생략하고 제출 잠금 해제는 그대로 한다(냉장고 탭·상세와 같은 `getErrorStatus(e) === 401` 분기). 일괄 등록은 원자적이라(BE-ING-3 실측: 항목 하나가 400/404면 전체 미등록, 목록 변화 없음) 응답 있는 실패 뒤 재시도로 중복이 생기지 않는다. 다만 어느 항목이 실패했는지는 응답에 없어 항목 단위 안내는 불가.
 
 ## TODO / 확인 필요
 
