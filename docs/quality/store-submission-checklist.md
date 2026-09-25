@@ -18,7 +18,7 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 | --- | --- | --- | --- |
 | 1 | **새 앱 식별자 값이 아직 없음** | `app.json` 의 `com.anonymous.keepeatfront`(iOS) / `com.anonymous.keepeat_front`(Android)는 Expo 기본값입니다. 스토어에 첫 빌드를 올리면 **영구히 바꿀 수 없습니다.** Firebase, Apple App ID, 백엔드 설정, EAS 인증서가 전부 이 값에 묶입니다 | [사용자] 값 결정 |
 | 2 | **약관·개인정보처리방침 URL 이 아직 없음** | production 빌드는 `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL` 이 https 주소가 아니면 `app.config.ts` 에서 **의도적으로 실패**합니다. 문서를 공개하려면 `docs/legal` 의 `{{ }}` 빈칸을 먼저 채워야 하고, 빈칸 상당수는 백엔드 답변이 필요합니다 | [사용자] + [백엔드] |
-| 3 | **Sign in with Apple 백엔드 계약 미확정** | iOS 에서 Google 로그인만 있으면 App Store 심사 지침 4.8 로 반려될 가능성이 높습니다. 2026-09-25 현재 앱 코드에는 Apple 로그인 클라이언트가 `EXPO_PUBLIC_APPLE_SIGN_IN` **기능 플래그(기본 off) 뒤에서 구현 중**입니다(작업 트리, 미커밋 — `services/appleAuth.ts`, `constants/config.ts` `FEATURE_FLAGS.appleSignIn`, `app.json` `usesAppleSignIn`). 플래그가 꺼진 빌드는 도입 전과 같아야 하고, 백엔드 엔드포인트(`POST /api/users/oauth2/apple` 제안)가 확정·배포되고 iPhone 실기에서 검증되기 전에는 켜지 않습니다. 제안서: `docs/decisions/2026-09-21-sign-in-with-apple.md`, 결정 상태: `prelaunch-open-items.md` C-7 | [백엔드] 회신 → [개발] 플래그 on |
+| 3 | **Sign in with Apple 백엔드 계약 미확정** | iOS 에서 Google 로그인만 있으면 App Store 심사 지침 4.8 로 반려될 가능성이 높습니다. 2026-09-25 현재 앱 코드에는 Apple 로그인 클라이언트가 `EXPO_PUBLIC_APPLE_SIGN_IN` **기능 플래그(기본 off) 뒤에서 구현 중**입니다(커밋 e035cfb — `services/appleAuth.ts`, `constants/config.ts` `FEATURE_FLAGS.appleSignIn`, `app.json` `usesAppleSignIn`). 플래그가 꺼진 빌드는 도입 전과 같아야 하고, 백엔드 엔드포인트(`POST /api/users/oauth2/apple` 제안)가 확정·배포되고 iPhone 실기에서 검증되기 전에는 켜지 않습니다. 제안서: `docs/decisions/2026-09-21-sign-in-with-apple.md`, 결정 상태: `prelaunch-open-items.md` C-7 | [백엔드] 회신 → [개발] 플래그 on |
 | 4 | **실기 검증이 Android 에뮬레이터에 한정** | 2026-09-24/25 에 Pixel_7 에뮬레이터(API 34, 데모 release APK)로 핵심 시나리오를 확인했고 발견 사항은 Wave 4·5 로 수정했습니다(`prelaunch-qa-checklist.md` "실기 검증 기록" 절, `84bc758`). **iOS 는 아직 0건**이고, 실제 OS 푸시 수신·카메라 촬영·큰 글꼴·실기기 성능도 미확인입니다. Wave 5 수정분(`8a82e76`..`97a13f2`)은 정적 검증만 거쳤습니다 | [QA] iOS 실기 + Android 재확인 |
 
 ### 선행 의존성 (이 순서를 지켜야 두 번 일하지 않습니다)
@@ -342,7 +342,7 @@ OTA 는 스토어 심사 없이 JS 코드만 교체하는 기능입니다. 편�
 
 | # | 위험 | 스토어 | 지금 상태 (2026-09-21) | 대응 |
 | --- | --- | --- | --- | --- |
-| 1 | Google 로그인만 있고 Sign in with Apple 없음 (지침 4.8) | App Store | 클라이언트는 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(2026-09-25, 미커밋). 백엔드 계약은 제안 단계(0.1 P0-3) | 백엔드 배포 + iPhone 실기 검증 후 production 에 플래그 on. 불가 판단이면 F1(iOS 에서 Google 버튼과 "또는" 구분선을 함께 숨김)로 전환. F1 을 택하면 "Android 에서 Google 로 가입한 사용자는 iPhone 에서 로그인할 수 없다"는 제약을 스토어 설명/FAQ 에 남김 |
+| 1 | Google 로그인만 있고 Sign in with Apple 없음 (지침 4.8) | App Store | 클라이언트는 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(2026-09-25, 커밋 e035cfb). 백엔드 계약은 제안 단계(0.1 P0-3) | 백엔드 배포 + iPhone 실기 검증 후 production 에 플래그 on. 불가 판단이면 F1(iOS 에서 Google 버튼과 "또는" 구분선을 함께 숨김)로 전환. F1 을 택하면 "Android 에서 Google 로 가입한 사용자는 iPhone 에서 로그인할 수 없다"는 제약을 스토어 설명/FAQ 에 남김 |
 | 2 | Apple 로그인 사용자의 탈퇴 시 토큰 revoke 누락 (지침 5.1.1(v)) | App Store | 백엔드 M2 미정 | revoke 가 실제로 동작할 때만 Apple 로그인을 내보냄. 실기 확인: 탈퇴 후 iOS 설정의 Apple 로그인 앱 목록에서 사라지는지 |
 | 3 | 심사자가 로그인하지 못함 / 서버가 내려가 있음 (2.1 Information Needed) | 둘 다 | 심사용 계정 없음 | 8.3. 제출 직전에 production 빌드에서 그 계정으로 직접 로그인해 봄 |
 | 4 | 처리방침 링크가 깨졌거나 `{{ }}` 빈칸이 남음, 앱 안에 링크가 없음 | 둘 다 | 앱 안 링크는 구현됨(URL 을 넣어야 보임). 문서는 초안 | 3절. production 빌드에서 앱 안의 링크를 모두 눌러 확인(5.5) |

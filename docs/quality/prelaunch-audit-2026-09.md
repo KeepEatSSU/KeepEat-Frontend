@@ -46,11 +46,11 @@
 | ID | 구분 | 위치 | 문제 | 작업량/회귀위험 | 상태 |
 | --- | --- | --- | --- | --- | --- |
 | ACC-1 | decision:약관 | `app/signup.tsx:290` | 앱 어디에도 개인정보처리방침·이용약관 링크/동의 고지가 없음 (스토어 심사·법적 리스크) | S/low | partial — `3e6c05e` 가입 필수 동의 2종·로그인 고지·prod 약관 URL 가드, `fee981d` `LEGAL_URLS`. 실제 https URL 호스팅/EAS 등록과 동의 기록·연령 확인 결정(open-items C-1~C-3, C-10) 대기 |
-| ACC-2 | decision:Apple | `app/login.tsx:252` | iOS에서 Google 소셜 로그인만 제공 — Sign in with Apple 부재 (App Store 가이드라인 4.8) | M/medium | decision 대기 — 구현 방향은 확정, ADR `7ce360b`(`docs/decisions/2026-09-21-sign-in-with-apple.md`). 코드 미구현 → 2026-09-25: 클라이언트를 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(작업 트리, 미커밋). 백엔드 계약은 미확정이라 상태는 그대로 decision 대기(open-items C-7) |
-| CORE-M1 | decision:Apple | `app/login.tsx:251` | iOS에서 Google 소셜 로그인만 제공하고 Sign in with Apple(또는 동등 옵션)이 없어 App Store 심사 가이드라인 4.8 리젝 위험이 있음 | M/low | decision 대기 — 구현 방향은 확정, ADR `7ce360b`(`docs/decisions/2026-09-21-sign-in-with-apple.md`). 코드 미구현 → 2026-09-25: 클라이언트를 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(작업 트리, 미커밋). 백엔드 계약은 미확정이라 상태는 그대로 decision 대기(open-items C-7) |
+| ACC-2 | decision:Apple | `app/login.tsx:252` | iOS에서 Google 소셜 로그인만 제공 — Sign in with Apple 부재 (App Store 가이드라인 4.8) | M/medium | decision 대기 — 구현 방향은 확정, ADR `7ce360b`(`docs/decisions/2026-09-21-sign-in-with-apple.md`). 코드 미구현 → 2026-09-25: 클라이언트를 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(커밋 e035cfb). 백엔드 계약은 미확정이라 상태는 그대로 decision 대기(open-items C-7) |
+| CORE-M1 | decision:Apple | `app/login.tsx:251` | iOS에서 Google 소셜 로그인만 제공하고 Sign in with Apple(또는 동등 옵션)이 없어 App Store 심사 가이드라인 4.8 리젝 위험이 있음 | M/low | decision 대기 — 구현 방향은 확정, ADR `7ce360b`(`docs/decisions/2026-09-21-sign-in-with-apple.md`). 코드 미구현 → 2026-09-25: 클라이언트를 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(커밋 e035cfb). 백엔드 계약은 미확정이라 상태는 그대로 decision 대기(open-items C-7) |
 | CORE-M2 | decision:약관 | `app/signup-profile.tsx:117` | 앱 안에 개인정보 처리방침·이용약관 링크와 가입 시 동의 절차가 전혀 없음 | S/low | partial — `3e6c05e`(ACC-1과 같은 수정). 잔여도 ACC-1과 같음 |
 | REL-2 | decision:약관 | `app/(tabs)/mypage.tsx:295` | 앱 어디에도 개인정보처리방침·이용약관 링크와 가입 시 동의 절차가 없음 | S/low | partial — `3e6c05e`(가입·로그인), `2273a80`(마이페이지 약관 행). URL 미설정이면 링크가 숨으므로 https URL 등록 전에는 요건 미충족 |
-| REL-3 | decision:Apple | `app/login.tsx:250` | iOS 에서 Google 소셜 로그인만 제공하고 Sign in with Apple 이 없음 (App Store 가이드라인 4.8) | S/low | decision 대기 — 구현 방향은 확정, ADR `7ce360b`(`docs/decisions/2026-09-21-sign-in-with-apple.md`). 코드 미구현 → 2026-09-25: 클라이언트를 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(작업 트리, 미커밋). 백엔드 계약은 미확정이라 상태는 그대로 decision 대기(open-items C-7) |
+| REL-3 | decision:Apple | `app/login.tsx:250` | iOS 에서 Google 소셜 로그인만 제공하고 Sign in with Apple 이 없음 (App Store 가이드라인 4.8) | S/low | decision 대기 — 구현 방향은 확정, ADR `7ce360b`(`docs/decisions/2026-09-21-sign-in-with-apple.md`). 코드 미구현 → 2026-09-25: 클라이언트를 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(커밋 e035cfb). 백엔드 계약은 미확정이라 상태는 그대로 decision 대기(open-items C-7) |
 
 ## high
 
