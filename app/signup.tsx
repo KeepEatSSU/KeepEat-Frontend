@@ -52,6 +52,8 @@ export default function SignupScreen() {
   const { showTopToast } = useToast();
 
   const [email, setEmail] = useState("");
+  // 형식 오류를 첫 글자부터 빨갛게 보이지 않게 — 입력칸을 떠난(blur) 뒤에 켠다.
+  const [emailTouched, setEmailTouched] = useState(false);
 
   // Email-verification state. Real send/verify endpoints handle the full flow.
   const [codeSent, setCodeSent] = useState(false);
@@ -106,6 +108,10 @@ export default function SignupScreen() {
   // email.trim()을 쓰므로 검사도 같은 값 기준(find-password와 동일).
   const isEmailValid = EMAIL_REGEX.test(email.trim());
   const canSendCode = isEmailValid && !sending && !sendCooldownActive;
+  // 형식 오류 표시는 blur 뒤 또는 '@' 까지 친 뒤에만 — 타이핑 중 내내 빨간
+  // 테두리가 보이지 않게. 전송 버튼은 그와 무관하게 isEmailValid 로 잠긴다.
+  const showEmailFormatError =
+    email.length > 0 && !isEmailValid && (emailTouched || email.includes("@"));
 
   const handleSendCode = async () => {
     if (!canSendCode) return;
@@ -218,7 +224,7 @@ export default function SignupScreen() {
               <View
                 style={[
                   styles.inputRow,
-                  email.length > 0 && !isEmailValid && styles.inputRowError,
+                  showEmailFormatError && styles.inputRowError,
                 ]}
               >
                 <Ionicons
@@ -252,6 +258,7 @@ export default function SignupScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="done"
+                  onBlur={() => setEmailTouched(true)}
                 />
                 {email.length > 0 && isEmailValid && (
                   <Ionicons
@@ -261,9 +268,9 @@ export default function SignupScreen() {
                   />
                 )}
               </View>
-              {email.length > 0 && !isEmailValid && (
+              {showEmailFormatError && (
                 <Text style={styles.fieldError}>
-                  올바른 이메일 형식을 입력하세요
+                  올바른 이메일 형식을 입력해주세요
                 </Text>
               )}
               {/* send 단계 에러("이미 가입된 이메일입니다." 등) — 형식 에러는

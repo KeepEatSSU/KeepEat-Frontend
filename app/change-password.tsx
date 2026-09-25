@@ -323,7 +323,7 @@ export default function ChangePasswordScreen() {
                       isPwLengthOk && styles.checkTextPass,
                     ]}
                   >
-                    8자리 이상 16자리 미만
+                    8~15자리
                   </Text>
                 </View>
                 <View style={styles.checkItem}>

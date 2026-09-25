@@ -116,6 +116,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     isAuthenticated,
     isLoading,
     bootError,
+    bootErrorStatus,
     isBootRetrying,
     retryBoot,
     abandonBootSession,
@@ -135,9 +136,20 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       segments[0] === "signup-profile" ||
       segments[0] === "find-password";
 
+    // replace 는 루트 스택의 최상단 라우트 하나만 바꾼다. 그 아래가 남으면 —
+    // 가입 경로 [login, signup, signup-profile] → [login, signup, (tabs)],
+    // 비밀번호 변경/세션 만료 [(tabs), change-password] → [(tabs), login] —
+    // Android 뒤로가기에 인증번호가 채워진 가입 화면이나 직전 계정의 탭 화면이
+    // 드러난다. 먼저 루트까지 pop 하고 교체한다. 두 호출은 같은 tick 에 큐잉돼
+    // 한 번에 dispatch 된다. canDismiss 가드: 1개 route 스택에 POP_TO_TOP 이 가면
+    // dev 에서 unhandled action 경고가 난다(부팅 직후 [(tabs)] 가 그 경우).
+    // 인증 상태 전환의 스택 리셋 소유자는 이 effect 하나다 — 화면 쪽(가입 성공
+    // 등)은 replace/dismissAll 을 겹쳐 부르지 않는다(이중 POP_TO_TOP 도 같은 경고).
     if (!isAuthenticated && !inAuthGroup) {
+      if (router.canDismiss()) router.dismissAll();
       router.replace("/login");
     } else if (isAuthenticated && inAuthGroup) {
+      if (router.canDismiss()) router.dismissAll();
       router.replace("/(tabs)");
     }
   }, [isAuthenticated, isLoading, segments, router]);
@@ -170,31 +182,57 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     // the public auth endpoints. Stay here and retry; the exit link drops the
     // tokens first, so an account the server answers with non-401/403 errors
     // can't trap the user in a retry loop.
+    //
+    // 401/403 이 아닌 4xx(404 USER_NOT_FOUND 등)는 네트워크가 아니라 계정 쪽
+    // 문제다 — "네트워크 연결을 확인" 은 오진이라 문구를 바꾸고 로그인 화면 이동을
+    // 기본 CTA 로 올린다. 토큰 삭제 규칙(isStoredSessionInvalid)은 그대로이고,
+    // 앞단 라우팅 오류 같은 일시적 4xx 복구를 위해 "다시 시도" 는 링크로 남긴다.
+    // 408/429 는 다시 보내면 되는 응답이라 네트워크 안내를 유지한다.
+    const accountRejected =
+      bootErrorStatus !== null &&
+      bootErrorStatus < 500 &&
+      bootErrorStatus !== 408 &&
+      bootErrorStatus !== 429;
+    const retryLabel = isBootRetrying ? "다시 연결하는 중…" : "다시 시도";
+    const retry = () => {
+      void retryBoot();
+    };
+    const exitToLogin = () => {
+      void abandonBootSession();
+    };
     return (
       <View style={styles.bootErrorRoot}>
         <ErrorScreen
-          message="서버에 연결할 수 없어요"
-          subMessage="네트워크 연결을 확인한 뒤 다시 시도해 주세요"
-          buttonLabel={isBootRetrying ? "다시 연결하는 중…" : "다시 시도"}
-          onPressHome={() => {
-            void retryBoot();
-          }}
+          message={
+            accountRejected
+              ? "계정 정보를 확인할 수 없어요"
+              : "서버에 연결할 수 없어요"
+          }
+          subMessage={
+            accountRejected
+              ? "다시 로그인해 주세요"
+              : "네트워크 연결을 확인한 뒤 다시 시도해 주세요"
+          }
+          buttonLabel={accountRejected ? "로그인 화면으로 이동" : retryLabel}
+          onPressHome={accountRejected ? exitToLogin : retry}
         />
         <Pressable
-          onPress={() => {
-            void abandonBootSession();
-          }}
+          onPress={accountRejected ? retry : exitToLogin}
           disabled={isBootRetrying}
           accessibilityRole="button"
           hitSlop={Spacing.sm}
-          testID="boot-error.login-link"
+          testID={
+            accountRejected ? "boot-error.retry-link" : "boot-error.login-link"
+          }
           style={({ pressed }) => [
             styles.bootErrorExit,
             { top: insets.top + Spacing.sm },
             (pressed || isBootRetrying) && { opacity: 0.5 },
           ]}
         >
-          <Text style={styles.bootErrorExitText}>로그인 화면으로 이동</Text>
+          <Text style={styles.bootErrorExitText}>
+            {accountRejected ? retryLabel : "로그인 화면으로 이동"}
+          </Text>
         </Pressable>
       </View>
     );

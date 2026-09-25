@@ -120,8 +120,14 @@ export default function SignupProfileScreen() {
   // 링크를 보여준다(isEmailVerificationLostError).
   const [emailReverifyRequired, setEmailReverifyRequired] = useState(false);
   // 가입 그만두기 확인 팝업 — 헤더 ← 와 안드 하드웨어 뒤로가기 양쪽에서
-  // 띄움. 확인 시 router.replace("/login")으로 스택 깔끔 정리.
+  // 띄움. 확인 시 goToLogin 으로 로그인 화면까지 스택을 걷어낸다.
   const [leaveModalVisible, setLeaveModalVisible] = useState(false);
+  // 직전 제출이 응답 없이(타임아웃·네트워크) 끝났는지. 그 요청이 서버에는 도착해
+  // 계정이 만들어졌을 수 있는데, 재제출은 중복 이메일 4xx 로 막힌다. 중복 이메일의
+  // code 는 미관찰이라(실측 BE-AUTH-6) 자동 로그인 분기는 두지 않고, "직전 무응답
+  // → 이번 4xx" 조합에서만 로그인 링크를 함께 보여준다.
+  const lastSubmitHadNoResponseRef = useRef(false);
+  const [showLoginHint, setShowLoginHint] = useState(false);
   // 필수 동의 2종 — 둘 다 체크해야 가입 가능. 가입 요청 본문에는 싣지 않는다
   // (서버 SignUpRequest에 동의 필드가 있는지는 확인 필요).
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -189,9 +195,22 @@ export default function SignupProfileScreen() {
     return () => sub.remove();
   }, [leaveModalVisible]);
 
+  // 로그인 화면으로. 정상 경로의 스택은 [login, signup, 여기] 라 루트까지 pop 하면
+  // 원래 login 이 드러난다 — replace 는 최상단만 바꿔 signup 이 남고, 로그인
+  // 화면에서 Android 뒤로가기를 누르면 인증번호가 채워진 가입 1단계가 다시
+  // 보였다. 스택이 이 화면 하나뿐이면(딥링크) pop 할 게 없어 replace 한다(1개
+  // route 에 POP_TO_TOP 은 dev 에서 unhandled 경고).
+  const goToLogin = () => {
+    if (router.canDismiss()) {
+      router.dismissAll();
+    } else {
+      router.replace("/login");
+    }
+  };
+
   const handleLeaveConfirm = () => {
     setLeaveModalVisible(false);
-    router.replace("/login");
+    goToLogin();
   };
 
   // 이메일 인증 단계로 복귀. signup 화면은 스택에 남아 있으므로(login → signup
@@ -225,6 +244,7 @@ export default function SignupProfileScreen() {
     if (!canSubmit) return;
     Keyboard.dismiss();
     setSubmitError("");
+    setShowLoginHint(false);
     setSubmitting(true);
     try {
       await signUp(email, password, nickname.trim());
@@ -232,13 +252,16 @@ export default function SignupProfileScreen() {
         message: "회원가입이 완료되었어요!",
         variant: "success",
       });
-      router.replace("/(tabs)");
+      // 화면 전환은 AuthGate(app/_layout.tsx)가 맡는다 — signUp 의 setUser 로
+      // 인증 상태가 되면 루트까지 pop 한 뒤 /(tabs) 로 replace 해 [login, signup,
+      // 여기] 가 스택에 남지 않는다. 여기서 replace 를 겹치면 같은 tick 에
+      // POP_TO_TOP/REPLACE 가 이중으로 큐잉된다.
     } catch (e) {
+      const status = getErrorStatus(e);
       // 429(RATE_LIMIT_EXCEEDED)는 Retry-After가 있을 때만 쿨다운으로 바꾼다.
       // 헤더가 없거나 0이면 아래 일반 문구로 흘려보낸다 — 대기 시간을 지어내지
       // 않음(find-password/signup.tsx와 같은 정책).
-      const retryAfter =
-        getErrorStatus(e) === 429 ? getRetryAfterSeconds(e) : null;
+      const retryAfter = status === 429 ? getRetryAfterSeconds(e) : null;
       if (retryAfter !== null && retryAfter > 0) {
         signupCooldownEndAtRef.current = Date.now() + retryAfter * 1000;
         setSignupCooldown(retryAfter);
@@ -253,7 +276,19 @@ export default function SignupProfileScreen() {
             "가입 중 문제가 발생했어요. 잠시 후 다시 시도해주세요",
           ),
         );
+        // 직전 시도가 무응답이었고 이번엔 서버가 4xx 로 거절 — 그 무응답 요청이
+        // 가입을 끝냈을 수 있으므로 로그인 경로를 함께 보여준다. 408/429 는
+        // 거절이 아니라 "다시 보내라" 는 응답이라 제외한다(Retry-After 없는 429 는
+        // 위 쿨다운 분기에 안 걸리고 여기로 온다).
+        setShowLoginHint(
+          lastSubmitHadNoResponseRef.current &&
+            status !== null &&
+            status < 500 &&
+            status !== 408 &&
+            status !== 429,
+        );
       }
+      lastSubmitHadNoResponseRef.current = status === null;
     } finally {
       setSubmitting(false);
     }
@@ -410,7 +445,7 @@ export default function SignupProfileScreen() {
                       isPwLengthOk && styles.checkTextPass,
                     ]}
                   >
-                    8자리 이상 16자리 미만
+                    8~15자리
                   </Text>
                 </View>
                 <View style={styles.checkItem}>
@@ -609,6 +644,29 @@ export default function SignupProfileScreen() {
                   color={Colors.error}
                 />
                 <Text style={styles.submitErrorText}>{submitError}</Text>
+              </View>
+            )}
+
+            {/* 무응답 제출 뒤의 4xx — 계정이 이미 만들어졌을 수 있다. 서버의
+                중복 이메일 문구(위 submitError) 아래에 로그인 경로만 덧붙인다. */}
+            {submitError !== "" && showLoginHint && (
+              <View style={styles.reverifyBox}>
+                <Text style={styles.loginHintText}>
+                  조금 전 요청이 서버에 도착해 가입이 이미 끝났을 수 있어요.
+                  이미 가입된 이메일이라면 로그인해 주세요
+                </Text>
+                <Pressable
+                  onPress={goToLogin}
+                  hitSlop={8}
+                  accessibilityRole="link"
+                  testID="signup-profile.login-link"
+                  style={({ pressed }) => [
+                    styles.reverifyBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.reverifyText}>로그인하기</Text>
+                </Pressable>
               </View>
             )}
 
@@ -835,6 +893,12 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
     textDecorationLine: "underline",
+  },
+  // 로그인 유도 안내 — 오류가 아니라 보조 설명이므로 error 색을 쓰지 않는다.
+  loginHintText: {
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.medium,
+    color: Colors.onSurfaceVariant,
   },
 
   // Primary button

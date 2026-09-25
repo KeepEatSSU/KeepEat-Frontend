@@ -793,9 +793,17 @@ export type LogoutRequest = {
  * 인터셉터의 expireSession 이 토큰을 지우고 `emitLogout("expired")` 를 내지만,
  * AuthContext 는 logout 진행 중(logoutInFlightRef)에는 만료 안내를 켜지 않는다.
  * 성공 body 는 JSON 이 아닌 plain 문자열("로그아웃되었습니다.")이며 쓰지 않는다.
+ *
+ * `config` 는 axios 의 세 번째 인자로만 넘긴다(body 와 섞이지 않게). 호출부
+ * (AuthContext.logout)가 응답 없는 망에서 버튼이 잠긴 채 기본 15s 를 다 기다리지
+ * 않도록 더 짧은 `timeout` 을 준다 — 인터셉터의 401→refresh→재시도 경로에서
+ * 재시도 요청도 같은 config 를 쓴다.
  */
-export async function logout(request: LogoutRequest): Promise<void> {
-  await api.post(AUTH_ENDPOINTS.logout, request);
+export async function logout(
+  request: LogoutRequest,
+  config?: AxiosRequestConfig,
+): Promise<void> {
+  await api.post(AUTH_ENDPOINTS.logout, request, config);
 }
 
 /** Invalidates every authenticated session for the current user. */

@@ -573,3 +573,19 @@ test("12e. logout-all 도 같은 경로를 탄다 (refresh 제외 목록에 없�
   assert.match(String(tries[1].authorization), /Bearer access-2/);
   assert.equal(t.logoutEvents.length, 0);
 });
+
+test("12f. logout 의 config(timeout) 는 axios 세 번째 인자로만 가고 body 를 바꾸지 않는다", async () => {
+  // AuthContext.logout() 은 응답 없는 망에서 버튼이 잠긴 채 기본 15s 를 다 기다리지
+  // 않도록 짧은 timeout 을 넘긴다. 하네스의 fake adapter 는 timeout 을 강제하지
+  // 않으므로 여기서는 body/경로/재시도 경로가 그대로인 것만 고정한다.
+  const t = install({ routes: { [LOGOUT_PATH]: logoutExpiredThenOk } });
+
+  await logout(LOGOUT_REQUEST, { timeout: 10_000 });
+
+  const tries = t.attemptsFor(LOGOUT_PATH);
+  assert.equal(tries.length, 2, "401 → refresh → retry still runs with a config");
+  assert.deepEqual(JSON.parse(tries[0].data), LOGOUT_REQUEST, "config must not leak into the body");
+  assert.deepEqual(JSON.parse(tries[1].data), LOGOUT_REQUEST);
+  assert.equal(t.refreshAttempts.length, 1);
+  assert.equal(t.logoutEvents.length, 0);
+});

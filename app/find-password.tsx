@@ -93,6 +93,8 @@ export default function FindPasswordScreen() {
 
   // step1
   const [email, setEmail] = useState("");
+  // 형식 오류를 첫 글자부터 빨갛게 보이지 않게 — 입력칸을 떠난(blur) 뒤에 켠다.
+  const [emailTouched, setEmailTouched] = useState(false);
   // step2
   const [code, setCode] = useState("");
   // step3 — resetToken은 메모리에만. 저장/로그 금지.
@@ -164,7 +166,7 @@ export default function FindPasswordScreen() {
         // 계정에도 같은 문구를 준다. 여기서 계정 존재를 추측하지 않는다.
         const message = await findPassword(email.trim());
         showTopToast({
-          message: message || "인증번호가 이메일로 발송되었어요",
+          message: message || "인증번호를 이메일로 전송했어요",
           variant: "success",
         });
         if (!isResend) {
@@ -178,7 +180,7 @@ export default function FindPasswordScreen() {
             e,
             getErrorStatus(e) === null
               ? "네트워크 연결을 확인하고 다시 시도해주세요"
-              : "인증번호 발송에 실패했어요. 잠시 후 다시 시도해주세요",
+              : "인증번호 전송에 실패했어요. 잠시 후 다시 시도해주세요",
           ),
         );
       } finally {
@@ -254,7 +256,15 @@ export default function FindPasswordScreen() {
           message: "비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요",
           variant: "success",
         });
-        router.replace("/login");
+        // 스택은 [login, 여기] 다 — pop 으로 원래 login 에 돌아간다. replace 는
+        // 최상단만 바꿔 [login, login] 이 되고, 로그인 화면에서 Android
+        // 뒤로가기가 입력값이 남은 이전 로그인 화면으로 돌아갔다. 딥링크로 이
+        // 화면만 열린 경우(pop 불가)에만 replace.
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/login");
+        }
       } catch (e) {
         if (handleRateLimit(e, "reset")) return;
         const status = getErrorStatus(e);
@@ -330,6 +340,10 @@ export default function FindPasswordScreen() {
   };
 
   const canSubmitEmail = isEmailValid && !submitting && cooldowns.send <= 0;
+  // 형식 오류 표시는 blur 뒤 또는 '@' 까지 친 뒤에만(signup.tsx 와 동일). 제출
+  // 버튼은 그와 무관하게 isEmailValid 로 잠긴다.
+  const showEmailFormatError =
+    email.length > 0 && !isEmailValid && (emailTouched || email.includes("@"));
   const canResend = !submitting && cooldowns.send <= 0;
   const canSubmitCode = isCodeValid && !submitting && cooldowns.verify <= 0;
   const canSubmitPassword =
@@ -380,7 +394,7 @@ export default function FindPasswordScreen() {
               {step === "email" &&
                 "가입한 이메일로 인증번호를 보내드려요"}
               {step === "code" &&
-                `${email.trim()} 으로 발송된\n6자리 인증번호를 입력해주세요`}
+                `${email.trim()} 주소로 전송된\n6자리 인증번호를 입력해주세요`}
               {step === "password" &&
                 (expiresInMinutes !== null
                   ? `${expiresInMinutes}분 안에 새 비밀번호를 설정해주세요`
@@ -415,14 +429,15 @@ export default function FindPasswordScreen() {
                       autoCapitalize="none"
                       autoCorrect={false}
                       returnKeyType="done"
+                      onBlur={() => setEmailTouched(true)}
                       onSubmitEditing={() => {
                         if (canSubmitEmail) submitEmail(false);
                       }}
                     />
                   </View>
-                  {email.length > 0 && !isEmailValid && (
+                  {showEmailFormatError && (
                     <Text style={styles.fieldError}>
-                      이메일 형식을 확인해주세요
+                      올바른 이메일 형식을 입력해주세요
                     </Text>
                   )}
                 </View>
@@ -620,7 +635,7 @@ export default function FindPasswordScreen() {
                           isPwLengthOk && styles.checkTextPass,
                         ]}
                       >
-                        8자리 이상 16자리 미만
+                        8~15자리
                       </Text>
                     </View>
                     <View style={styles.checkItem}>

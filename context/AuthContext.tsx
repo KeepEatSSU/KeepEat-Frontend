@@ -51,6 +51,13 @@ import { MOCK_JWT, MOCK_USER } from "@/mocks/devAuth";
 // release builds can never resolve to `true`, regardless of config drift.
 const BYPASS_ACTIVE = __DEV__ && DEV_BYPASS_AUTH;
 
+// 서버 logout 요청의 상한. 마이페이지는 응답이 올 때까지 세션 종료 버튼들을
+// 잠그므로(push token 조회 5s + 이 요청) 응답 없는 망에서 기본 15s 를 다 기다리게
+// 두지 않는다. 5s 까지 줄이지 않는 이유: 서버 세션·기기 푸시 토큰 폐기는 인증된
+// logout 200 에서만 일어나(실측 BE-PUSH-3) 느리지만 살아 있는 링크(콜드 JVM·3G)
+// 에서 너무 일찍 끊으면 다음 계정에 이전 계정 푸시가 남는 프라이버시 회귀가 된다.
+const LOGOUT_REQUEST_TIMEOUT_MS = 10_000;
+
 /**
  * 부팅 검증 실패가 "세션이 확정적으로 무효"인지 판별한다. 토큰은 이때만 지운다.
  *   - /me 또는 refresh가 401/403으로 거절됨
@@ -82,6 +89,13 @@ type AuthContextValue = {
    * 토큰은 유지되며, AuthGate가 /login 대신 재시도 화면을 보여준다.
    */
   bootError: boolean;
+  /**
+   * `bootError` 를 만든 실패의 HTTP status. 응답 없음(오프라인·타임아웃)이면 null.
+   * 401/403 은 세션 무효로 처리돼 여기 오지 않으므로, 값이 있고 5xx 가 아니면
+   * (404 USER_NOT_FOUND 등) 네트워크가 아니라 계정 쪽 문제다 — AuthGate 가 문구와
+   * 기본 CTA 를 그에 맞춰 바꾼다. 토큰 삭제 여부는 이 값으로 바꾸지 않는다.
+   */
+  bootErrorStatus: number | null;
   /** `retryBoot()`가 진행 중인지 (재시도 화면의 버튼 문구용). */
   isBootRetrying: boolean;
   /** 부팅 검증을 다시 시도한다. 진행 중이면 무시. */
@@ -137,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [bootError, setBootError] = useState(false);
+  const [bootErrorStatus, setBootErrorStatus] = useState<number | null>(null);
   const [isBootRetrying, setIsBootRetrying] = useState(false);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
   const mountedRef = useRef(true);
@@ -147,6 +162,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logoutInFlightRef = useRef<Promise<void> | null>(null);
   const logoutAllInFlightRef = useRef<Promise<void> | null>(null);
   const accountDeletionInFlightRef = useRef(false);
+  // logoutAll/탈퇴 진행 중에 "expired" 로그아웃 이벤트가 와서 만료 안내를 억제한
+  // 기록. 두 작업은 실패하면 로그인 상태로 남는 설계라 화면이 "실패" 만 보여주는데,
+  // 실제로는 세션 만료로 이미 로그아웃된 상태다 — 그 작업이 reject 될 때 이
+  // 플래그를 보고 만료 안내를 올린다. 이벤트가 실제로 왔을 때만 켜지므로
+  // "refresh 성공 후 재시도가 다시 401" 같은 로그아웃 없는 401 은 오판하지 않는다.
+  // 사용자가 직접 끝내는 logout() 은 결과가 같으므로 안내하지 않는다(기존 동작).
+  const expiredDuringSessionEndRef = useRef(false);
   // 가입(apiSignUp)은 성공했는데 뒤이은 자동 로그인이 실패한 계정. 같은 입력으로
   // signUp()이 다시 불리면 가입 요청을 건너뛴다 — 다시 보내면 서버가 중복
   // 이메일로 거절해, 이미 만들어진 계정의 주인이 가입 화면에서 막힌다.
@@ -215,7 +237,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       if (!(await isStoredSessionInvalid(error))) {
-        if (!isStale()) setBootError(true);
+        if (!isStale()) {
+          setBootErrorStatus(getErrorStatus(error));
+          setBootError(true);
+        }
         return;
       }
       // Same local cleanup as clearLocalSession (which can't be called here — it
@@ -290,6 +315,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         mountedRef.current
       ) {
         setSessionExpiredNotice(true);
+      } else if (
+        reason === "expired" &&
+        (logoutAllInFlightRef.current != null ||
+          accountDeletionInFlightRef.current)
+      ) {
+        // 억제만 하고 잊지 않는다 — 해당 작업의 catch 가 안내를 이어받는다.
+        expiredDuringSessionEndRef.current = true;
       }
       void clearLocalSession();
     });
@@ -435,7 +467,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // 가 확정 거절되면 expireSession 이 `emitLogout("expired")` 를 내는데,
           // 위 onLogout 구독은 logoutInFlightRef 가 채워진 동안 만료 안내를 켜지
           // 않는다 — ref 는 이 IIFE 의 첫 await 전에 아래에서 채워진다.
-          await apiLogout({ refreshToken, deviceToken });
+          await apiLogout(
+            { refreshToken, deviceToken },
+            { timeout: LOGOUT_REQUEST_TIMEOUT_MS },
+          );
         } catch {
           // Server logout is best-effort; local logout must always complete.
           // refresh 가 일시 실패(오프라인·5xx)하거나 확정 실패한 경우 서버 세션·
@@ -464,6 +499,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const operation = (async () => {
       if (!BYPASS_ACTIVE) {
+        expiredDuringSessionEndRef.current = false;
         // 이 기기의 push token은 세션이 살아 있는 동안에만 서버에서 해제할 수
         // 있다. logout-all이 서버에서 push token까지 지우는지는 확인되지 않아
         // (docs/product/auth.md TODO) deleteAccount처럼 명시적으로 먼저 해제한다.
@@ -475,6 +511,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // 세션 만료가 원인이면 토큰이 이미 없어 wrapper가 조용히 skip한다.
           if (authenticatedUserId != null) {
             void ensurePushTokenRegistered(authenticatedUserId);
+          }
+          // 진행 중 세션 만료로 이미 로그아웃됐다면 "실패" 가 아니라 만료다.
+          if (expiredDuringSessionEndRef.current) {
+            expiredDuringSessionEndRef.current = false;
+            if (mountedRef.current) setSessionExpiredNotice(true);
           }
           throw error;
         }
@@ -499,6 +540,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       accountDeletionInFlightRef.current = true;
+      expiredDuringSessionEndRef.current = false;
       try {
         // Same ordering rule as logout — deregister the push token while the
         // session is still authenticated. Backend may also cascade-clean on
@@ -518,6 +560,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (authenticatedUserId != null) {
             void ensurePushTokenRegistered(authenticatedUserId);
           }
+          // 진행 중 세션 만료로 이미 로그아웃됐다면(계정은 그대로) 안내 없이
+          // 로그인 화면만 나오지 않도록 만료 안내를 올린다.
+          if (expiredDuringSessionEndRef.current) {
+            expiredDuringSessionEndRef.current = false;
+            if (mountedRef.current) setSessionExpiredNotice(true);
+          }
           throw error;
         }
         setUser(null);
@@ -534,6 +582,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: user !== null,
       isLoading,
       bootError,
+      bootErrorStatus,
       isBootRetrying,
       retryBoot,
       abandonBootSession,
@@ -552,6 +601,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       isLoading,
       bootError,
+      bootErrorStatus,
       isBootRetrying,
       retryBoot,
       abandonBootSession,

@@ -22,7 +22,6 @@ import {
   ActivityIndicator,
   StyleSheet,
   KeyboardAvoidingView,
-  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -81,7 +80,12 @@ export function DeletePasswordModal({
     >
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // Android 도 padding. edge-to-edge(app.json) 에서는 RN Modal 의 dialog
+        // window 가 decorFitsSystemWindows=false 라 SOFT_INPUT_ADJUST_RESIZE 가
+        // 무시돼(API 30+) 네이티브가 카드를 올려주지 않는다. KAV padding 은
+        // keyboardDidShow 의 프레임 겹침으로 계산하므로 dialog 가 이미 줄어드는
+        // 기기(API<30)에서는 0 이 되어 이중 보정이 없다. 실기 확인 필요.
+        behavior="padding"
       >
         <View style={styles.card}>
           <Text style={styles.title}>회원 탈퇴</Text>

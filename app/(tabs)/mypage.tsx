@@ -17,7 +17,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/Toast";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { DeletePasswordModal } from "@/components/DeletePasswordModal";
-import { getErrorMessage, updateNotificationSetting } from "@/services/api";
+import {
+  getErrorCode,
+  getErrorMessage,
+  getErrorStatus,
+  updateNotificationSetting,
+} from "@/services/api";
 import { ensurePushTokenRegistered } from "@/services/pushNotifications";
 import { createSubmitGuard } from "@/utils/submitGuard";
 import { openExternalUrl } from "@/utils/openExternalUrl";
@@ -35,6 +40,16 @@ const SHOW_DELETE_ACCOUNT = true;
 // 미설정(또는 https가 아님)이면 null — 해당 행을 숨긴다.
 const TERMS_URL = LEGAL_URLS.termsOfService;
 const PRIVACY_POLICY_URL = LEGAL_URLS.privacyPolicy;
+
+// code 없는 401 = 토큰 만료/세션 폐기({ error, message } 포맷). 확정 만료 시
+// 인터셉터는 호출부에 원래 요청의 401 을 그대로 돌려주고, AuthGate 가 /login 전환과
+// "로그인이 만료되었어요" 안내를 맡는다 — 그 위에 실패 토스트/inline 에러를
+// 겹치지 않는다(app/(tabs)/index.tsx 와 같은 규칙). 표시만 생략하고 잠금 해제·모달
+// 정리는 그대로 실행한다. code 가 있는 401(비밀번호 재확인 실패 등)은 평소처럼
+// 보여준다.
+function isSessionExpiredError(error: unknown): boolean {
+  return getErrorStatus(error) === 401 && getErrorCode(error) === null;
+}
 
 export default function MyPageScreen() {
   const { user, logout, logoutAll, deleteAccount, setUserNotificationEnabled } =
@@ -164,10 +179,12 @@ export default function MyPageScreen() {
         // 같은 컬럼을 /me가 돌려주므로 로컬 merge로 충분 — 재조회 없음.
         setUserNotificationEnabled(next);
       } catch (e) {
-        showTopToast({
-          message: getErrorMessage(e, "알림 설정 변경에 실패했어요"),
-          variant: "error",
-        });
+        if (!isSessionExpiredError(e)) {
+          showTopToast({
+            message: getErrorMessage(e, "알림 설정 변경에 실패했어요"),
+            variant: "error",
+          });
+        }
       } finally {
         // 성공이면 user가 이미 next라 표시 유지, 실패면 변경 전 값으로 rollback.
         setNotifPending(null);
@@ -217,14 +234,18 @@ export default function MyPageScreen() {
         dedupeKey: "logout-all:success",
       });
     } catch (error) {
-      showTopToast({
-        message: getErrorMessage(
-          error,
-          "모든 기기 로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요.",
-        ),
-        variant: "error",
-        dedupeKey: "logout-all:error",
-      });
+      // 세션 만료로 끝났다면 실제로는 이 기기만 로컬 로그아웃된 상태다 — 성공
+      // 토스트도, 실패 토스트도 띄우지 않는다(만료 안내는 AuthContext/AuthGate).
+      if (!isSessionExpiredError(error)) {
+        showTopToast({
+          message: getErrorMessage(
+            error,
+            "모든 기기 로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요.",
+          ),
+          variant: "error",
+          dedupeKey: "logout-all:error",
+        });
+      }
     } finally {
       logoutAllSubmittingRef.current = false;
       setLogoutAllSubmitting(false);
@@ -257,10 +278,12 @@ export default function MyPageScreen() {
     } catch (err) {
       // 모달을 먼저 닫는다 — 떠 있는 RN Modal 스크림 뒤로 토스트가 깔린다.
       setGoogleConfirmVisible(false);
-      showTopToast({
-        message: getErrorMessage(err, "탈퇴에 실패했어요"),
-        variant: "error",
-      });
+      if (!isSessionExpiredError(err)) {
+        showTopToast({
+          message: getErrorMessage(err, "탈퇴에 실패했어요"),
+          variant: "error",
+        });
+      }
     } finally {
       deleteSubmittingRef.current = false;
       setDeleteSubmitting(false);
@@ -278,7 +301,10 @@ export default function MyPageScreen() {
       finishDeleteSuccess();
     } catch (err) {
       // 모달은 열어둔 채 입력칸 아래에 표시 — 비밀번호를 고쳐 바로 재시도.
-      setDeleteError(getErrorMessage(err, "탈퇴에 실패했어요"));
+      // 세션 만료면 화면째 /login 으로 바뀌므로 표시하지 않는다.
+      if (!isSessionExpiredError(err)) {
+        setDeleteError(getErrorMessage(err, "탈퇴에 실패했어요"));
+      }
     } finally {
       deleteSubmittingRef.current = false;
       setDeleteSubmitting(false);

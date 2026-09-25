@@ -25,7 +25,7 @@
 - `user`
 - `isAuthenticated`
 - `isLoading` — 부팅 검증이 끝나기 전까지 true. `bootError` 동안에도 true로 남는다(아래 "앱 부팅" 참고).
-- `bootError`, `isBootRetrying`, `retryBoot()`, `abandonBootSession()` — 부팅 검증이 네트워크/서버 장애로 끝나지 못했을 때의 재시도 상태와 액션.
+- `bootError`, `bootErrorStatus`, `isBootRetrying`, `retryBoot()`, `abandonBootSession()` — 부팅 검증이 네트워크/서버 장애로 끝나지 못했을 때의 재시도 상태와 액션. `bootErrorStatus`는 그 실패의 HTTP status(응답 없음이면 null)로, `AuthGate`가 문구와 기본 CTA를 고르는 데만 쓴다.
 - `sessionExpiredNotice`, `acknowledgeSessionExpiredNotice()` — 세션 만료로 강제 로그아웃됐을 때 `AuthGate`가 안내 토스트를 1회 띄우기 위한 플래그.
 - `login(email, password)`
 - `signUp(email, password, nickname)`
@@ -63,9 +63,12 @@
 
 - 인증되지 않았고 auth 화면이 아니면 `/login`으로 이동한다.
 - 인증된 상태에서 auth 화면이면 `/(tabs)`로 이동한다.
+- 두 이동 모두 `router.canDismiss()`면 `router.dismissAll()`로 루트까지 pop한 뒤 `router.replace()`한다(같은 tick에 큐잉돼 한 번에 dispatch). `replace`만 쓰면 최상단 라우트 하나만 바뀌어 가입 경로의 `[login, signup, signup-profile]`이 `[login, signup, (tabs)]`로, 비밀번호 변경·세션 만료 시점의 `[(tabs), change-password]`가 `[(tabs), login]`으로 남아 Android 뒤로가기에 인증번호가 채워진 가입 화면이나 직전 계정의 탭 화면이 드러났다. 인증 상태 전환의 스택 리셋 소유자는 이 effect 하나다 — 화면 쪽(가입 성공)은 `replace`를 겹쳐 부르지 않는다(같은 tick의 이중 `POP_TO_TOP`은 dev에서 unhandled action 경고). 부팅 직후 `[(tabs)]` 하나면 `canDismiss()`가 false라 기존과 같다.
 - 인증 부팅 중에는 native splash를 유지한다.
-- `bootError`면 splash를 내리고 `components/ErrorScreen`("서버에 연결할 수 없어요" / "다시 시도")을 렌더한다. "다시 시도"는 `retryBoot()`로 부팅 검증을 다시 돌린다. 토큰을 남긴 채 `/login`으로 보내지 않는다 — 요청 인터셉터가 남아 있는 Bearer를 로그인/회원가입 같은 공개 엔드포인트에도 붙이기 때문이다.
-- 재시도 화면 우상단 "로그인 화면으로 이동"은 `abandonBootSession()`으로 토큰을 버린 뒤 `/login`으로 보낸다. 서버가 삭제/정지된 계정에 401/403이 아닌 응답을 계속 줄 때 재시도 루프에 갇히지 않기 위한 탈출구다. 이 경로에서는 만료 안내를 띄우지 않는다.
+- `bootError`면 splash를 내리고 `components/ErrorScreen`을 렌더한다. 토큰을 남긴 채 `/login`으로 보내지 않는다 — 요청 인터셉터가 남아 있는 Bearer를 로그인/회원가입 같은 공개 엔드포인트에도 붙이기 때문이다. 문구와 CTA는 `bootErrorStatus`로 갈린다.
+  - 응답 없음·5xx·408/429: "서버에 연결할 수 없어요 / 네트워크 연결을 확인한 뒤 다시 시도해 주세요", 기본 버튼 "다시 시도"(`retryBoot()`), 우상단 링크 "로그인 화면으로 이동"(`abandonBootSession()`, `testID: boot-error.login-link`).
+  - 그 밖의 4xx(401/403은 세션 무효로 처리돼 여기 오지 않음 — 404 `USER_NOT_FOUND` 등): "계정 정보를 확인할 수 없어요 / 다시 로그인해 주세요", 기본 버튼 "로그인 화면으로 이동"(`abandonBootSession()`), 우상단 링크 "다시 시도"(`retryBoot()`, `testID: boot-error.retry-link`). 토큰 삭제 규칙은 바꾸지 않는다(앞단 라우팅 오류 같은 일시적 4xx에 모든 사용자의 토큰이 지워지는 회귀를 피하기 위해). 실측에서는 `/me`가 401 외의 4xx를 준 적이 없어(탈퇴·정지 계정은 미실측) 이 분기는 방어용이다.
+- `abandonBootSession()`은 토큰을 버린 뒤 `/login`으로 보낸다. 서버가 삭제/정지된 계정에 401/403이 아닌 응답을 계속 줄 때 재시도 루프에 갇히지 않기 위한 탈출구다. 이 경로에서는 만료 안내를 띄우지 않는다.
 - `sessionExpiredNotice`가 켜지면 TopToast "로그인이 만료되었어요. 다시 로그인해 주세요."(`dedupeKey: "auth:session-expired"`)를 1회 띄우고 플래그를 내린다.
 
 `app/_layout.tsx`는 expo-router용 `ErrorBoundary`도 export한다. 렌더/라이프사이클 예외가 나면 Provider 바깥에서 "문제가 발생했어요" + "다시 시도" 화면을 그리고(에러 원문/스택은 `__DEV__`에서만), "다시 시도"는 루트 트리를 다시 마운트하므로 위 부팅 검증이 다시 돈다. 이벤트 핸들러나 비동기 예외는 잡지 않는다.
@@ -80,7 +83,7 @@
 - refresh가 **확정적으로 거절**되면(408/429를 제외한 4xx 응답, 저장된 refresh token 없음, 응답에 토큰 없음, 토큰 저장 실패) 토큰을 삭제하고 `authEvents.emitLogout("expired")`를 호출한다.
 - refresh 요청이 **일시적으로 실패**하면(응답 없음·타임아웃·5xx·408/429) 토큰을 유지하고 logout event도 내지 않는다. refresh를 기다리던 요청들은 그 에러로 reject되어 각 화면의 에러 상태로 흘러가고, 다음 401에서 refresh를 새로 시도한다. 판별 함수는 `services/api.ts`가 `createAuthRefreshCoordinator`에 `isTransientError`로 주입한다(`services/authSession.ts`는 axios 비의존).
 - `emitLogout(reason)`의 reason은 `"expired"`(서버가 세션을 거절 — 만료 안내 대상) 또는 `"silent"`(탈퇴 완료, 이미 토큰이 없는 상태에서 늦게 도착한 401 — 안내 없음)이다.
-- `AuthContext`는 logout event를 구독해 로컬 세션을 정리하고 `user`를 null로 만든다. reason이 `"expired"`이고 사용자가 직접 끝내는 중(logout/logoutAll/탈퇴 진행 중)이 아닐 때만 `sessionExpiredNotice`를 켠다.
+- `AuthContext`는 logout event를 구독해 로컬 세션을 정리하고 `user`를 null로 만든다. reason이 `"expired"`이고 사용자가 직접 끝내는 중(logout/logoutAll/탈퇴 진행 중)이 아닐 때만 `sessionExpiredNotice`를 바로 켠다. logoutAll/탈퇴 진행 중에 온 `"expired"`는 억제하되 기록해 두고(`expiredDuringSessionEndRef`), 그 작업이 실패로 끝날 때 `sessionExpiredNotice`를 켠다 — 두 작업은 실패하면 로그인 상태로 남는 설계라 화면이 "실패"만 보여주는데 실제로는 이미 로그아웃된 상태이기 때문이다. 이벤트가 실제로 왔을 때만 켜지므로 "refresh 성공 후 재시도가 다시 401" 같은 로그아웃 없는 401은 오판하지 않는다. 사용자가 직접 부른 `logout()`은 결과가 같으므로 안내하지 않는다.
 - refresh 제외 경로(401이 와도 refresh하지 않고 원본 에러를 그대로 던짐): login, signup, refresh, OAuth code 교환, 이메일 인증 send/verify, `/api/users/password/` prefix, `/oauth2/`, `/login/oauth2/`. **`/api/users/logout`과 `/api/users/logout-all`은 제외 경로가 아니다** — 아래 "로그아웃과 access token 만료" 참고.
 
 실측으로 확인된 refresh 계약(demo 서버, 2026-09-24, [BE-AUTH-1](../quality/backend-contract-probe-2026-09-24.md#be-auth-1); prod는 별도 호스트라 미확인):
@@ -95,7 +98,7 @@
 
 실측([BE-PUSH-3](../quality/backend-contract-probe-2026-09-24.md#be-push-3)): `POST /api/users/logout`은 **유효한 access token이 필수**다. Bearer 없이/만료된 상태로 `{ refreshToken, deviceToken }`만 보내면 보안 필터가 body를 보기 전에 401로 끝내고 서버 세션(refresh 14일)과 기기 푸시 토큰이 그대로 남는다(직후 같은 refreshToken으로 refresh가 200). 반면 인증된 logout은 body의 refreshToken이 이미 회전 폐기된 값이어도 200 plain 문자열 "로그아웃되었습니다."이고 `sid` 전체(access token 포함)를 즉시 폐기한다(1회 관찰).
 
-그래서 logout은 refresh 제외 경로에서 뺐다. `AuthContext.logout()` 기준 흐름:
+그래서 logout은 refresh 제외 경로에서 뺐다. `AuthContext.logout()`은 `apiLogout(request, { timeout: 10_000 })`으로 보낸다(`LOGOUT_REQUEST_TIMEOUT_MS`, `services/api.ts`의 `logout(request, config?)`이 axios 세 번째 인자로 넘긴다 — 인터셉터의 재시도 요청도 같은 config를 쓴다). 마이페이지는 응답이 올 때까지 세션 종료 버튼들을 잠그므로 응답 없는 망에서 push token 조회 5s + 기본 15s를 다 기다리지 않게 한 것이고, 5s까지 줄이지 않은 이유는 서버 세션·기기 푸시 토큰 폐기가 인증된 logout 200에서만 일어나(BE-PUSH-3) 느리지만 살아 있는 링크에서 너무 일찍 끊으면 다음 계정에 이전 계정 푸시가 남을 수 있어서다. `logoutAll()`은 실패 시 세션을 유지하는 설계라 기본 timeout을 그대로 둔다. 기준 흐름:
 
 | 상황 | 동작 |
 | --- | --- |
@@ -147,8 +150,9 @@
 - 비밀번호 길이/복잡도/일치 여부를 클라이언트에서 검사한다.
 - 필수 동의 체크박스 2종("[필수] 이용약관 동의", "[필수] 개인정보 수집·이용 동의")을 둘 다 체크해야 제출할 수 있다. 각 항목의 "보기"는 `LEGAL_URLS` 값이 있을 때만 보이고(체크박스는 항상 유지) `openExternalUrl()`로 연다. 동의 값은 서버로 보내지 않는다 — `SignUpRequest`에 동의 필드가 있는지는 확인 필요.
 - `email` param이 비어 있으면(조작된 딥링크 등) 제출이 막힌다.
-- iOS 스와이프백은 꺼져 있다(`app/_layout.tsx` 정적 옵션 + 화면 내부 `setOptions`). 헤더 뒤로가기와 Android 하드웨어 뒤로가기는 이탈 확인 모달을 띄운다.
-- `signUp(email, password, nickname)` 호출 후 성공 시 `/(tabs)`로 이동한다.
+- iOS 스와이프백은 꺼져 있다(`app/_layout.tsx` 정적 옵션 + 화면 내부 `setOptions`). 헤더 뒤로가기와 Android 하드웨어 뒤로가기는 이탈 확인 모달을 띄운다. "그만두기" 확정은 `router.canDismiss()`면 `router.dismissAll()`로 원래 로그인 화면까지 pop하고(입력값이 남은 그 화면이 드러난다), 스택이 이 화면뿐이면(딥링크) `router.replace("/login")`한다 — 이전의 `replace`는 `[login, signup, login]`을 남겨 로그인 화면에서 뒤로가기가 인증번호 상태의 가입 1단계로 돌아갔다.
+- `signUp(email, password, nickname)` 호출 후 성공 시 성공 토스트만 띄운다. `/(tabs)` 전환은 `AuthGate`가 맡는다(인증 상태 + auth 화면 → 루트까지 pop 후 `/(tabs)` replace, 위 "앱 부팅" 참고). 화면이 `replace`를 겹쳐 부르지 않는다.
+- 직전 제출이 응답 없이(타임아웃·네트워크) 끝난 뒤 다음 제출이 4xx(429 쿨다운·인증 상태 소실 제외)로 거절되면, 서버 문구 아래에 "조금 전 요청이 서버에 도착해 가입이 이미 끝났을 수 있어요…" 안내와 "로그인하기" 링크(`signup-profile.login-link`, 위 그만두기와 같은 이동)를 덧붙인다. 중복 이메일 응답의 status/`code`가 미관찰(BE-AUTH-6)이라 자동 로그인 분기는 두지 않고, 판단은 화면 메모리(`lastSubmitHadNoResponseRef`)에만 있다.
 
 `AuthContext.signUp()`은 가입(`POST signup`) → 자동 로그인(`login` → `/me`) 순서로 진행한다. 가입은 성공했는데 자동 로그인 단계만 실패한 경우:
 
@@ -181,7 +185,9 @@ iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고
 
 1. `findPassword(email)`로 인증번호를 보낸다. 429 + `Retry-After`는 `getRetryAfterSeconds`로 읽는다.
 2. `verifyPasswordResetCode(email, code)`가 `{ resetToken, expiresInSeconds }`를 준다. resetToken은 화면 메모리에만 두고 저장/로그하지 않는다.
-3. `resetPassword(resetToken, newPassword)`는 204로 끝난다. 새 비밀번호 규칙은 `utils/passwordPolicy.ts`(비밀번호 변경과 같은 서버 `@Pattern`)다.
+3. `resetPassword(resetToken, newPassword)`는 204로 끝난다. 새 비밀번호 규칙은 `utils/passwordPolicy.ts`(비밀번호 변경과 같은 서버 `@Pattern`)다. 성공 시 토스트를 띄우고 `router.canGoBack()`이면 `router.back()`으로 원래 로그인 화면에 pop한다(스택 `[login, find-password]`; 이전의 `replace`는 `[login, login]`을 남겨 뒤로가기가 입력값이 남은 이전 로그인 화면으로 갔다). 딥링크로 이 화면만 열렸으면 `replace("/login")`.
+
+1단계 이메일의 형식 오류("올바른 이메일 형식을 입력해주세요")는 입력칸을 떠난(blur) 뒤 또는 `@`를 친 뒤에만 보여준다(회원가입 1단계와 동일). 제출 버튼은 그와 무관하게 형식이 맞아야 활성화된다. 2단계 안내는 "{email} 주소로 전송된 6자리 인증번호를 입력해주세요"이며 발송/전송 표기는 "전송"으로 통일했다.
 
 뒤로가기:
 
@@ -203,6 +209,8 @@ iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고
   - Google: `ConfirmModal`에 `confirmLoading`을 연결해 요청 중에는 두 버튼과 Android 뒤로가기가 모두 잠긴다. 실패하면 모달을 먼저 닫고 error TopToast를 띄운다(RN `Modal` 스크림 위로는 TopToast가 올라오지 못한다).
   - LOCAL: `components/DeletePasswordModal.tsx`. 실패 문구(비밀번호 오류 등)는 토스트가 아니라 모달 안 입력칸 아래에 inline으로 보여준다. 에러 state는 마이페이지 소유이며 모달을 열 때와 비밀번호 입력이 바뀔 때 비운다. 제출 중에는 취소 버튼과 Android 뒤로가기 모두 모달을 닫지 않는다.
 - 탈퇴 성공 후의 로컬 정리(토큰, 푸시 등록 기록, 최근 검색 캐시)는 `deleteAccount` 성공 시 발생하는 logout event → `clearLocalSession()`이 맡는다. 화면은 성공 토스트만 띄운다.
+- 세션 만료 401(`code` 없는 401 `{ error, message }`)은 실패 표시를 생략한다(`isSessionExpiredError`): 알림 스위치 토스트, 모든 기기 로그아웃 실패 토스트, Google 탈퇴 실패 토스트, LOCAL 탈퇴 모달의 inline 에러. 확정 만료 시 인터셉터가 호출부에 원래 요청의 401을 그대로 돌려주고 `AuthGate`가 `/login` 전환과 만료 안내를 맡기 때문에, 그 위에 서버 401 원문("토큰이 만료되었거나 유효하지 않습니다.")이나 "실패했어요"가 겹치지 않게 한 것이다. 잠금 해제·모달 닫기는 그대로 실행한다. `code`가 있는 401(비밀번호 재확인 실패 등)은 평소처럼 보여준다. 모든 기기 로그아웃이 만료로 끝난 경우 성공 토스트도 띄우지 않는다(실제로는 이 기기만 로컬 로그아웃된 상태).
+- LOCAL 탈퇴 모달(`DeletePasswordModal`)의 `KeyboardAvoidingView`는 iOS/Android 모두 `behavior="padding"`이다. edge-to-edge에서는 RN `Modal`의 dialog window에 `ADJUST_RESIZE`가 적용되지 않아(API 30+) 네이티브가 카드를 올려주지 않기 때문인데, KAV `padding`이 Dialog 안에서 실제로 동작하는지는 실기 확인 필요(확인 전 상태).
 
 ### 세션 종료와 push token
 
@@ -265,5 +273,6 @@ iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고
     로그아웃(세션 만료)은 서버 token 해제 없이 끝나므로, 제거되지 않으면 다음 사용자가
     로그인하기 전까지 이전 사용자의 푸시가 이 기기에 올 수 있다.
 - 회원가입 직후 자동 로그인이 실패하고 사용자가 재시도 없이 앱을 종료하면, 다음 가입 시도는
-  서버의 중복 이메일 안내로 끝난다. 가입 화면에서 "이미 가입됐어요, 로그인해 주세요"로
-  안내할지는 `app/signup-profile.tsx` 쪽 결정이 필요하다.
+  서버의 중복 이메일 안내로 끝난다. 같은 세션 안에서 "직전 제출 무응답 → 다음 제출 4xx"인
+  경우에만 로그인 링크를 덧붙이며(위 "회원가입"), 앱 재시작 뒤에는 서버 문구만 보인다.
+  중복 이메일 응답의 status/`code`가 확인되면 그 code로 좁혀 재시작 뒤에도 안내할 수 있다.

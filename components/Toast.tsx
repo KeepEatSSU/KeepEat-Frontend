@@ -61,7 +61,14 @@ import {
   useReducer,
   useRef,
 } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  AppState,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Portal } from "@gorhom/portal";
 
@@ -185,7 +192,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         animationRef.current = null;
       }
     });
-    timer.schedule(() => dismiss(item.id), item.durationMs);
+    // 앱이 보이지 않을 때는 닫힘 타이머를 걸지 않는다. Android 는 백그라운드에서
+    // JS 타이머가 멈췄다가 복귀 첫 프레임에 한꺼번에 발화하므로, 백그라운드 중에
+    // 뜬 배너(세션 만료·요청 실패 안내)가 복귀 직후 바로 사라진다. 아래 AppState
+    // effect 가 active 복귀 때 전체 시간으로 다시 건다. 'unknown' 은 active 취급.
+    const appState = AppState.currentState;
+    if (appState !== "background" && appState !== "inactive") {
+      timer.schedule(() => dismiss(item.id), item.durationMs);
+    }
 
     return () => {
       timer.clear();
@@ -193,6 +207,27 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       animationRef.current = null;
     };
   }, [currentId, dismiss, opacity, pressGuard, timer, translateY]);
+
+  // 앱 전환 중에는 배너 시간을 멈추고, 돌아오면 현재 배너에 전체 시간을 다시 준다.
+  // 큐·애니메이션·dedupe 는 건드리지 않는다. iOS 의 'inactive'(알림 센터·앱
+  // 전환기)도 같은 규칙이라 배너가 조금 더 오래 남는 쪽으로만 어긋난다. 닫힘
+  // 애니메이션 중인 배너에 다시 걸린 타이머는 dismiss 완료로 currentId 가 바뀔 때
+  // 위 effect 의 cleanup 이 지운다. ref 는 리스너 안에서만 읽는다.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        timer.clear();
+        return;
+      }
+      const item = currentItemRef.current;
+      if (item && currentIdRef.current === item.id) {
+        timer.schedule(() => dismiss(item.id), item.durationMs);
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [dismiss, timer]);
 
   const nextId = useCallback(() => {
     nextIdRef.current += 1;
