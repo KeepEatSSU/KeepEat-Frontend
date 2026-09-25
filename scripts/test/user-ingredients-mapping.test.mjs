@@ -111,6 +111,44 @@ test("커스텀 행: name/categoryName/subCategoryName 이 null 이어도 custom
   assert.equal(mapped.isCustom, true);
 });
 
+// R2-FRG-01: 서버 storageType 이 실온/냉장/냉동 밖이면 사전 조회가 undefined 를
+// 돌려주고, 그 값이 카드의 STORAGE_CHIP_STYLE[...] 렌더에서 TypeError 를 냈다.
+// 매퍼가 "fridge" 로 폴백하고(표시용, 서버 값은 patch 에서 빠져 보존) release
+// (__DEV__=false)에서는 침묵, dev 에서는 warn 한 번을 남기는지 고정한다.
+test("알 수 없는 storageType 은 'fridge' 로 폴백하고 dev 에서만 warn 한다", () => {
+  const originalWarn = console.warn;
+  const originalDev = globalThis.__DEV__;
+  const warned = [];
+  console.warn = (...args) => warned.push(args.join(" "));
+  try {
+    globalThis.__DEV__ = false;
+    assert.equal(
+      mapIngredientFromApi(dto({ storageType: "FRIDGE" })).storageType,
+      "fridge",
+    );
+    assert.equal(
+      mapIngredientFromApi(dto({ storageType: "냉동실" })).storageType,
+      "fridge",
+    );
+    assert.equal(warned.length, 0);
+
+    globalThis.__DEV__ = true;
+    assert.equal(
+      mapIngredientFromApi(dto({ storageType: "FRIDGE" })).storageType,
+      "fridge",
+    );
+    assert.equal(warned.length, 1);
+    assert.match(warned[0], /unrecognized storageType "FRIDGE"/);
+    // 정상 값은 폴백을 타지 않는다(경고 없음).
+    assert.equal(mapIngredientFromApi(dto({ storageType: "실온" })).storageType, "room");
+    assert.equal(mapIngredientFromApi(dto({ storageType: "냉동" })).storageType, "frozen");
+    assert.equal(warned.length, 1);
+  } finally {
+    console.warn = originalWarn;
+    globalThis.__DEV__ = originalDev;
+  }
+});
+
 test("마스터 행: customName 이 null 이면 별명은 빈 문자열, subCategoryName 이 null 이면 categoryName 으로 정규화", () => {
   const mapped = mapIngredientFromApi(
     dto({ customName: null, subCategoryName: null, categoryName: "채소" }),

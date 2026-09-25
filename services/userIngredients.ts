@@ -171,6 +171,28 @@ export function categoryFromApi(
 
 // ─── Ingredient mappers ──────────────────────────────────────────────────────
 
+/**
+ * 서버 storageType 을 도메인 키로 옮기되, 사전에 없는 값("FRIDGE"·"냉동실" 등
+ * 백엔드/DB 측 enum 이탈)은 "fridge" 로 폴백한다. `mapStorageTypeFromApi` 는
+ * 단순 사전 조회라 미등록 키에 undefined 를 돌려주는데, 그 값이 그대로
+ * `Ingredient.storageType` 에 실리면 냉장고 홈 카드의 `STORAGE_CHIP_STYLE[...]`
+ * 가 렌더 중 TypeError 로 죽고 루트 ErrorBoundary 재시도로도 벗어나지 못한다.
+ * 폴백은 표시용일 뿐 서버 값을 덮어쓰지 않는다 — 상세에서 보관 방식을 건드리지
+ * 않으면 diff 기반 patch 에서 빠진다. 폴백 값(냉장)은 백엔드 enum 확인 후 확정.
+ * `mapStorageTypeFromApi` 의 반환 타입은 마스터 옵션 경로(getSupportedStorages
+ * 등)가 non-undefined 로 의존하므로 여기서만 방어한다.
+ */
+function storageTypeFromApiWithFallback(api: ApiStorageType): StorageType {
+  const mapped: StorageType | undefined = mapStorageTypeFromApi(api);
+  if (mapped !== undefined) return mapped;
+  if (__DEV__) {
+    console.warn(
+      `[mapIngredientFromApi] unrecognized storageType "${String(api)}" — falling back to "fridge"`,
+    );
+  }
+  return "fridge";
+}
+
 export function mapIngredientFromApi(
   dto: UserIngredientResponse,
   snapshot?: ResolvedSnapshot,
@@ -210,7 +232,7 @@ export function mapIngredientFromApi(
     category: canonical,
     name: isCustomRow ? customName : (dto.name ?? customName),
     nickname: customName,
-    storageType: mapStorageTypeFromApi(dto.storageType),
+    storageType: storageTypeFromApiWithFallback(dto.storageType),
     quantity: quantityDisplay,
     purchaseDate: toShortPurchaseDate(dto.purchaseDate),
     // 서버 원문 그대로 — 상세 화면이 연도를 복원할 때 쓴다(표시용 "MM.DD" 는

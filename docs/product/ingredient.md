@@ -32,6 +32,8 @@
 | `fridge` | `냉장` |
 | `frozen` | `냉동` |
 
+- 응답의 `storageType`이 위 3값 밖이면(백엔드/DB enum 이탈, 프론트 등록 경로로는 만들 수 없음) `mapIngredientFromApi`가 표시용으로 `fridge`로 폴백하고 dev에서만 `console.warn`을 남긴다(`services/userIngredients.ts` `storageTypeFromApiWithFallback`). 냉장고 홈 카드도 `STORAGE_CHIP_STYLE[...] ?? fridge`로 한 번 더 막는다 — 폴백 전에는 카드 렌더가 TypeError로 죽고 탭 루트라 루트 ErrorBoundary 재시도로도 벗어날 수 없었다. 폴백은 서버 값을 덮어쓰지 않는다(상세에서 보관 방식을 건드리지 않으면 diff 기반 patch에서 빠짐). 부작용: 그 항목이 '냉장' 필터에 잘못 분류돼 보인다. 폴백 값(냉장)은 백엔드 enum 확인 후 확정 — 확인 필요. `mapStorageTypeFromApi` 자체의 반환 타입은 마스터 옵션 경로(`getSupportedStorages`)가 의존하므로 바꾸지 않는다.
+
 ## API와 매핑
 
 `services/userIngredients.ts`에서 확인된 엔드포인트:
@@ -82,19 +84,24 @@
 - focus될 때 `fetchAllIngredients(snapshot)`로 목록을 다시 불러온다.
 - 조회 실패 처리:
   - 한 번도 로드에 성공한 적이 없으면 `ErrorScreen`("냉장고를 열지 못했어요")을 보여준다. 이 화면이 곧 냉장고 홈이라 주 버튼을 "다시 시도하기"(재조회)로 쓴다. 탭 바가 화면 위에 떠 있어(absolute) `ErrorScreen`의 하단 버튼을 가리므로, 래퍼 View의 `paddingBottom: 80`으로 버튼을 탭 바 위로 올린다. `hasLoadedOnce`는 조회가 **성공**했을 때만 true가 된다 — 실패를 "냉장고가 비어있어요" 빈 상태로 보여주지 않는다.
-  - 성공 이력이 있으면 기존 목록을 유지하고 error `TopToast`("냉장고를 새로고침하지 못했어요", `dedupeKey: "fridge-refresh:error"`)를 띄운다. focus와 snapshot 변경으로 재조회가 연달아 돌기 때문에 dedupeKey가 필요하다. 비우기 직후의 silent 재조회 실패는 토스트를 띄우지 않는다.
+  - 성공 이력이 있으면 기존 목록을 유지하고 error `TopToast`("냉장고를 새로고침하지 못했어요", `dedupeKey: "fridge-refresh:error"`)를 띄운다. focus와 snapshot 변경으로 재조회가 연달아 돌기 때문에 dedupeKey가 필요하다. 선택 삭제 직후의 silent 재조회 실패는 토스트를 띄우지 않는다.
   - 에러 status가 401이면(세션 만료 → refresh 실패 → 강제 로그아웃 경로) ErrorScreen/토스트를 모두 생략한다. 최초 로드가 401로 끝나면 `/login`으로 교체되기 전까지 빈 상태가 잠깐 보일 수 있다(기존 동작과 동일). refresh 실패가 401이 아닌 status로 reject되는 경우의 동작은 확인 필요.
 - 식재료 검색어는 300ms debounce 후 `searchIngredients()`를 호출한다.
-  - 검색 응답은 **어떤 id가 걸렸는지**로만 쓰고, 카드 데이터는 항상 최신 전체 목록(`ingredients`)에서 가져온다. 그래서 검색 중 비우기, 상세에서의 수정/삭제 후 복귀, focus 재조회가 검색을 다시 돌리지 않아도 바로 반영된다.
+  - 검색 응답은 **어떤 id가 걸렸는지**로만 쓰고, 카드 데이터는 항상 최신 전체 목록(`ingredients`)에서 가져온다. 그래서 검색 중 선택 삭제, 상세에서의 수정/삭제 후 복귀, focus 재조회가 검색을 다시 돌리지 않아도 바로 반영된다.
   - 알려진 한계: 상세에서 이름/별명을 바꿔 검색어와 더 이상 맞지 않게(또는 새로 맞게) 된 항목은 검색어가 바뀔 때까지 결과에 그대로 남는다(또는 빠져 있다).
   - 검색 실패 시 직전 결과를 유지하고 error `TopToast`(`dedupeKey: "fridge-search:error"`)를 띄운다. 401은 생략.
 - 보관 위치 필터는 단일 선택이다.
 - 카테고리 필터는 다중 선택이고 보관 위치 필터와 mutex로 동작한다.
+- 칩 줄은 `AppSearchChipsHeader`의 `fitted` 레이아웃(6칩 고정 한 줄). 큰 글꼴에서 오른쪽 '삭제' 칩이 화면 밖으로 밀리지 않도록 칩 라벨과 count 배지는 `maxFontSizeMultiplier` 1.3, 높이는 `minHeight: 36`(1x에서는 36 그대로)이다. 칩에 `flexShrink`는 주지 않는다 — 칩의 flex basis가 내용 폭이라 조금이라도 줄면 모든 라벨이 "전…"/"냉…"으로 말줄임돼 냉장/냉동을 구분할 수 없게 된다(360dp 기기에서 1.3x면 6칩 합이 폭을 넘는다). 상한 적용 후 남는 넘침(360dp 기준 약 13dp, 필터 count 배지가 붙으면 약 33dp)은 row의 좌우 padding 24 안으로 흘러 화면 밖으로 거의 나가지 않는다.
+- 0건 빈 상태(`testID="home.empty-state"`)는 세 갈래다. 검색어가 있으면(우선) 돋보기 + "검색 결과가 없어요", 검색어 없이 보관/카테고리 필터만 있으면 깔때기 아이콘 + "냉장 보관 식재료가 없어요"(카테고리 필터면 "이 조건에 맞는 식재료가 없어요") + "전체 보기" 텍스트 버튼("전체" 칩과 같은 `handleResetFilters` — 보관위치·카테고리 두 축을 함께 푼다), 둘 다 없으면 "냉장고가 비어있어요" + 등록 유도.
+- 카드의 `accessibilityLabel`은 "이름, 별명(있을 때), 보관, D-day"를 합친 문장이고(`describeDDayForA11y`: "3일 남음"/"오늘까지"/"2일 지남"/"소비기한 없음" — 배지의 "D-3"은 TalkBack이 "디 대시 삼"으로 읽는다), `accessibilityRole="button"`, 힌트는 선택 모드 여부에 따라 "두 번 탭하면 선택을 바꿔요"/"길게 누르면 선택 모드로 들어가요"다. e2e는 `testID`만 쓰므로 라벨 변경은 안전하다.
+- 카드 탭 → 상세 push는 `navigation.isFocused()` 가드로 더블탭 이중 push를 막는다(첫 push 직후 탭 화면이 focus를 잃는다). 카드 폭은 모듈 스코프 `Dimensions`가 아니라 `useWindowDimensions`로 화면에서 계산해 내려준다(Android 16 대화면·멀티윈도우에서 회전 뒤에도 옛 폭으로 그리던 문제).
 - long press 또는 삭제 칩으로 선택 삭제 모드에 진입한다. 진입 시 열려 있던 검색창과 검색어는 그대로 유지하고 키보드만 내린다(검색창만 닫으면 목록이 걸러진 이유가 화면에서 사라진다).
-- "비우기"는 `ConfirmModal`(destructive, "N개 식재료를 냉장고에서 비울까요?")에서 확인한 뒤에만 실행한다. 선택 후 필터/검색을 바꾸면 화면에 안 보이는 항목도 선택에 남으므로 모달의 개수가 실제 삭제 대상 수다. 선택 모드에서도 검색창이 남아 키보드가 떠 있을 수 있으므로 모달을 열 때 키보드를 내린다. Android 뒤로가기는 모달만 닫는다(`onRequestClose`).
-- Android 하드웨어 뒤로가기는 선택 모드 해제, 그다음 검색 닫기(검색어 초기화) 순으로 동작하고, 둘 다 닫혀 있으면 기본 동작(앱 종료)이다. 비우기 진행 중에는 무시한다. 탭 화면은 다른 탭이나 push된 화면으로 옮겨도 mount된 채라 `useFocusEffect`로 focus 동안에만 등록한다(내 레시피 탭 `app/(tabs)/recipe.tsx`의 선택 모드 핸들러도 같은 패턴).
+- 어휘는 "삭제"로 통일한다: 칩 "삭제"(선택 모드 중 "취소") → 하단 바 "삭제하기"(a11y "선택한 식재료 삭제하기") → `ConfirmModal`(destructive, 제목 "식재료 삭제", "N개 식재료를 냉장고에서 삭제할까요?", 확인 "삭제하기") → 토스트 "N개를 삭제했어요" / "N개를 삭제했어요 (M개는 실패했어요)" / "삭제하지 못했어요…". "비우기"는 냉장고 전체 비우기로 읽혀 쓰지 않는다. 선택 후 필터/검색을 바꾸면 화면에 안 보이는 항목도 선택에 남으므로 모달의 개수가 실제 삭제 대상 수다. 선택 모드에서도 검색창이 남아 키보드가 떠 있을 수 있으므로 모달을 열 때 키보드를 내린다. Android 뒤로가기는 모달만 닫는다(`onRequestClose`).
+- Android 하드웨어 뒤로가기는 선택 모드 해제, 그다음 검색 닫기(검색어 초기화) 순으로 동작하고, 둘 다 닫혀 있으면 기본 동작(앱 종료)이다. 삭제 진행 중에는 무시한다. 탭 화면은 다른 탭이나 push된 화면으로 옮겨도 mount된 채라 `useFocusEffect`로 focus 동안에만 등록한다(내 레시피 탭 `app/(tabs)/recipe.tsx`의 선택 모드 핸들러도 같은 패턴).
 - 삭제 진행 중에는 재진입을 막고(`isDeletingRef`) 버튼을 disabled + 스피너로 바꾼다.
-- 삭제는 현재 단건 API를 여러 번 호출하는 방식이다(`Promise.allSettled`, 전체 성공/일부 실패/전체 실패 3분기 토스트). 벌크 API(`DELETE /api/v1/user-ingredients`)로의 교체는 일부 id가 이미 없을 때의 백엔드 동작이 확인되지 않아 보류했다.
+- 삭제는 현재 단건 API를 여러 번 호출하는 방식이다(`Promise.allSettled`, 전체 성공/일부 실패/전체 실패 3분기 토스트). 실패가 전부 401(세션 만료)이면 토스트만 생략하고 선택 모드 해제·잠금 해제는 그대로 실행한다. 벌크 API(`DELETE /api/v1/user-ingredients`)로의 교체는 일부 id가 이미 없을 때의 백엔드 동작이 확인되지 않아 보류했다.
+- 선택 모드 하단 바·카드 체크박스·검색 행의 `entering`/`exiting` 애니메이션은 `.reduceMotion(ReduceMotion.Never)`로 고정한다 — Android 애니메이션 배율 0(접근성 '애니메이션 제거')에서는 기본값(System)이면 exiting 뷰가 언마운트되지 않고 남았다(실기 재현: 선택 모드 바가 뒤로가기 뒤에도 잔존).
 
 상세 `app/detail.tsx`:
 
