@@ -75,12 +75,19 @@ export function countActiveFilters(f: RecipeFilters): number {
   return n;
 }
 
+// 기본 조리법 칩. 필터는 서버 `cookingMethod` 문자열과 정확히 일치해야 하므로
+// (서버 필터 없음, 실측 BE-RCP-7) 데모 서버 실측값(BE-RCP-9: 구이/전, 국/찌개/탕,
+// 무침/샐러드, 밥/죽/샌드위치, 볶음, 오븐/베이킹, 찜/조림)을 포함한다. 여기 없는
+// 값은 호출처가 `knownCookingMethods`(로드된 행의 값)로 넘겨 칩에 합쳐진다 —
+// 목록에 없는 문자열은 골라도 영원히 0건이라 고정 목록만으로는 부족하다.
+// "면/만두"·"기타"는 데모 데이터에 없지만 prod 값이 확인되지 않아 남겨 둔다.
 const COOKING_METHODS = [
   "볶음",
   "국/찌개/탕",
   "찜/조림",
   "구이/전",
   "무침/샐러드",
+  "밥/죽/샌드위치",
   "면/만두",
   "오븐/베이킹",
   "기타",
@@ -117,6 +124,12 @@ interface Props {
    * 메모리에 없는 화면은 안 넘기면 됨 — 기존 라벨 그대로 표시.
    */
   items?: FilterableRecipeItem[];
+  /**
+   * 현재 목록에 실제로 있는 `cookingMethod` 값. 기본 칩 목록에 없는 값이 여기
+   * 있으면 칩으로 추가된다(순서: 기본 목록 → 나머지 가나다순). 페이징 화면은
+   * 로드된 행만 넘기면 된다.
+   */
+  knownCookingMethods?: string[];
 }
 
 export function RecipeFilterSheet({
@@ -125,6 +138,7 @@ export function RecipeFilterSheet({
   onApply,
   onClose,
   items,
+  knownCookingMethods,
 }: Props) {
   const insets = useSafeAreaInsets();
   // Local draft state — only commits to parent on "적용하기".
@@ -173,6 +187,26 @@ export function RecipeFilterSheet({
     draft.maxCalories >= CAL_MAX
       ? "제한 없음"
       : `최대 ${draft.maxCalories}kcal 이하`;
+
+  // 조리법 칩 = 기본 목록 ∪ 목록에 있는 값 ∪ 이미 고른 값. 고른 값을 넣는 이유:
+  // 재조회(첫 페이지 교체)로 그 값의 행이 사라져도 칩이 남아 있어야 해제할 수
+  // 있다. 순서는 기본 목록을 앞에 고정하고 나머지만 가나다순 — 페이지가 붙을
+  // 때마다 칩이 자리를 바꾸지 않게.
+  const cookingMethodOptions = useMemo(() => {
+    const base = new Set(COOKING_METHODS);
+    const extra = new Set<string>();
+    for (const m of [
+      ...(knownCookingMethods ?? []),
+      ...value.cookingMethods,
+      ...draft.cookingMethods,
+    ]) {
+      if (m && !base.has(m)) extra.add(m);
+    }
+    return [
+      ...COOKING_METHODS,
+      ...[...extra].sort((a, b) => a.localeCompare(b, "ko")),
+    ];
+  }, [knownCookingMethods, value.cookingMethods, draft.cookingMethods]);
 
   // Live preview: count how many items would survive the draft filters.
   // Same filter logic as the consumers' useMemo pipelines — kept in sync by
@@ -233,6 +267,8 @@ export function RecipeFilterSheet({
               <Pressable
                 onPress={reset}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="필터 초기화"
                 style={({ pressed }) => pressed && { opacity: 0.6 }}
               >
                 <Text style={styles.resetText}>초기화</Text>
@@ -254,7 +290,7 @@ export function RecipeFilterSheet({
                     setDraft((prev) => ({ ...prev, cookingMethods: [] }))
                   }
                 />
-                {COOKING_METHODS.map((m) => (
+                {cookingMethodOptions.map((m) => (
                   <Chip
                     key={m}
                     label={m}
@@ -345,6 +381,7 @@ export function RecipeFilterSheet({
             <View style={styles.applyRow}>
               <Pressable
                 onPress={close}
+                accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.cancelBtn,
                   pressed && { opacity: 0.7 },
@@ -354,6 +391,7 @@ export function RecipeFilterSheet({
               </Pressable>
               <Pressable
                 onPress={apply}
+                accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.applyBtn,
                   pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
@@ -385,6 +423,9 @@ function Chip({
   return (
     <Pressable
       onPress={onPress}
+      // TalkBack/VoiceOver 가 "선택됨"을 읽어 무엇이 적용됐는지 알 수 있게.
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       style={({ pressed }) => [
         styles.chip,
         active && styles.chipActive,

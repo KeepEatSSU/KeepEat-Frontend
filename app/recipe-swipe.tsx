@@ -19,7 +19,7 @@ import {
   saveRecipes,
   type GeneratedRecipeDto,
 } from "@/services/recipes";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { toISODate } from "@/utils/dateUtils";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
@@ -59,15 +59,24 @@ const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.3;
 // the flip transition doesn't pop.
 const CARD_MIN_HEIGHT = SCREEN_HEIGHT * 0.5;
 const CARD_MAX_HEIGHT = SCREEN_HEIGHT * 0.8;
+// 0.8H 는 화면 크롬(헤더·제목 줄·하단 버튼 ≈ 230dp)이 20% 를 넘는 대부분의 기기에서
+// swipeArea 보다 커 뒷면이 제목 줄과 버튼 밑으로 넘쳤다. 실제 상한은 swipeArea
+// 실측 높이 − 여백으로 다시 자르고(아래 RecipeSwipeScreen), 너무 작아지지 않게
+// 바닥값을 둔다.
+const CARD_AREA_GAP = 16;
+const CARD_FLOOR_HEIGHT = 240;
 
 // ─── Swipe Card ──────────────────────────────────────────────────────────────
 
 function SwipeCard({
   recipe,
+  maxHeight,
   onSwipeLeft,
   onSwipeRight,
 }: {
   recipe: Recipe;
+  /** 카드 높이 상한(swipeArea 실측 기준). 앞·뒷면 maxHeight 와 래퍼 클램프에 쓴다. */
+  maxHeight: number;
   onSwipeLeft: () => void;
   onSwipeRight: () => void;
 }) {
@@ -81,6 +90,16 @@ function SwipeCard({
   const frontHeight = useSharedValue(0);
   const backHeight = useSharedValue(0);
 
+  // 높이 범위. 뒷면 측정(onBackLayout)이 새 maxHeight prop 보다 먼저 도착할 수
+  // 있어 측정값은 그대로 두고 클램프는 worklet 안에서 shared value 로 한다.
+  const minHeight = Math.min(CARD_MIN_HEIGHT, maxHeight);
+  const maxHeightSv = useSharedValue(maxHeight);
+  const minHeightSv = useSharedValue(minHeight);
+  useEffect(() => {
+    maxHeightSv.value = maxHeight;
+    minHeightSv.value = minHeight;
+  }, [maxHeight, minHeight, maxHeightSv, minHeightSv]);
+
   const onFrontLayout = useCallback(
     (e: LayoutChangeEvent) => {
       const h = e.nativeEvent.layout.height;
@@ -92,8 +111,9 @@ function SwipeCard({
   const onBackLayout = useCallback(
     (e: LayoutChangeEvent) => {
       const h = e.nativeEvent.layout.height;
-      // Clamp at measure time so internal scroll kicks in for very long step lists.
-      if (h > 0) backHeight.value = Math.min(h, CARD_MAX_HEIGHT);
+      // 얼굴 자체는 maxHeight 스타일로 잘려 긴 조리 단계는 내부 스크롤이 된다.
+      // 래퍼 높이 클램프는 wrapperHeightStyle 이 맡는다.
+      if (h > 0) backHeight.value = h;
     },
     [backHeight],
   );
@@ -231,15 +251,17 @@ function SwipeCard({
   });
 
   // Wrapper height tracks the currently-visible face's measured natural
-  // height (clamped to [MIN, MAX]) and interpolates during flip. Before the
-  // first layout measurement arrives, fall back to MIN so the card doesn't
+  // height (clamped to [min, max]) and interpolates during flip. Before the
+  // first layout measurement arrives, fall back to min so the card doesn't
   // collapse to zero height (both faces are absolute-positioned).
   const wrapperHeightStyle = useAnimatedStyle(() => {
+    const min = minHeightSv.value;
+    const max = maxHeightSv.value;
     if (frontHeight.value === 0 && backHeight.value === 0) {
-      return { height: CARD_MIN_HEIGHT };
+      return { height: min };
     }
-    const front = Math.max(frontHeight.value || CARD_MIN_HEIGHT, CARD_MIN_HEIGHT);
-    const back = Math.max(backHeight.value || CARD_MIN_HEIGHT, CARD_MIN_HEIGHT);
+    const front = Math.min(Math.max(frontHeight.value || min, min), max);
+    const back = Math.min(Math.max(backHeight.value || min, min), max);
     return {
       height: interpolate(flipProgress.value, [0, 1], [front, back]),
     };
@@ -256,7 +278,12 @@ function SwipeCard({
         {/* Front face — absolute overlay (no `bottom`) so onLayout reports
             the natural content height that drives the wrapper's animated size. */}
         <Animated.View
-          style={[styles.card, styles.cardFront, frontStyle]}
+          style={[
+            styles.card,
+            styles.cardFront,
+            { minHeight, maxHeight },
+            frontStyle,
+          ]}
           onLayout={onFrontLayout}
         >
           <Text style={styles.cardTitle}>{recipe.title}</Text>
@@ -287,7 +314,15 @@ function SwipeCard({
                   size={14}
                   color={Colors.onSurfaceVariant}
                 />
-                <Text style={styles.metaText}>{recipe.kcal}</Text>
+                {/* kcal 은 매핑에서 String(calories)(없으면 "") — 목록·상세와 같이
+                    단위를 붙인다. 이미 단위가 든 옛 캐시 값은 그대로 둔다. */}
+                <Text style={styles.metaText}>
+                  {recipe.kcal === ""
+                    ? "-"
+                    : /kcal/i.test(recipe.kcal)
+                      ? recipe.kcal
+                      : `${recipe.kcal}kcal`}
+                </Text>
               </View>
             </View>
             {/* Row 2: 시간 · 난이도 */}
@@ -337,7 +372,12 @@ function SwipeCard({
         {/* Back face — absolute overlay, shows cooking steps. Same sizing
             model as the front; measured height drives the wrapper interp. */}
         <Animated.View
-          style={[styles.card, styles.cardBack, backStyle]}
+          style={[
+            styles.card,
+            styles.cardBack,
+            { minHeight, maxHeight },
+            backStyle,
+          ]}
           onLayout={onBackLayout}
         >
           <Text style={styles.backTitle} numberOfLines={2}>
@@ -560,6 +600,10 @@ export default function RecipeSwipeScreen() {
   // 중이었을 수 있다.
   const unconfirmedSaveSinceRef = useRef<number | null>(null);
 
+  // 나가기가 확정된 뒤 true — 아래 `leaving` state 의 ref 짝(연타 가드). 저장
+  // 결과 토스트를 화면을 떠나는 경로에서만 띄우는 판정에도 쓰여 여기 둔다.
+  const leavingRef = useRef(false);
+
   // 저장 성공(또는 저장할 항목 없음)이면 true, POST 실패면 false.
   const flushSaves = useCallback((): Promise<boolean> => {
     if (flushInFlightRef.current) return flushInFlightRef.current;
@@ -611,10 +655,16 @@ export default function RecipeSwipeScreen() {
         // 저장까지 끝난 덱이 앱 재시작 때 복원돼 다시 저장되지 않게 한다.
         clearPersistedCache();
         // 이미 저장돼 있던 것도 사용자에게는 저장된 레시피다 — 묶음 전체를 센다.
-        showTopToast({
-          message: `${dtos.length}개 레시피가 내 레시피에 저장되었어요`,
-          variant: "success",
-        });
+        // 화면에 남아 있는 덱 완료 자동 저장은 CompletionView 가 같은 문장을
+        // 그리므로 토스트를 생략하고, 화면을 떠나는 경로(나가기 확정·저장 중
+        // 확인 탭·beforeRemove 안전망)에서만 띄운다 — 거기서는 이 토스트가 유일한
+        // 피드백이다.
+        if (leavingRef.current || !navigation.isFocused()) {
+          showTopToast({
+            message: `${dtos.length}개 레시피가 내 레시피에 저장되었어요`,
+            variant: "success",
+          });
+        }
         return true;
       } catch (e) {
         // 실패하면 고른 레시피를 버퍼에 되돌려 재시도할 수 있게 한다. 이미 저장된
@@ -629,15 +679,20 @@ export default function RecipeSwipeScreen() {
           unconfirmedSaveSinceRef.current = attemptStartedAt;
         }
         setSaveState("failed");
-        showTopToast({
-          message: getErrorMessage(
-            e,
-            phase === "check"
-              ? "저장 여부를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
-              : "레시피 저장에 실패했어요. 잠시 후 다시 시도해 주세요",
-          ),
-          variant: "error",
-        });
+        // 실패 토스트는 화면에 남아 있어도 띄운다 — SaveFailedView 는 일반 문구뿐이고
+        // 서버/네트워크 원인은 여기에만 실린다. 401(세션 만료 → 강제 로그아웃)은
+        // 곧 /login 으로 교체되므로 표시만 생략한다(버퍼 복원·상태 전이는 위에서 끝).
+        if (getErrorStatus(e) !== 401) {
+          showTopToast({
+            message: getErrorMessage(
+              e,
+              phase === "check"
+                ? "저장 여부를 확인하지 못했어요. 잠시 후 다시 시도해 주세요"
+                : "레시피 저장에 실패했어요. 잠시 후 다시 시도해 주세요",
+            ),
+            variant: "error",
+          });
+        }
         return false;
       } finally {
         flushInFlightRef.current = null;
@@ -645,16 +700,30 @@ export default function RecipeSwipeScreen() {
     })();
     flushInFlightRef.current = run;
     return run;
-  }, [showTopToast, clearPersistedCache]);
+  }, [showTopToast, clearPersistedCache, navigation]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [exitModalVisible, setExitModalVisible] = useState(false);
   // 나가기가 확정된 뒤(저장 대기 포함)에는 덱 조작을 막고 로딩만 보여준다.
   // finishSwiping()이 덱을 비운 뒤 replace가 반영되기 전 프레임에 "결과 없음"
   // 안내가 비치는 것도 함께 막는다. ref는 연타 가드 — state는 다음 렌더에야
-  // 반영되므로 같은 틱의 두 번째 탭을 막지 못한다.
+  // 반영되므로 같은 틱의 두 번째 탭을 막지 못한다 (`leavingRef`, flushSaves 위).
   const [leaving, setLeaving] = useState(false);
-  const leavingRef = useRef(false);
+  // swipeArea 실측 높이 → 카드 상한. 첫 onLayout 전에는 모듈 상수가 쓰인다.
+  const [swipeAreaHeight, setSwipeAreaHeight] = useState(0);
+  const onSwipeAreaLayout = useCallback((e: LayoutChangeEvent) => {
+    const h = Math.round(e.nativeEvent.layout.height);
+    // 값이 실제로 바뀔 때만 — 인셋 변화 등으로 onLayout 이 재발화해도 플립 중
+    // 래퍼 높이가 튀지 않게.
+    setSwipeAreaHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev));
+  }, []);
+  const cardMaxHeight =
+    swipeAreaHeight > 0
+      ? Math.max(
+          CARD_FLOOR_HEIGHT,
+          Math.min(CARD_MAX_HEIGHT, swipeAreaHeight - CARD_AREA_GAP),
+        )
+      : CARD_MAX_HEIGHT;
   // 콜드스타트 복원 grace 경과 플래그. 경과 전 빈 덱은 로딩으로 취급(깜빡임 방지),
   // 경과 후에도 비어 있으면 "결과 없음"으로 확정.
   const [settleElapsed, setSettleElapsed] = useState(false);
@@ -782,8 +851,16 @@ export default function RecipeSwipeScreen() {
   // `router.back()` happened to work when entered from the recipe tab but
   // popped to whatever tab was active when the user tapped a RECIPE_READY
   // push (typically the fridge on cold start) — the apparent "내 레시피로
-  // 돌아감" was incidental, not designed. `replace` instead of `push` so
-  // back-gesture from /recipe doesn't resurface the consumed swipe deck.
+  // 돌아감" was incidental, not designed.
+  //
+  // `dismissTo("/(tabs)/recipe")`(POP_TO): 루트 스택을 내려가며 기존 `(tabs)` 를
+  // 찾아 그 위(이 화면)를 pop 하고 params `{screen:"recipe"}` 로 탭만 바꾼다.
+  // 이전의 `replace("/(tabs)/recipe")` 는 루트 스택의 현재 자리(이 화면)를 새
+  // `(tabs)` 인스턴스로 바꿔 `[(tabs), (tabs)]` 로 겹쳤다 — 탭 4개가 다시
+  // 마운트·재요청되고, 뒤로가기가 냉장고 → 내 레시피 → 냉장고 → 종료로 4번
+  // 필요했다. 뒤 스택에 `(tabs)` 가 없으면(딥링크) POP_TO 가 현재 화면을 `(tabs)`
+  // 로 교체하므로 replace 와 같다. pop 이라 beforeRemove 안전망도 그대로 발화한다
+  // (`leavingRef` 로 이중 flush 방지).
   //
   // 저장이 성공(또는 저장할 항목 없음)했을 때만 덱을 소비하고 떠난다. 실패하면
   // 화면에 남아 SaveFailedView에서 재시도한다 — finishSwiping()이 rawRecipes와
@@ -802,7 +879,7 @@ export default function RecipeSwipeScreen() {
       return;
     }
     finishSwiping();
-    router.replace("/(tabs)/recipe" as never);
+    router.dismissTo("/(tabs)/recipe" as never);
   };
 
   const leaveWithoutSaving = () => {
@@ -813,7 +890,7 @@ export default function RecipeSwipeScreen() {
     savedDtosRef.current = [];
     setLeaving(true);
     finishSwiping();
-    router.replace("/(tabs)/recipe" as never);
+    router.dismissTo("/(tabs)/recipe" as never);
   };
 
   const handleExit = () => {
@@ -834,7 +911,7 @@ export default function RecipeSwipeScreen() {
     leavingRef.current = true;
     setLeaving(true);
     reset();
-    router.replace("/(tabs)/recipe" as never);
+    router.dismissTo("/(tabs)/recipe" as never);
   };
 
   // 덱이 아직 없는 로딩(캐시 복원 대기 · 생성 결과 대기) 중 이탈. context는
@@ -844,7 +921,7 @@ export default function RecipeSwipeScreen() {
     if (leavingRef.current) return;
     leavingRef.current = true;
     setLeaving(true);
-    router.replace("/(tabs)/recipe" as never);
+    router.dismissTo("/(tabs)/recipe" as never);
   };
 
   // 헤더 X · Android 뒤로가기 공용. 확인 모달은 잃을 것이 있는 상태(안 본 카드가
@@ -922,7 +999,7 @@ export default function RecipeSwipeScreen() {
           {/* Title + counter */}
           <View style={styles.titleRow}>
             <Text style={styles.screenTitle}>
-              땡기는 레시피를 골라보세요!
+              당기는 레시피를 골라보세요!
             </Text>
             <Text style={styles.counter}>
               {currentIndex + 1}/{recommendedRecipes.length}
@@ -930,10 +1007,11 @@ export default function RecipeSwipeScreen() {
           </View>
 
           {/* Swipe area */}
-          <View style={styles.swipeArea}>
+          <View style={styles.swipeArea} onLayout={onSwipeAreaLayout}>
             <SwipeCard
               key={recommendedRecipes[currentIndex].id}
               recipe={recommendedRecipes[currentIndex]}
+              maxHeight={cardMaxHeight}
               onSwipeLeft={handleSwipeLeft}
               onSwipeRight={handleSwipeRight}
             />
@@ -1080,26 +1158,23 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  // Front face — absolute overlay, content-sized within [MIN, MAX].
-  // The previously in-flow front face no longer dictates wrapper height;
-  // wrapperHeightStyle now interpolates between both faces' measurements.
+  // Front face — absolute overlay, content-sized within [min, max] (inline
+  // from the `maxHeight` prop). The previously in-flow front face no longer
+  // dictates wrapper height; wrapperHeightStyle now interpolates between both
+  // faces' measurements.
   cardFront: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    minHeight: CARD_MIN_HEIGHT,
-    maxHeight: CARD_MAX_HEIGHT,
   },
-  // Back face — same constraints as the front. `maxHeight` here is what
+  // Back face — same constraints as the front. The inline `maxHeight` is what
   // triggers internal scroll on `stepsScroll` for long recipes.
   cardBack: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    minHeight: CARD_MIN_HEIGHT,
-    maxHeight: CARD_MAX_HEIGHT,
   },
   cardTitle: {
     fontSize: 26,

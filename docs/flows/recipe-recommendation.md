@@ -18,11 +18,12 @@
 
 `requestRecommendation()`:
 
-- 상태를 `loading`으로 바꾼다.
-- 안내 toast를 표시한다.
+- 상태를 `loading`으로 바꾼다(버튼은 곧바로 "AI 셰프가 요리 중..."이 된다).
 - `requestAiRecipeGeneration()`을 호출한다. 접수만 하며 응답에 결과는 없다.
 - 409는 이미 생성이 진행 중이라는 뜻으로 보고 실패 처리 없이 결과 polling에 합류한다.
-- 그 외 실패 시 400은 식재료 부족 메시지 fallback, 나머지는 일반 생성 오류 fallback을 사용한다.
+- 접수(또는 409 합류)가 확정된 뒤에야 안내 toast "레시피 생성에 최대 2분 정도 걸려요. 완료되면 내 레시피 탭에서 확인할 수 있어요"를 띄운다. POST 전에 띄우면 즉시 실패(빈 냉장고 400 등)에도 "알려드릴게요" 안내가 3초 먼저 보이고 오류가 뒤따랐다. 문구가 "알려드릴게요"라고 약속하지 않는 이유: 완료는 OS 푸시(권한 미부여·미등록이면 오지 않음)와 내 레시피 탭 버튼 문구("눌러서 레시피 확인하기")로만 드러나고, `handleCompletion`은 인앱 toast를 띄우지 않는다(푸시 배너와 겹치는 이중 안내를 피하려는 선택 — 아래 TODO).
+- 그 외 실패 시 400은 식재료 부족 메시지 fallback, 나머지는 일반 생성 오류 fallback을 사용한다. 401(세션 만료)은 안내를 생략한다(결과 polling 실패 toast도 같다).
+- 1일 1회 제한: 내 레시피 탭의 안내 모달("AI 레시피 추천이란?")에 "추천은 하루에 한 번 받을 수 있어요"를 적는다. 제한 초과 응답의 status/code는 미실측이라 전용 분기는 없다 — 서버가 한국어 `message`를 실으면 `getErrorMessage`가 그대로 보여 주고, 아니면 400 fallback("식재료가 부족해요…") 또는 일반 fallback이 보인다(아래 TODO).
 - 실패 로그는 `[Recipe Gen Error] status: <HTTP status|network|unknown>` 한 줄만 남긴다. AxiosError 객체를 통째로 찍으면 `config.headers.Authorization`이 release 기기 로그에 남으므로 금지한다.
 
 API (`services/recipes.ts`):
@@ -97,11 +98,14 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 오른쪽 swipe는 현재 index의 원본 `GeneratedRecipeDto`를 `savedDtosRef`에 쌓고, context의 `saveRecipe(recipe)`도 호출한다.
 - 왼쪽 swipe는 `discardRecipe(recipe)`를 호출하고 다음 카드로 이동한다.
 - deck이 끝나거나 화면을 벗어나기 전 `flushSaves()`가 `saveRecipes(dtos)`를 한 번 호출한다.
-- 완료/나가기/재시도는 명시적으로 `/(tabs)/recipe`로 replace한다.
+- 완료/나가기/재시도는 명시적으로 `router.dismissTo("/(tabs)/recipe")`로 나간다(POP_TO: 루트 스택의 기존 `(tabs)`로 pop 하고 params `{screen:"recipe"}`로 탭만 바꾼다). 이전의 `replace("/(tabs)/recipe")`는 루트 스택의 현재 자리를 새 `(tabs)`로 바꿔 `[(tabs), (tabs)]`로 겹쳤다 — 탭이 다시 마운트·재요청되고 뒤로가기가 4번 필요했다. 뒤 스택에 `(tabs)`가 없으면(딥링크) POP_TO가 현재 화면을 `(tabs)`로 교체해 replace와 같다. pop이라 `beforeRemove` 안전망도 발화하고 `leavingRef`가 이중 flush를 막는다.
 - 아이콘 전용 버튼에는 `accessibilityRole="button"`과 한국어 label을 단다: 헤더 X "닫기", 하단 X "넘기기", 하트 "레시피 저장".
+- 제목 줄은 "당기는 레시피를 골라보세요!"다("땡기는"은 속어).
 
 스와이프 카드 표시:
 
+- 칼로리는 목록·상세와 같이 단위를 붙인 "550kcal"이다(`Recipe.kcal`은 `String(calories)`; 빈 문자열이면 "-", 이미 "kcal"이 든 옛 캐시 값은 그대로).
+- 카드 높이 상한은 모듈 상수 `0.8H`가 아니라 `swipeArea`의 실측 높이 − 16dp(바닥 240dp)다. 헤더·제목 줄·하단 버튼이 화면의 20%를 넘는 대부분의 기기에서 긴 뒷면(조리 단계)이 제목 줄과 버튼 밑으로 넘쳤다. `maxHeight` prop을 `SwipeCard`가 앞·뒷면 `maxHeight`/`minHeight`(= min(0.5H, 상한))와 래퍼 높이 클램프에 쓴다. 뒷면 측정이 prop보다 먼저 올 수 있어 클램프는 worklet 안에서 shared value로 다시 한다. `swipeArea` onLayout은 값이 실제로 바뀔 때만 state를 갱신한다(플립 중 래퍼 높이가 튀지 않게).
 - 메타 첫 줄은 "보유 N/N"이 아니라 "재료 N개"(`recipe.ingredients.length`, 0이면 칩 자체를 숨김)를 보여준다. 매핑이 `matchCount`와 `totalCount`를 같은 값으로 채워, 재료를 더 사야 하는 추천까지 전부 보유로 보였기 때문이다. `matchCount`가 아니라 재료 목록 길이로 세므로 24시간 캐시에서 복원된 옛 덱에도 그대로 적용된다.
 - 보유 수는 서버 값으로 되살릴 수 없다 — `/result`에 `isOwned`가 없다(실측). 되살리려면 클라이언트가 재료명 → 마스터 `byName` → 냉장고 `ingredientId`를 대조해 계산하거나 BE에 `/result` `isOwned` 추가를 요청해야 한다(아래 TODO). 필드가 없을 때 `isOwned !== false`로 세면 지금과 똑같이 N/N이 나온다. 상세(`/detail/{id}`)의 `isOwned`는 실제 계산값이라 `cooking-ready` 폴백은 그대로 신뢰한다.
 
@@ -113,7 +117,8 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 확인 조회(`getMyRecipes()`)가 실패하면 POST하지 않고 실패로 처리한다(error toast "저장 여부를 확인하지 못했어요…"). 중복은 되돌릴 수 없지만 확인은 다시 할 수 있기 때문이다. `unconfirmedSaveSinceRef`는 저장 성공에서만 지운다 — 4xx 뒤에도 그 전의 미확인 POST가 서버에서 아직 처리 중이었을 수 있다.
 - 한계: 클라이언트 timeout(15초) 직후 바로 재시도하면 서버가 첫 POST를 아직 처리 중일 수 있어 확인 조회가 그 결과를 못 볼 수 있다. 서버 `createdAt`의 시간대는 확인 필요(기기 로컬 날짜와 어긋나면 걸러지지 않는다). 근본 해결은 서버 멱등 키 또는 201 body의 생성 id다(백엔드 요청).
 - 진행 중인 POST는 `flushInFlightRef`에 보관하고, 그동안 들어온 호출은 같은 promise를 받는다. 버퍼는 요청 전에 비워지므로, 이 공유가 없으면 두 번째 호출이 "저장할 항목 없음 = 성공"으로 오판해 저장이 끝나기 전에 화면을 떠난다. 중복 POST 방지도 겸한다.
-- 성공: success toast(확인 조회에서 이미 저장돼 있던 것도 포함해 묶음 전체 수) + `clearPersistedCache()`.
+- 성공: `clearPersistedCache()` + success toast(확인 조회에서 이미 저장돼 있던 것도 포함해 묶음 전체 수). toast는 화면을 떠나는 경로에서만 띄운다 — `leavingRef`(나가기 확정, 저장 중 "확인하기" 탭 포함) 또는 `!navigation.isFocused()`(`beforeRemove` 안전망). 화면에 남아 있는 덱 완료 자동 저장은 `CompletionView`가 "N개의 레시피가 저장되었어요!"를 그리므로 같은 문장을 두 번 보이지 않는다.
+- 실패 toast는 화면에 남아 있어도 띄운다 — `SaveFailedView`는 일반 문구뿐이고 서버/네트워크 원인은 toast에만 실린다. 401(세션 만료)은 표시만 생략한다(버퍼 복원·`save-failed` 전이는 그대로).
 - 실패: DTO를 `savedDtosRef`에 되돌리고(이미 저장된 것으로 확인된 항목도 함께 — 다음 확인 조회가 다시 걸러낸다) error toast를 띄운 뒤 `save-failed` 뷰로 전환한다. 완료 화면의 "N개의 레시피가 저장되었어요!"는 `saveState === "saved"`일 때만 나오고, 그 전에는 "저장하고 있어요" 상태를 보여준다.
 - deck 완료 시 자동 저장은 마운트당 한 번만 실행한다. 이후 재시도는 사용자가 누르는 "다시 저장"뿐이다.
 - 완료 화면 개수는 context `savedRecipes`가 아니라 이번 진입에서 버퍼에 쌓은 수(`likedCount`)를 쓴다.
@@ -146,7 +151,8 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 
 - 서버의 "마지막 추천 결과 조회 GET" 도입 여부. 코드 주석에는 R2로 언급되어 있다.
 - AI 추천 완료 push가 백엔드에서 어떤 시점에 발송되는지.
-- foreground 안내와 remote push 중복 방지의 최종 정책.
+- foreground 안내와 remote push 중복 방지의 최종 정책. 지금은 `handleCompletion`이 인앱 toast를 띄우지 않는다(푸시 배너가 feedback을 인터럽트하고 다시 큐에 넣어 두 번 보이는 것을 피함). 푸시를 거부/미등록한 사용자에게 인앱 신호를 주려면 `Notifications.getPermissionsAsync()`로 미부여일 때만 toast를 띄우는 안이 남아 있다.
+- 백엔드 요청: `POST /api/v1/recipes/generate`의 1일 1회 제한 초과 시 status/code/message(429 `RATE_LIMIT_EXCEEDED`인지, 400 + code인지). 확인되면 `requestRecommendation`의 400 분기 앞에 전용 문구("오늘은 이미 추천을 받았어요. 내일 다시 요청해 주세요")를 붙인다.
 - 백엔드 요청: `POST /api/v1/recipes`에 멱등 키(예: 생성 배치 id) 또는 201 body에 생성 `recipeId`. 실측(2026-09-24)으로 멱등 아님·201 빈 body·공용 레시피 삭제 API 없음이 확인됐고, 프론트의 재전송 전 확인 조회는 우회일 뿐 timeout 직후 재시도 경합은 막지 못한다("저장 결과 처리" 참고).
 - 확인 필요: 내 레시피 `createdAt`(`YYYY-MM-DD`)의 시간대. 기기 로컬 날짜와 어긋나면 확인 조회가 걸러내지 못한다. demo 실측은 KST 낮 시간대라 구분되지 않았다.
 - `discardRecipe()`가 현재 no-op인 것이 의도된 최종 동작인지.

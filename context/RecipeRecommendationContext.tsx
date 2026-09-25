@@ -6,7 +6,7 @@ import {
   requestAiRecipeGeneration,
   type GeneratedRecipeDto,
 } from "@/services/recipes";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { isAxiosError } from "axios";
 import * as Notifications from "expo-notifications";
 import {
@@ -343,10 +343,14 @@ export function RecipeRecommendationProvider({
       if (!mountedRef.current || !isAuthenticatedRef.current) return;
       statusRef.current = "error";
       setState((prev) => ({ ...prev, status: "error" }));
-      showTopToast({
-        message: getRecipeResultFailureMessage(failure),
-        variant: "error",
-      });
+      // 401(세션 만료 → 강제 로그아웃)은 곧 /login 으로 교체 — 상태 전이는 위에서
+      // 끝났고 안내만 생략한다.
+      if (getErrorStatus(failure.error) !== 401) {
+        showTopToast({
+          message: getRecipeResultFailureMessage(failure),
+          variant: "error",
+        });
+      }
     },
     [showTopToast],
   );
@@ -539,10 +543,9 @@ export function RecipeRecommendationProvider({
       requestedAt: null,
     }));
 
-    showTopToast({
-      message: "레시피 생성에 최대 2분이 소요됩니다. 완료되면 알려드릴게요!",
-      variant: "info",
-    });
+    // 안내 토스트는 접수(또는 409 합류)가 확정된 뒤에 띄운다 — 아래. POST 가 곧바로
+    // 실패하면(빈 냉장고 400 등) "2분 기다리면 알려주겠다"는 안내 3초 뒤에 오류가
+    // 이어지던 순서를 없앤다. 그동안 버튼은 이미 "AI 셰프가 요리 중..." 이다.
 
     const operation = (async () => {
       try {
@@ -574,7 +577,8 @@ export function RecipeRecommendationProvider({
               ),
               variant: "warning",
             });
-          } else {
+          } else if (getErrorStatus(error) !== 401) {
+            // 401(세션 만료 → 강제 로그아웃)은 곧 /login 으로 교체 — 안내 생략.
             showTopToast({
               message: getErrorMessage(
                 error,
@@ -594,6 +598,16 @@ export function RecipeRecommendationProvider({
       ) {
         return;
       }
+
+      // 접수(201) 또는 409 합류가 확정된 뒤의 안내. "알려드릴게요"라고 약속하지
+      // 않는다 — 완료는 OS 푸시(권한 미부여·미등록이면 오지 않음)와 내 레시피 탭
+      // 버튼 문구("눌러서 레시피 확인하기")로만 드러나므로, 사용자가 확인할 자리를
+      // 알려 준다.
+      showTopToast({
+        message:
+          "레시피 생성에 최대 2분 정도 걸려요. 완료되면 내 레시피 탭에서 확인할 수 있어요",
+        variant: "info",
+      });
 
       const acceptedAt = Date.now();
       setState((prev) => ({

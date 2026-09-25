@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { isAxiosError } from "axios";
@@ -38,7 +39,7 @@ import {
   type RecipeDetailDto,
   type RecipeIngredientDto,
 } from "@/services/recipes";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { formatAmount } from "@/utils/recipeServings";
 import {
   createIngredients,
@@ -214,9 +215,10 @@ function MissingRow({
   };
 
   // PENDING ingredients are still being onboarded server-side; hide the
-  // "추가" affordance entirely so the user can't try to register a row
-  // that the backend will reject. The row otherwise renders identically
-  // to ACTIVE missing items — no inline badge.
+  // "추가" affordance so the user can't try to register a row the backend
+  // may not accept yet. The row otherwise renders identically to ACTIVE
+  // missing items — no inline badge. 확인 필요: PENDING 재료가 든 레시피를
+  // `/cook` 이 거절하는지는 미실측이라(probe 2026-09-24) 조리 CTA 는 막지 않는다.
   const isPending = item.status === "PENDING";
 
   return (
@@ -233,6 +235,8 @@ function MissingRow({
         </Text>
         <Pressable
           onPress={handleBuy}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.name} 구매`}
           style={({ pressed }) => [
             styles.actionChip,
             styles.buyChip,
@@ -243,12 +247,21 @@ function MissingRow({
         </Pressable>
         {!isPending &&
           (isAdded ? (
-            <View style={[styles.actionChip, styles.addedChip]}>
+            // View 그대로(Pressable 로 바꾸면 중복 등록 방지 의도가 깨진다) —
+            // 스크린리더에는 비활성 버튼으로 읽히게 role/state 만 준다.
+            <View
+              style={[styles.actionChip, styles.addedChip]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: true }}
+              accessibilityLabel={`${item.name} 냉장고에 추가됨`}
+            >
               <Text style={styles.addedChipText}>추가됨</Text>
             </View>
           ) : (
             <Pressable
               onPress={onAddToFridge}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name} 냉장고에 추가`}
               style={({ pressed }) => [
                 styles.actionChip,
                 styles.addChip,
@@ -575,10 +588,14 @@ export default function RecipeDetailScreen() {
       finishAsAdded(`${draftItem.name}을(를) 냉장고에 추가했어요`, "success");
     } catch (e) {
       addUnconfirmedRef.current = isUnconfirmedRequestError(e);
-      showTopToast({
-        message: getErrorMessage(e, "냉장고 추가에 실패했어요"),
-        variant: "error",
-      });
+      // 401(세션 만료 → 강제 로그아웃)은 곧 /login 으로 교체 — 안내만 생략하고
+      // 제출 잠금은 그대로 푼다.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "냉장고 추가에 실패했어요"),
+          variant: "error",
+        });
+      }
       setAddSubmitting(false);
     }
   };
@@ -594,10 +611,12 @@ export default function RecipeDetailScreen() {
       await toggleReaction(recipe.recipeId, type);
     } catch (e) {
       setRecipe(original);
-      showTopToast({
-        message: getErrorMessage(e, "반응 처리에 실패했어요"),
-        variant: "error",
-      });
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "좋아요/싫어요를 반영하지 못했어요"),
+          variant: "error",
+        });
+      }
     }
   };
 
@@ -616,10 +635,12 @@ export default function RecipeDetailScreen() {
         variant: "success",
       });
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(e, "내 레시피 추가에 실패했어요"),
-        variant: "error",
-      });
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "내 레시피 추가에 실패했어요"),
+          variant: "error",
+        });
+      }
     } finally {
       setIsAddingToMyRecipes(false);
     }
@@ -641,10 +662,12 @@ export default function RecipeDetailScreen() {
         variant: "success",
       });
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(e, "제거에 실패했어요"),
-        variant: "error",
-      });
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "제거에 실패했어요"),
+          variant: "error",
+        });
+      }
     } finally {
       setUnregistering(false);
     }
@@ -653,7 +676,12 @@ export default function RecipeDetailScreen() {
   if (isError) {
     return (
       <ErrorScreen
-        message={getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")}
+        // 401(세션 만료)은 곧 /login 으로 교체 — 서버의 토큰 문구 대신 기본 문구.
+        message={
+          getErrorStatus(loadError) === 401
+            ? "레시피 정보를 불러오지 못했어요"
+            : getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")
+        }
         subMessage="일시적인 오류일 수 있으니 잠시 후 다시 시도해주세요."
         buttonLabel="이전으로 돌아가기"
         onPressHome={handleBack}
@@ -884,12 +912,15 @@ export default function RecipeDetailScreen() {
                   params: { id: recipe.recipeId },
                 } as never)
               }
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.shortcutBtn,
                 pressed && { opacity: 0.5 },
               ]}
             >
-              <Text style={styles.shortcutText}>바로 완성하기</Text>
+              {/* 조리 단계 없이 cooking-complete 로 가서 요리 기록을 남기는
+                  동작 — "바로 완성하기"는 기록이 남는다는 뜻이 없었다. */}
+              <Text style={styles.shortcutText}>요리 완료로 기록하기</Text>
             </Pressable>
           ) : undefined
         }
@@ -963,7 +994,12 @@ export default function RecipeDetailScreen() {
         statusBarTranslucent
         onRequestClose={dismissAddModal}
       >
-        <View style={styles.modalContainer}>
+        {/* keyboard-controller 의 KAV — RN Modal 은 키보드를 피하지 않고(edge-to-
+            edge 에서는 ADJUST_RESIZE 도 무효), RN 코어 KAV 는 Modal 안에서 Keyboard
+            이벤트가 보장되지 않는다. 이 KAV 는 KeyboardProvider 의 이벤트를 쓰고
+            Modal 창에도 붙는다(add-confirm·CapacityInput 과 같은 전제). padding 이
+            들어가면 시트(flexShrink)와 안쪽 ScrollView 가 줄어 CTA 가 남는다. */}
+        <KeyboardAvoidingView style={styles.modalContainer} behavior="padding">
           <Animated.View
             style={[styles.modalBackdrop, { opacity: backdropOpacity }]}
           >
@@ -1067,7 +1103,7 @@ export default function RecipeDetailScreen() {
               </Pressable>
             </View>
           </Animated.View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -1412,6 +1448,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.xxl,
     paddingHorizontal: Spacing.xl,
     maxHeight: "80%",
+    // 키보드가 KAV padding 으로 공간을 줄이면 시트가 위로 넘치지 않고 줄어든다
+    // (RN 기본 flexShrink 0). 키보드가 없을 때는 영향 없다.
+    flexShrink: 1,
     ...Shadows.ambient,
   },
   modalHandle: {
@@ -1427,6 +1466,8 @@ const styles = StyleSheet.create({
   },
   modalScroll: {
     flexGrow: 0,
+    // 시트가 줄면 스크롤 영역이 줄고 하단 modalActions(CTA)는 남는다.
+    flexShrink: 1,
   },
   modalInlineNotice: {
     flexDirection: "row",

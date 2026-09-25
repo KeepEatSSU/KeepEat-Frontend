@@ -115,6 +115,17 @@ export default function RecipeScreen() {
       try {
         const list = await getMyRecipes();
         setRecipes(list);
+        // 선택 모드는 탭 전환·상세 왕복 동안 유지되는데, 그 사이 다른 곳(상세의
+        // "내 레시피에서 제거" 등)에서 빠진 id 가 선택에 남으면 "N개 선택됨"이
+        // 체크 수와 어긋나고 일괄 삭제에 없는 id 가 섞인다. 목록에 없는 id 만
+        // 걷어낸다(선택 모드 자체는 유지 — 0개면 삭제 버튼만 비활성).
+        setSelectedIds((prev) => {
+          if (prev.size === 0) return prev;
+          const next = new Set(
+            [...prev].filter((id) => list.some((r) => r.recipeId === id)),
+          );
+          return next.size === prev.size ? prev : next;
+        });
         setError(null);
         // Success path only. A failed first load must leave this `false` so
         // the ErrorScreen branch below is reachable — otherwise the failure
@@ -193,13 +204,35 @@ export default function RecipeScreen() {
       list = [...list].sort((a, b) => b.likeCount - a.likeCount);
     } else if (sortBy === "mostDisliked") {
       list = [...list].sort((a, b) => b.dislikeCount - a.dislikeCount);
+    } else {
+      // `latest`: 서버 GET /my-recipes 는 recipeId 오름차순(오래된 것부터)으로
+      // 준다(실측 2026-09-24) — 방금 저장한 AI 추천이 맨 아래에 갔다. createdAt
+      // (시간 없는 YYYY-MM-DD, 없으면 가장 오래된 것으로) 내림차순, 같은 날은
+      // recipeId 내림차순으로 클라이언트에서 정렬한다.
+      list = [...list].sort((a, b) => {
+        const byDate = (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+        return byDate !== 0 ? byDate : b.recipeId - a.recipeId;
+      });
     }
-    // `latest`: server already returns 최신순 (createdAt DESC).
     return list;
   }, [recipes, searchQuery, filters, sortBy]);
 
   const activeFilterCount = countActiveFilters(filters);
   const hasActiveFilters = activeFilterCount > 0;
+
+  // 조리법 칩은 고정 목록 + 실제 목록에 있는 값의 합집합 — 서버 문자열이 고정
+  // 목록과 다르면 그 조리법을 고를 수 없고 골라도 영원히 0건이었다.
+  const knownCookingMethods = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          recipes
+            .map((r) => r.cookingMethod)
+            .filter((m): m is string => typeof m === "string" && m !== ""),
+        ),
+      ),
+    [recipes],
+  );
 
   const handleReact = async (recipeId: number, type: ReactionType) => {
     // Suppress reactions while the user is selecting cards — taps that
@@ -221,10 +254,14 @@ export default function RecipeScreen() {
       setRecipes((prev) =>
         prev.map((r) => (r.recipeId === recipeId ? original : r)),
       );
-      showTopToast({
-        message: getErrorMessage(e, "반응 처리에 실패했어요"),
-        variant: "error",
-      });
+      // 401(세션 만료 → 강제 로그아웃)은 곧 /login 으로 교체되므로 안내를 겹치지
+      // 않는다. 롤백은 위에서 이미 끝났다.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "좋아요/싫어요를 반영하지 못했어요"),
+          variant: "error",
+        });
+      }
     }
   };
 
@@ -285,10 +322,26 @@ export default function RecipeScreen() {
         variant: "success",
       });
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(e, "삭제에 실패했어요"),
-        variant: "error",
-      });
+      const status = getErrorStatus(e);
+      if (status === 404) {
+        // 일괄 삭제는 all-or-nothing 이라 이미 없는 id 가 하나라도 섞이면 전체가
+        // 404 로 실패한다(user-ingredients 실측 BE-RCP-5; my-recipes 는 미실측이라
+        // 같은 정책으로 가정). 같은 선택으로 다시 보내면 영원히 실패하므로 목록을
+        // 다시 받아(위 fetchRecipes 가 없는 id 를 선택에서 걷어낸다) 다시 시도하게
+        // 한다. 모달은 닫는다 — 선택이 0개가 되면 확인 버튼이 no-op 이다.
+        setBulkDeleteModalVisible(false);
+        void fetchRecipes({ silent: true });
+        showTopToast({
+          message: "목록이 바뀌어 새로고침했어요. 다시 시도해 주세요",
+          variant: "info",
+        });
+      } else if (status !== 401) {
+        // 401(세션 만료)은 곧 /login 으로 교체 — 안내를 겹치지 않는다.
+        showTopToast({
+          message: getErrorMessage(e, "삭제에 실패했어요"),
+          variant: "error",
+        });
+      }
     } finally {
       setDeleting(false);
     }
@@ -401,7 +454,12 @@ export default function RecipeScreen() {
               returnKeyType="search"
             />
             {searchQuery.length > 0 && (
-              <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+              <Pressable
+                onPress={() => setSearchQuery("")}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="검색어 지우기"
+              >
                 <Ionicons
                   name="close-circle"
                   size={18}
@@ -421,6 +479,8 @@ export default function RecipeScreen() {
       <View style={styles.controlsRow}>
         <Pressable
           onPress={() => setSortSheetVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`정렬, ${SORT_LABELS[sortBy]}`}
           style={({ pressed }) => [
             styles.sortBtn,
             pressed && { opacity: 0.7 },
@@ -436,6 +496,10 @@ export default function RecipeScreen() {
 
         <Pressable
           onPress={() => setFilterSheetVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            hasActiveFilters ? `필터, ${activeFilterCount}개 적용됨` : "필터"
+          }
           style={({ pressed }) => [
             styles.filterBtn,
             hasActiveFilters && styles.filterBtnActive,
@@ -559,6 +623,10 @@ export default function RecipeScreen() {
           }}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          // 검색 키보드가 떠 있는 동안의 첫 탭이 키보드만 닫고 카드/좋아요를
+          // 삼키지 않게(냉장고 탭과 같은 조합). 키보드는 드래그로 내린다.
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -607,6 +675,7 @@ export default function RecipeScreen() {
         visible={filterSheetVisible}
         value={filters}
         items={recipes}
+        knownCookingMethods={knownCookingMethods}
         onApply={setFilters}
         onClose={() => setFilterSheetVisible(false)}
       />
@@ -634,7 +703,8 @@ export default function RecipeScreen() {
           "냉장고 속 식재료를 분석해서 만들 수 있는\n레시피를 추천해드려요.\n\n" +
           "• 소비기한이 얼마 남지 않은 재료를 우선 활용해요\n" +
           "• 가진 재료만으로 만드는 레시피 3개\n" +
-          "• 한두 가지만 더 사면 만들 수 있는 레시피 2개\n\n" +
+          "• 한두 가지만 더 사면 만들 수 있는 레시피 2개\n" +
+          "• 추천은 하루에 한 번 받을 수 있어요\n\n" +
           "총 5개의 맞춤 레시피를 제안해드려요!"
         }
         onClose={() => setRecommendInfoVisible(false)}

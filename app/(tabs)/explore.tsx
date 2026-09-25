@@ -6,9 +6,13 @@
  *   2. 검색어 변경 → 300ms 디바운스 → cursor 초기화 + 처음부터 로드.
  *   3. FlatList `onEndReached` → `hasNext`면 다음 cursor 페이지 append.
  *   4. Pull-to-refresh → cursor 초기화 + 첫 페이지 재요청.
- *   5. 카테고리 칩(전체 + 9개 조리법) → 클라이언트 측 `cookingMethod` 필터.
- *      로드된 페이지에만 적용되므로, 결과가 0건이어도 `hasNext`면 "검색 결과가
- *      없어요" 대신 "더 찾아보기"를 보여 준다.
+ *   5. 조리법 칩(전체 + 고정 목록 ∪ 로드된 행의 `cookingMethod`) → 클라이언트
+ *      측 `cookingMethod` 필터. 로드된 페이지에만 적용되므로, 결과가 0건이어도
+ *      `hasNext`면 "검색 결과가 없어요" 대신 "더 찾아보기"를 보여 준다. 필터가
+ *      켜진 채 화면이 차지 않아 FlatList 가 스스로 이어 부르는 자동 페이징은
+ *      드래그 없이 연속 AUTO_PAGE_LIMIT 페이지까지만(그 뒤는 새 드래그·"더
+ *      찾아보기" — 목록이 비어 있으면 빈 상태의, 비어 있지 않으면 footer 의
+ *      버튼).
  *   6. 탭 포커스 → 첫 페이지 재조회. 단, 2페이지 이상 로드한 상태에서 이 목록이
  *      연 상세에서 돌아온 경우에는 목록을 리셋하지 않고 그 행의 반응만 갱신한다.
  *
@@ -64,6 +68,11 @@ import {
 } from "@/services/recipes";
 
 const PAGE_SIZE = 20;
+// 필터가 켜진 채 매칭이 적으면 페이지가 붙을 때마다 onEndReached 가 다시 불려
+// 자동으로 다음 페이지를 이어 받는다(빈 화면을 채우는 경로). 서버 값과 다른
+// 조리법 하나가 DB 끝까지 훑지 않도록, 사용자 드래그 없이 이어지는 자동 로드는
+// 이 수에서 멈춘다. 새 드래그·수동 "더 찾아보기"·새 첫 페이지가 푼다.
+const AUTO_PAGE_LIMIT = 5;
 // Calories sentinel — slider at this value means "no limit" (filter inactive).
 // Mirrors RecipeFilterSheet's CAL_MAX. Inlined here so the filter pipeline
 // doesn't depend on a re-exported constant.
@@ -115,6 +124,13 @@ export default function ExploreScreen() {
   // can release it without re-rendering the footer.
   const nextPageFailedRef = useRef(false);
 
+  // 드래그 없이 연속으로 자동 로드한 페이지 수 — AUTO_PAGE_LIMIT 참고.
+  const autoPageStreakRef = useRef(0);
+  // 상한에 걸려 자동 로드를 멈춘 상태. 매칭이 몇 건이라도 있으면 빈 상태 화면의
+  // "더 찾아보기"가 없고, 화면을 못 채우는 짧은 목록은 Android 에서 드래그
+  // 이벤트가 오지 않아 footer 의 수동 버튼이 유일한 이어 보기 경로다.
+  const [autoPageLimited, setAutoPageLimited] = useState(false);
+
   // Mirror of the latest `searchQuery` for callbacks whose identity must stay
   // stable across keystrokes (focus effect below). Reading from this ref
   // avoids a stale closure without adding `searchQuery` to those deps —
@@ -154,6 +170,8 @@ export default function ExploreScreen() {
       // true and pagination is blocked for the rest of the session.
       setLoadingMore(false);
       nextPageFailedRef.current = false;
+      autoPageStreakRef.current = 0;
+      setAutoPageLimited(false);
       setNextPageFailed(false);
       try {
         const res = await searchRecipes({
@@ -206,14 +224,28 @@ export default function ExploreScreen() {
     [showTopToast],
   );
 
-  const loadNextPage = useCallback(async () => {
+  const loadNextPage = useCallback(async (opts: { manual?: boolean } = {}) => {
     // `refreshing` too: a pull-to-refresh doesn't set `loading`, and a page
     // requested during it would pin the refresh's own request id — so it
     // could append an old-cursor page on top of the refreshed first page.
     if (!hasNext || loadingMore || loading || refreshing) return;
     if (cursor == null) return;
     if (nextPageFailedRef.current) return;
+    // 자동 이어 불러오기 상한(필터가 켜진 동안만 — 필터 없이는 페이지마다 사용자
+    // 스크롤이 있어 상한이 무한 스크롤을 끊는다). 수동 경로는 상한을 푼다.
+    if (opts.manual) {
+      autoPageStreakRef.current = 0;
+    } else if (countActiveFilters(filters) > 0) {
+      if (autoPageStreakRef.current >= AUTO_PAGE_LIMIT) {
+        // 멈췄다는 것을 footer 버튼으로 드러낸다 — 조용히 끊으면 매칭이 몇 건
+        // 있는 짧은 목록은 더 볼 방법이 없다.
+        setAutoPageLimited(true);
+        return;
+      }
+      autoPageStreakRef.current += 1;
+    }
     const myRequestId = requestIdRef.current; // pin to current search session
+    setAutoPageLimited(false);
     setNextPageFailed(false);
     setLoadingMore(true);
     try {
@@ -260,12 +292,13 @@ export default function ExploreScreen() {
     refreshing,
     cursor,
     searchQuery,
+    filters,
     showTopToast,
   ]);
 
   const handleRetryNextPage = () => {
     nextPageFailedRef.current = false;
-    loadNextPage();
+    loadNextPage({ manual: true });
   };
 
   // Debounced search-on-typing. Also drives the initial mount load (empty
@@ -370,6 +403,17 @@ export default function ExploreScreen() {
   const activeFilterCount = countActiveFilters(filters);
   const hasActiveFilters = activeFilterCount > 0;
 
+  // 조리법 칩은 고정 목록 + 로드된 행에 있는 값의 합집합 — 서버 문자열이 고정
+  // 목록과 다르면 그 조리법을 고를 수 없고 골라도 영원히 0건이었다. 페이지가
+  // 붙으면 늘어날 수 있다(시트가 순서를 고정한다).
+  const knownCookingMethods = useMemo(
+    () =>
+      Array.from(
+        new Set(recipes.map((r) => r.cookingMethod).filter((m) => m !== "")),
+      ),
+    [recipes],
+  );
+
   // Optimistic reaction toggle. Snapshot the original row so a failed PATCH
   // restores the exact pre-tap state instead of trying to compute an inverse
   // operation (which would be brittle if multiple toggles raced).
@@ -391,10 +435,14 @@ export default function ExploreScreen() {
       setRecipes((prev) =>
         prev.map((r) => (r.recipeId === recipeId ? original : r)),
       );
-      showTopToast({
-        message: getErrorMessage(e, "반응 처리에 실패했어요"),
-        variant: "error",
-      });
+      // 401(세션 만료 → 강제 로그아웃)은 곧 /login 으로 교체되므로 안내를 겹치지
+      // 않는다. 롤백은 위에서 이미 끝났다.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "좋아요/싫어요를 반영하지 못했어요"),
+          variant: "error",
+        });
+      }
     }
   };
 
@@ -455,6 +503,8 @@ export default function ExploreScreen() {
             <Pressable
               onPress={() => setSearchQuery("")}
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
             >
               <Ionicons
                 name="close-circle"
@@ -473,6 +523,10 @@ export default function ExploreScreen() {
       <View style={styles.controlsRow}>
         <Pressable
           onPress={() => setFilterSheetVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            hasActiveFilters ? `필터, ${activeFilterCount}개 적용됨` : "필터"
+          }
           style={({ pressed }) => [
             styles.filterBtn,
             hasActiveFilters && styles.filterBtnActive,
@@ -512,11 +566,17 @@ export default function ExploreScreen() {
           )}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-          onEndReached={loadNextPage}
+          // 검색 키보드가 떠 있는 동안의 첫 탭이 키보드만 닫고 카드/좋아요를
+          // 삼키지 않게(냉장고 탭과 같은 조합). 키보드는 드래그로 내린다.
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onEndReached={() => loadNextPage()}
           onEndReachedThreshold={0.4}
           onScrollBeginDrag={() => {
             // Footer stays as is; the next onEndReached may retry.
             nextPageFailedRef.current = false;
+            // 사용자 드래그는 자동 이어 불러오기 상한도 푼다.
+            autoPageStreakRef.current = 0;
           }}
           refreshControl={
             <RefreshControl
@@ -545,6 +605,25 @@ export default function ExploreScreen() {
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
+                </Pressable>
+              </View>
+            ) : autoPageLimited &&
+              hasNext &&
+              hasActiveFilters &&
+              displayedRecipes.length > 0 ? (
+              // 자동 이어 불러오기가 AUTO_PAGE_LIMIT 에 멈춘 뒤의 수동 경로. 빈
+              // 목록은 아래 ListEmptyComponent 의 같은 버튼이 맡는다.
+              <View style={styles.footerLoader}>
+                <Pressable
+                  onPress={handleRetryNextPage}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.retryBtn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.retryText}>더 찾아보기</Text>
                 </Pressable>
               </View>
             ) : null
@@ -631,6 +710,7 @@ export default function ExploreScreen() {
       <RecipeFilterSheet
         visible={filterSheetVisible}
         value={filters}
+        knownCookingMethods={knownCookingMethods}
         onApply={setFilters}
         onClose={() => setFilterSheetVisible(false)}
       />

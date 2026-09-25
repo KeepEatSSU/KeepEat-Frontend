@@ -54,6 +54,10 @@
 - 다음 페이지를 append할 때 `recipeId` 중복을 제거한다.
 - 탭 포커스 시 첫 페이지를 재조회한다(최초 진입의 중복 요청은 없다). 단, 2페이지 이상 로드한 상태에서 이 목록이 연 상세에서 돌아온 경우에는 목록을 리셋하지 않고 `getRecipeDetail(recipeId)`로 그 행의 `likeCount`/`dislikeCount`/`myReaction`만 갱신한다. 이 갱신이 실패하면 전체 재조회로 폴백한다.
 - 카테고리 필터는 로드된 페이지에만 적용되는 클라이언트 필터다. 결과가 0건인데 `hasNext`면 "검색 결과가 없어요" 대신 "아직 조건에 맞는 레시피를 찾지 못했어요" + "더 찾아보기"(다음 페이지 로드)를 보여준다.
+- 필터가 켜진 채 화면이 차지 않으면 FlatList가 `onEndReached`를 스스로 다시 불러 다음 페이지를 이어 받는다. 이 자동 이어 불러오기는 사용자 드래그 없이 연속 5페이지(`AUTO_PAGE_LIMIT`)까지만이고, 새 드래그·"더 찾아보기"·새 첫 페이지가 상한을 푼다. 상한에 멈추면 조용히 끊지 않고 "더 찾아보기" 버튼을 보인다 — 매칭이 0건이면 빈 상태 화면의 버튼, 몇 건이라도 있으면 footer 의 버튼(화면을 못 채우는 짧은 목록은 Android 에서 드래그 이벤트가 오지 않아 이 버튼이 유일한 이어 보기 경로다). 필터가 없을 때는 상한이 없다(페이지마다 사용자 스크롤이 있으므로). 서버 값과 다른 조리법 하나가 DB 끝까지 훑는 것을 막는 장치다.
+- 조리법 필터 칩은 `RecipeFilterSheet`의 고정 목록(데모 실측값 7종 + "면/만두"·"기타")과 현재 로드된 행의 `cookingMethod` 값, 이미 고른 값의 합집합이다(`knownCookingMethods` prop). 순서는 고정 목록 → 나머지 가나다순으로, 페이지가 붙어도 칩 자리가 바뀌지 않는다. 필터는 서버 문자열과 정확히 일치해야 하므로(서버 필터 없음, 실측 BE-RCP-7) 목록에 없는 문자열은 골라도 0건이다 — 로드된 값을 합치는 이유다. 내 레시피 탭도 같은 prop을 넘긴다.
+- 두 탭의 FlatList는 `keyboardShouldPersistTaps="handled"` + `keyboardDismissMode="on-drag"`다(냉장고 탭과 같은 조합). 검색 키보드가 떠 있는 동안의 첫 탭이 키보드만 닫고 카드·좋아요를 삼키지 않는다.
+- 헤더의 검색어 지우기 X, 필터/정렬 버튼, 필터 시트의 칩(`accessibilityState.selected`)·초기화·취소·적용에는 접근성 role/label이 있다. 정렬 시트(`RecipeSortSheet`)의 옵션은 아직 없다(TODO).
 
 실패 처리:
 
@@ -70,8 +74,11 @@
 
 - focus될 때 `getMyRecipes()`를 호출한다.
 - 검색, 정렬, 필터는 현재 클라이언트의 `recipes` 배열 위에서 수행한다.
-- 좋아요/싫어요는 optimistic update 후 실패 시 rollback한다.
+- "최신순"은 클라이언트 정렬이다: 서버 `GET /api/v1/my-recipes`는 `recipeId` 오름차순(오래된 것부터)으로 응답한다(실측 2026-09-24, 4→20). `createdAt`(시간 없는 `YYYY-MM-DD`, 없으면 가장 오래된 것으로 취급) 내림차순, 같은 날은 `recipeId` 내림차순이다. 방금 저장한 AI 추천이 맨 위에 온다.
+- 좋아요/싫어요는 optimistic update 후 실패 시 rollback한다. 실패 문구는 "좋아요/싫어요를 반영하지 못했어요"(공용 레시피 탭·상세도 같다)이고 401(세션 만료)은 안내를 생략한다.
 - long press 또는 삭제 모드에서 여러 레시피를 선택하고 `deleteMyRecipes(ids[])`를 호출한다. 벌크 삭제 `ConfirmModal`은 삭제 진행 중 `confirmLoading`으로 잠기고, Android 뒤로가기는 모달만 닫는다(선택 유지).
+- 선택 모드는 탭 전환·상세 왕복 동안 유지된다. 포커스/당겨서 새로고침 재조회가 성공하면 목록에 없는 id를 `selectedIds`에서 걷어낸다(다른 곳에서 제거된 레시피가 "N개 선택됨"과 삭제 요청에 남지 않게). 선택이 0개가 되어도 선택 모드는 유지되고 삭제 버튼만 비활성이다.
+- 일괄 삭제가 404면 이미 없는 id가 섞인 것으로 보고(all-or-nothing은 user-ingredients 실측 BE-RCP-5, my-recipes는 미실측이라 같은 정책으로 가정) 확인 모달을 닫고 목록을 조용히 재조회한 뒤 info TopToast "목록이 바뀌어 새로고침했어요. 다시 시도해 주세요"를 띄운다. 재조회가 선택을 좁히므로 같은 선택으로 영원히 실패하지 않는다. 그 밖의 실패는 error TopToast(401은 생략).
 - 선택 모드에서 Android 하드웨어 뒤로가기는 선택 모드를 해제한다. `useFocusEffect`로 focus 동안에만 등록한다(냉장고 탭과 같은 패턴).
 - 최초 로드 실패는 `ErrorScreen` + 재시도다. 실패 상태에서 탭을 다시 포커스하면 non-silent로 재조회한다.
 - 로드 성공 후 포커스/당겨서 새로고침 재조회가 실패하면 목록을 유지하고 error TopToast(`dedupeKey: "my-recipes:refresh-error"`, 401은 생략)를 띄운다.
@@ -84,11 +91,14 @@
 - `id` route param으로 `getRecipeDetail(recipeId)`를 호출한다.
 - `getOwnedIngredientsByRecipe(recipeId)`를 병렬 호출해 보유 재료 매칭을 보강한다.
 - 내 레시피가 아니면 `addToMyRecipes([recipeId])` CTA를 보여준다.
-- 내 레시피면 `cooking-ready` 또는 `cooking-complete`로 이동할 수 있다.
+- 내 레시피면 `cooking-ready`("요리 시작하기") 또는 `cooking-complete`("요리 완료로 기록하기" — 조리 단계 없이 요리 기록을 남기는 동작이라 라벨에 기록이 남는다는 뜻을 담았다)로 이동할 수 있다.
+- `requiredIngredients[].status === "PENDING"`(마스터 온보딩 중, 데모 실측 4건: 마늘·다진 마늘)인 없는 재료는 "추가" 칩만 숨긴다. 조리 CTA는 막지 않는다 — `POST /recipes/{id}/cook`이 PENDING 재료가 든 레시피를 거절하는지는 미실측이다(아래 TODO). 거절이 확인되면 두 CTA 비활성 + 안내, 아니면 `services/recipes.ts`·`constants/domain.ts`의 "PENDING blocks 요리하기" 주석을 지운다.
 - 상세에서 부족한 재료를 냉장고에 추가할 때 `createIngredients([req])`를 호출한다.
 - 추가에 성공하면 `getOwnedIngredientsByRecipe(recipeId)`만 다시 호출해 `isOwned`와 "보유 X/Y"를 갱신한다. 재조회가 실패하면 기존 값을 그대로 둔다. 연속 추가로 재조회가 겹치면 마지막 요청의 응답만 반영한다.
 - 재조회와 별개로, 이 화면에서 추가한 재료 행은 "추가" 버튼이 "추가됨"(비활성 표시)으로 바뀐다. 화면을 떠나면 사라지는 로컬 표시다. 서버가 커스텀("내 재료") 등록분을 보유로 매칭하지 않아 '없는 재료'에 남는 경우에도 같은 재료를 다시 등록하지 않게 하려는 장치다. 기준은 시트를 연 레시피 재료명이며, 시트에서 이름을 바꿔 등록해도 그 행에 표시된다.
 - 부족 재료 추가 시트는 제출 중에는 뒤로가기/배경 탭/취소로 닫히지 않는다.
+- 부족 재료 추가 시트는 RN `Modal` 안이라 키보드를 피하지 않았다(edge-to-edge 빌드에서는 `ADJUST_RESIZE`도 무효, iOS도 동일). 시트 컨테이너를 `react-native-keyboard-controller`의 `KeyboardAvoidingView behavior="padding"`으로 감싼다 — `KeyboardProvider`의 이벤트를 쓰고 Modal 창에도 붙는다(`add-confirm`·`CapacityInput`과 같은 전제, RN 코어 KAV는 Modal 안에서 이벤트가 보장되지 않아 부적합). 시트(`flexShrink: 1`)와 안쪽 ScrollView(`flexShrink: 1`)가 줄어 "내 냉장고에 추가하기" CTA가 키보드 위에 남는다. 확인 필요: Android 12 미만(이벤트가 메인 창 경유)과 iOS 실기.
+- 없는 재료 행의 "구매"/"추가"는 `accessibilityRole="button"` + 재료명이 든 label, "추가됨"은 View 그대로 `accessibilityRole="button"` + `accessibilityState.disabled`다(Pressable로 바꾸면 중복 등록 방지 의도가 깨진다).
 - 부족 재료 행의 "구매"는 `Linking.openURL`로 외부 쇼핑 검색 페이지를 연다. 열기에 실패하면(열 수 있는 브라우저 없음 등) error TopToast "구매 페이지를 열지 못했어요. 잠시 후 다시 시도해주세요"를 띄운다.
 - 초기 로드 실패는 `ErrorScreen` 하나로만 알린다(Toast 없음). "다시 시도하기"는 같은 `id`로 상세를 다시 받고, "이전으로 돌아가기"와 헤더 뒤로가기는 `router.canGoBack()`이 false면(딥링크 직접 진입 등) `/(tabs)`로 replace한다.
 - "내 레시피에서 제거" `ConfirmModal`은 Android 뒤로가기로 닫을 수 있고, 제거 요청 중에는 `confirmLoading`으로 버튼과 뒤로가기를 막는다.
@@ -163,7 +173,11 @@ AI 추천 상세 흐름은 `docs/flows/recipe-recommendation.md`에 따로 정�
 - `GeneratedRecipeDto`의 `calories`, `cookingTime` 문자열 포맷 확정.
 - `POST /api/v1/recipes` 저장의 중복/멱등 정책. 프론트는 이제 저장 실패 시 같은 DTO 묶음을 다시 POST하므로, 클라이언트 타임아웃 뒤 재시도에서 중복 레시피가 생길 수 있다. 백엔드 확인 우선순위가 높다.
 - `RecipeDetailDto.requiredIngredients[].isOwned`가 항상 내려오는지. 없으면 `cooking-ready`의 by-recipe 실패 폴백은 전부 "없이 진행하는 재료"가 된다.
-- `GET /api/v1/recipes`가 필터 파라미터(조리법 등)를 지원하는지. 지원하면 공용 레시피의 클라이언트 필터를 서버로 옮길 수 있다.
+- `GET /api/v1/recipes`가 필터 파라미터(조리법 등)를 지원하는지. 지원하면 공용 레시피의 클라이언트 필터를 서버로 옮길 수 있다. (실측 2026-09-24: 데모 서버는 필터·정렬 파라미터를 조용히 무시한다. 백엔드 요청 사항.)
+- prod 서버의 `cookingMethod` 열거값. 데모 실측은 구이/전, 국/찌개/탕, 무침/샐러드, 밥/죽/샌드위치, 볶음, 오븐/베이킹, 찜/조림 7종이고 "면/만두"·"기타"는 없다.
+- `POST /api/v1/recipes/{id}/cook`이 `status: "PENDING"` 재료가 든 레시피를 거절하는지(백엔드 요청). 거절하면 상세의 두 조리 CTA를 막아야 한다.
+- `DELETE /api/v1/my-recipes?recipeIds=`에 이미 없는 id가 섞였을 때의 정책(404 all-or-nothing인지, 부분 삭제인지). 프론트는 404를 all-or-nothing으로 가정한다.
+- `RecipeSortSheet` 옵션의 접근성 role/`accessibilityState.selected`(이번 웨이브 소유 밖).
 - 조리 완료가 서버에서 어떤 통계나 히스토리를 갱신하는지.
 - `POST /api/v1/recipes/{recipeId}/cook`의 멱등 여부. 서버는 성공했는데 응답만 유실되면 `cooking-complete` 재시도가 기록을 한 번 더 만들 수 있다(클라이언트는 성공 응답을 받은 뒤에만 재전송을 막는다).
 - 백엔드 `amount` 문자열의 실제 표기 분포. `utils/recipeServings.ts`는 확인된 예시("150g", "1/2개", "적당량")와 일반적인 표기만 가정한다.

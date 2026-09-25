@@ -95,7 +95,7 @@ export function NotificationPopup({
 }: Props) {
   const insets = useSafeAreaInsets();
   // 조회 실패 상태. 빈 목록 + 실패는 "알림 없음"이 아니라 오류 + 재시도로,
-  // 다음 페이지 실패는 "모든 알림을 확인했어요" 대신 footer 재시도로 보여준다.
+  // 다음 페이지 실패는 "알림을 모두 불러왔어요" 대신 footer 재시도로 보여준다.
   const { listError, loadMoreError, refresh } = useNotifications();
   // 빈 목록 + 첫 페이지 실패 — 재시도는 오류 빈 상태의 버튼(refresh)만 연다.
   // 빈 FlatList는 onEndReached를 바로 부르므로, 막지 않으면 실패 직후
@@ -197,7 +197,7 @@ export function NotificationPopup({
         </View>
       );
     }
-    // 다음 페이지 실패 — hasNext는 그대로라 아래 "모든 알림을 확인했어요"로
+    // 다음 페이지 실패 — hasNext는 그대로라 아래 "알림을 모두 불러왔어요"로
     // 떨어지지 않는다. 빈 목록일 땐 ListEmptyComponent가 오류를 대신 보여준다.
     if (loadMoreError && notifications.length > 0) {
       return (
@@ -220,7 +220,9 @@ export function NotificationPopup({
     if (!hasNext && notifications.length > 0) {
       return (
         <View style={styles.footer}>
-          <Text style={styles.footerEnd}>모든 알림을 확인했어요</Text>
+          {/* 페이징 끝(hasNext=false) 표시 — 읽음 상태와 무관하므로 "확인했어요"
+              라고 하지 않는다. */}
+          <Text style={styles.footerEnd}>알림을 모두 불러왔어요</Text>
         </View>
       );
     }
@@ -232,7 +234,10 @@ export function NotificationPopup({
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
-      onRequestClose={onClose}
+      // Android 뒤로가기: 선택 모드면 선택 모드만 해제하고 알림함은 남긴다(내
+      // 레시피·냉장고 탭의 선택 모드와 같은 동작). 선택 삭제 확인 모달은 자기
+      // onRequestClose 로 먼저 닫힌다.
+      onRequestClose={selectMode ? handleCancelSelectMode : onClose}
     >
       <View
         style={[styles.screen, { paddingTop: insets.top }]}
@@ -292,7 +297,7 @@ export function NotificationPopup({
                 setSelectMode(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="알림 삭제 모드"
+              accessibilityLabel="삭제할 알림 선택"
               hitSlop={6}
               style={({ pressed }) => [
                 styles.actionBtn,
@@ -304,7 +309,9 @@ export function NotificationPopup({
                 size={16}
                 color={Colors.onSurfaceVariant}
               />
-              <Text style={styles.actionBtnTextNeutral}>삭제</Text>
+              {/* 누르면 지워지는 게 아니라 선택 모드로 들어간다 — "삭제"만으로는
+                  아무것도 안 지워져 당황하게 했다. */}
+              <Text style={styles.actionBtnTextNeutral}>선택 삭제</Text>
             </Pressable>
           </View>
         )}
