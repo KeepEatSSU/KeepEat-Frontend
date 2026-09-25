@@ -12,14 +12,14 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 
 ## 0. 지금 막혀 있는 것 (먼저 읽기)
 
-2026-09-21 기준으로 아래 네 가지가 끝나기 전에는 production 빌드를 만들 수 없거나, 만들어도 제출할 수 없습니다.
+2026-09-21 기준으로 아래 네 가지가 끝나기 전에는 production 빌드를 만들 수 없거나, 만들어도 제출할 수 없습니다. (2026-09-25 갱신: 3·4번의 "지금 상태"를 현재 코드와 실기 QA 결과로 바꿨습니다. 1·2번은 그대로입니다.)
 
 | # | 막힌 것 | 왜 막히나 | 누가 푸나 |
 | --- | --- | --- | --- |
 | 1 | **새 앱 식별자 값이 아직 없음** | `app.json` 의 `com.anonymous.keepeatfront`(iOS) / `com.anonymous.keepeat_front`(Android)는 Expo 기본값입니다. 스토어에 첫 빌드를 올리면 **영구히 바꿀 수 없습니다.** Firebase, Apple App ID, 백엔드 설정, EAS 인증서가 전부 이 값에 묶입니다 | [사용자] 값 결정 |
 | 2 | **약관·개인정보처리방침 URL 이 아직 없음** | production 빌드는 `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL` 이 https 주소가 아니면 `app.config.ts` 에서 **의도적으로 실패**합니다. 문서를 공개하려면 `docs/legal` 의 `{{ }}` 빈칸을 먼저 채워야 하고, 빈칸 상당수는 백엔드 답변이 필요합니다 | [사용자] + [백엔드] |
-| 3 | **Sign in with Apple 백엔드 계약 미확정** | iOS 에서 Google 로그인만 있으면 App Store 심사 지침 4.8 로 반려될 가능성이 높습니다. 2026-09-21 기준 앱 코드에는 Apple 로그인이 **아직 없습니다**(백엔드 엔드포인트 확정 후 구현). 제안서: `docs/decisions/2026-09-21-sign-in-with-apple.md` | [백엔드] 회신 → [개발] |
-| 4 | **실기 검증 0건** | 이 브랜치의 수정은 정적 검증(lint, 타입체크, node 테스트)만 통과했습니다. `prelaunch-qa-checklist.md` 의 시나리오는 아직 하나도 기기에서 확인되지 않았습니다 | [QA] |
+| 3 | **Sign in with Apple 백엔드 계약 미확정** | iOS 에서 Google 로그인만 있으면 App Store 심사 지침 4.8 로 반려될 가능성이 높습니다. 2026-09-25 현재 앱 코드에는 Apple 로그인 클라이언트가 `EXPO_PUBLIC_APPLE_SIGN_IN` **기능 플래그(기본 off) 뒤에서 구현 중**입니다(작업 트리, 미커밋 — `services/appleAuth.ts`, `constants/config.ts` `FEATURE_FLAGS.appleSignIn`, `app.json` `usesAppleSignIn`). 플래그가 꺼진 빌드는 도입 전과 같아야 하고, 백엔드 엔드포인트(`POST /api/users/oauth2/apple` 제안)가 확정·배포되고 iPhone 실기에서 검증되기 전에는 켜지 않습니다. 제안서: `docs/decisions/2026-09-21-sign-in-with-apple.md`, 결정 상태: `prelaunch-open-items.md` C-7 | [백엔드] 회신 → [개발] 플래그 on |
+| 4 | **실기 검증이 Android 에뮬레이터에 한정** | 2026-09-24/25 에 Pixel_7 에뮬레이터(API 34, 데모 release APK)로 핵심 시나리오를 확인했고 발견 사항은 Wave 4·5 로 수정했습니다(`prelaunch-qa-checklist.md` "실기 검증 기록" 절, `84bc758`). **iOS 는 아직 0건**이고, 실제 OS 푸시 수신·카메라 촬영·큰 글꼴·실기기 성능도 미확인입니다. Wave 5 수정분(`8a82e76`..`97a13f2`)은 정적 검증만 거쳤습니다 | [QA] iOS 실기 + Android 재확인 |
 
 ### 선행 의존성 (이 순서를 지켜야 두 번 일하지 않습니다)
 
@@ -36,9 +36,22 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 
 식별자를 정하기 전에 ②~⑥ 을 먼저 하면 전부 다시 해야 합니다.
 
+### 0.1 백엔드에 보낸 요청 — P0 6건 (2026-09-25)
+
+백엔드 질문은 [`backend-requests-2026-09-25.md`](./backend-requests-2026-09-25.md) 한 문서로 통합했습니다(데모 서버 실측 `backend-contract-probe-2026-09-24.md`, Wave 4·5 에서 도출). 백엔드 담당자에게는 이 문서를 그대로 전달하세요. 아래는 그중 **출시 전에 답이 필요한 P0 6건**입니다.
+
+| # | 요청 | 왜 출시 전인가 |
+| --- | --- | --- |
+| 1 | 데모 서버 공개 레시피 id 18, 19("프로브멱등검사230214") 삭제 | 실측 중 생긴 테스트 데이터가 공개 목록에 보이는데 삭제 API 가 없음 |
+| 2 | `docs/legal/README.md` 2번 표의 값(호스팅 업체·리전, OCR/AI 업체·국가·보유 기간·학습 이용 여부, 이메일 발송 업체, 탈퇴 시 삭제 범위 등) | 개인정보처리방침을 채워야 공개·제출 가능 — 3절, **일정의 실제 병목** |
+| 3 | Sign in with Apple 엔드포인트(`POST /api/users/oauth2/apple` 제안) + ADR BQ-1~13 회신 | 0절 3번. 프론트는 플래그 off 로 구현해 둔 상태 |
+| 4 | prod 서버 https 주소·가동 시점, Google OAuth redirect(prod `keepeat://`, demo `keepeat-demo://`) 등록 확인, 심사용 LOCAL 계정(시드 + AI 추천 1일 1회 제한 예외) | production 빌드 가드(4절)와 심사 진행 조건(8.3) |
+| 5 | 앱 식별자 변경 시 서버 측 푸시(FCM V1)·OAuth 설정에서 바꿀 것 | 2.4 — 식별자 변경 예정 |
+| 6 | `POST /api/v1/recipes` 멱등 키 또는 201 에 생성 recipeId 배열, 공용 레시피 삭제/중복 제거 수단 | 비멱등 + 빈 201 + 공용 레시피 동시 생성이라 타임아웃 뒤 재시도가 공개 중복 레시피를 만듦. 프론트는 my-recipes 대조 우회만 넣었음(`95c6a70`) |
+
 ## 1. 남은 일정 제안 (D0 ~ D3)
 
-제출 목표일을 D3 으로 두고 역산한 제안입니다. 2026-09-21 을 D0 으로 보면 D1 = 09-22, D2 = 09-23, D3 = 09-24 입니다. 목표일이 다르면 날짜만 옮기세요.
+제출 목표일을 D3 으로 두고 역산한 제안입니다. 2026-09-21 을 D0 으로 보면 D1 = 09-22, D2 = 09-23, D3 = 09-24 입니다. 목표일이 다르면 날짜만 옮기세요. (2026-09-25 현재 이 날짜는 지났습니다. 표의 [개발]·[QA] 열 중 "Apple 로그인 프론트 구현"은 플래그 off 로 진행 중, "demo 빌드로 핵심 시나리오 실기 QA"는 Android 만 끝난 상태입니다 — 0절 3·4번. 나머지 순서는 그대로 유효하니 D0 만 다시 잡으세요.)
 
 | 시점 | [사용자] 콘솔·결정 | [백엔드] | [개발] | [QA] |
 | --- | --- | --- | --- | --- |
@@ -87,6 +100,7 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 - [ ] Google 로그인 redirect 가 prod 서버는 `keepeat://oauth2/redirect`, demo 서버는 `keepeat-demo://oauth2/redirect` 로 설정돼 있다(확인 필요).
 - [ ] prod API 서버가 **https** 주소로 떠 있다. production 빌드는 평문 http 를 OS 단에서 차단합니다.
 - [ ] 식별자 변경이 서버의 푸시 발송 설정에 영향을 주는지 확인했다(확인 필요 — 서버 발송 방식은 이 저장소에서 알 수 없음).
+- [ ] 0.1 의 P0 6건을 포함한 [`backend-requests-2026-09-25.md`](./backend-requests-2026-09-25.md) 를 전달했고 회신을 받는 중이다. 회신이 오면 `prelaunch-open-items.md` A절의 해당 행과 `docs/frontend/api-contracts.md` 에 반영합니다.
 
 ### 2.5 저장소 안의 식별자 치환 — [개발]
 
@@ -139,6 +153,7 @@ EAS 클라우드 빌드는 로컬 `.env` 를 읽지 않습니다. 아래 값은 
 | `EXPO_PUBLIC_PRIVACY_POLICY_URL` | 선택. 약관 링크를 demo 빌드에서 QA 하려면 등록 | **필수, https** | 없으면 production 빌드·production 채널 update 가 실패합니다 |
 | `EXPO_PUBLIC_TERMS_URL` | 선택. 위와 같음 | **필수, https** | 위와 같음 |
 | `GOOGLE_SERVICES_JSON` | 선택(파일 변수). 저장소 루트 `google-services.json` 에 `.demo` client 가 들어 있으면 필요 없음 | 사용하지 않음 | demo 빌드에서만 읽습니다 |
+| `EXPO_PUBLIC_APPLE_SIGN_IN` | 선택. Apple 로그인을 demo 빌드에서 QA 할 때만 `1` | 선택, **기본 off** | iOS Sign in with Apple 버튼 노출 플래그(`constants/config.ts` `FEATURE_FLAGS.appleSignIn`, 2026-09-25 구현 중). `1` 또는 `true` 만 on 이고 미설정·그 밖의 값은 off, Android 에는 어떤 값이든 노출되지 않습니다. **백엔드 엔드포인트가 확정·배포되고 iPhone 실기 검증이 끝나기 전에는 production 에 등록하지 마세요**(0절 3번, `prelaunch-open-items.md` C-7). 번들에 인라인되는 값이라 켜고 끄려면 새 빌드 또는 해당 채널 update 가 필요합니다 |
 
 - EAS 가 자동으로 넣는 값(`EAS_BUILD`, `EAS_BUILD_PROFILE`)과 `NODE_ENV` 는 등록하지 않습니다.
 - `EXPO_PUBLIC_API_URL_LOCAL`, `EXPO_PUBLIC_API_URL_DEMO` 는 로컬 `.env` 전용입니다. EAS 에 넣지 않습니다.
@@ -159,7 +174,7 @@ eas env:create --environment production --name EXPO_PUBLIC_TERMS_URL --value "ht
 expo.dev 웹 콘솔의 프로젝트 설정에서도 등록할 수 있습니다(메뉴 위치는 콘솔에서 확인).
 
 - [ ] `preview` 에 `APP_ENV=demo`, `EXPO_PUBLIC_API_URL` 이 있다. (2026-08-26 점검 기록에는 `preview` 가 비어 있었습니다. 현재 상태는 위 명령으로 확인 필요.)
-- [ ] `production` 에 `APP_ENV=prod` 와 URL 3개가 모두 https 로 있다.
+- [ ] `production` 에 `APP_ENV=prod` 와 URL 3개가 모두 https 로 있다. `EXPO_PUBLIC_APPLE_SIGN_IN` 은 Apple 로그인을 내보내기로 결정한 경우에만 `1` 이다(그 전에는 없어야 함).
 - [ ] 가드는 값이 **있는지와 https 인지만** 봅니다. 주소가 올바른 서버인지는 확인해 주지 않으므로 오타가 없는지 직접 봅니다.
 
 누락은 로컬에서 잡히지 않고 **EAS 빌드 워커에서만** 드러납니다. 빌드를 걸기 전에 위 목록을 먼저 확인해야 빌드 한 번을 낭비하지 않습니다.
@@ -168,7 +183,7 @@ expo.dev 웹 콘솔의 프로젝트 설정에서도 등록할 수 있습니다(�
 
 ### 5.1 빌드 전 — [개발]
 
-- [ ] `npm run verify` 경고 0 · 에러 0, `npm run test:auth` 전체 통과. (Wave 3 이후 `verify` 가 테스트까지 함께 돌린다면 `verify` 하나로 충분합니다 — `scripts/verify.sh` 확인.)
+- [ ] `npm run verify` 경고 0 · 에러 0, `npm run test:auth` 전체 통과. (Wave 3 이후 `verify` 가 테스트까지 함께 돌린다면 `verify` 하나로 충분합니다 — `scripts/verify.sh` 확인.) GitHub Actions `verify` 는 `release/**` push 에도 돌도록 했으니(`97a13f2`) 브랜치를 push 한 뒤 `gh run list --branch release/prelaunch-hardening` 로 러너에서 한 번 통과했는지 봅니다 — 2026-09-25 기준 아직 push 가 없어 러너 실행 0회입니다.
 - [ ] `git status` 가 깨끗한 커밋에서 빌드한다. 어느 브랜치·커밋으로 빌드했는지 기록해 둔다. (2026-09-21 기준 `release/prelaunch-hardening` 은 push·병합이 아직 승인되지 않았습니다 — `prelaunch-open-items.md` C절.)
 - [ ] `constants/config.ts` 의 `DEV_BYPASS_AUTH` 가 `false` 다(10.1).
 - [ ] 가드 자체 점검: `EAS_BUILD=true APP_ENV=prod` 에 URL 3개를 https 로 주고 `npx expo config` 가 통과하는지, 하나를 빼면 실패하는지 확인(`docs/frontend/environment-configuration.md` 끝부분).
@@ -187,8 +202,8 @@ eas build --profile demo --platform ios
 - [ ] 기기에 설치해 앱 이름이 "KeepEat Demo" 이고 demo 서버에 로그인된다.
 - [ ] **푸시 실기 확인**: 로그인 → 알림 권한 허용 → 서버가 보낸 푸시가 도착 → 탭하면 해당 화면으로 이동. Android 와 iOS 각각. 식별자를 바꾼 뒤에는 반드시 다시 확인합니다.
 - [ ] Apple 로그인(구현된 경우): 최초 로그인, 재로그인, 시트 취소, 탈퇴 후 iOS 설정의 "Apple 로 로그인" 앱 목록에서 KeepEat 가 사라지는지. 전체 목록은 제안서 "테스트 가능 범위" 표.
-- [ ] 10.3 의 핵심 시나리오.
-- [ ] (선택) Maestro 회귀: `e2e/maestro/README.md`. 식별자 치환 후에는 yaml 의 `appId` 가 새 값이어야 합니다.
+- [ ] 10.3 의 핵심 시나리오. Android 는 2026-09-24/25 에 한 번 돌렸으므로(`prelaunch-qa-checklist.md` "실기 검증 기록") Wave 5 수정분과 식별자 치환 뒤의 **재확인**, iOS 는 **처음부터** 전부입니다.
+- [ ] (선택) Maestro 회귀: `e2e/maestro/README.md`. 식별자 치환 후에는 yaml 의 `appId` 가 새 값이어야 합니다(2.5 의 치환 목록). 2026-09-24 기준 기본 suite 6 + 카탈로그 4 가 `782feea`·`3b91722` 두 빌드에서 10/10 통과했습니다. Wave 5 의 이메일 형식 문구 변경으로 카탈로그 04 와 flows 06 의 단언은 `8a82e76` 에서 같이 바꿨습니다.
 
 ### 5.3 prod 서버 확인 — [백엔드] + [개발]
 
@@ -244,7 +259,7 @@ OTA 는 스토어 심사 없이 JS 코드만 교체하는 기능입니다. 편�
   eas update --channel demo --environment preview --message "..."
   ```
   `--environment` 를 빼면 URL 이 없어 export 단계에서 실패합니다(의도된 가드). `package.json` 에 `update:demo`, `update:prod` 스크립트가 있으면(Wave 3 에서 추가) 그것을 쓰세요. 채널과 Environment 짝이 고정돼 있습니다.
-- [ ] 네이티브가 바뀐 뒤(의존성 추가·제거, `app.json` 변경, Apple 로그인 모듈 추가)에는, **옛 빌드가 아직 깔려 있는 채널로 update 를 보내지 않는다.** 이번 브랜치가 바로 이 경우입니다. 새 demo 빌드를 테스터에게 배포하기 전에는 demo 채널 update 를 멈추세요.
+- [ ] 네이티브가 바뀐 뒤(의존성 추가·제거, `app.json` 변경, Apple 로그인 모듈 추가)에는, **옛 빌드가 아직 깔려 있는 채널로 update 를 보내지 않는다.** 이번 브랜치가 바로 이 경우입니다 — Wave 3 의 의존성 정리에 더해 `97a13f2`(테마 아이콘 `monochromeImage`, 푸시 fallback 채널)와 진행 중인 Apple 로그인(`expo-apple-authentication`·`expo-crypto`, `usesAppleSignIn`)이 네이티브를 다시 바꿉니다. 2026-09-24/25 실기 QA 에 쓴 데모 APK 도 Wave 5 이후 기준으로는 옛 빌드입니다. 새 demo 빌드를 테스터에게 배포하기 전에는 demo 채널 update 를 멈추세요.
 - [ ] 1.0 출시 후 네이티브 변경이 들어가는 릴리스는 `app.json` version 을 올려(예: 1.0.1) 새 바이너리로 제출한다. version 을 올리면 runtimeVersion 이 달라져 옛 앱에 새 JS 가 내려가지 않습니다.
 - [ ] 심사 통과 후 OTA 로 로그인 수단 같은 **기능을 새로 여는 것은 가이드라인상 회색지대**입니다(제안서 F1b). 기능 추가는 새 버전 심사로 내는 것이 안전합니다. OTA 는 버그 수정·문구 수정에 씁니다.
 - 약관 URL 은 JS 번들에 들어가므로 주소가 바뀌면 OTA 로 반영할 수 있습니다. 페이지 내용만 고치는 경우는 앱 변경이 필요 없습니다.
@@ -327,7 +342,7 @@ OTA 는 스토어 심사 없이 JS 코드만 교체하는 기능입니다. 편�
 
 | # | 위험 | 스토어 | 지금 상태 (2026-09-21) | 대응 |
 | --- | --- | --- | --- | --- |
-| 1 | Google 로그인만 있고 Sign in with Apple 없음 (지침 4.8) | App Store | 앱 코드에 Apple 로그인 없음. 백엔드 계약 제안 단계 | 제안서대로 구현. D1 종료 시 불가 판단이면 F1(iOS 에서 Google 버튼과 "또는" 구분선을 함께 숨김)로 전환. F1 을 택하면 "Android 에서 Google 로 가입한 사용자는 iPhone 에서 로그인할 수 없다"는 제약을 스토어 설명/FAQ 에 남김 |
+| 1 | Google 로그인만 있고 Sign in with Apple 없음 (지침 4.8) | App Store | 클라이언트는 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(2026-09-25, 미커밋). 백엔드 계약은 제안 단계(0.1 P0-3) | 백엔드 배포 + iPhone 실기 검증 후 production 에 플래그 on. 불가 판단이면 F1(iOS 에서 Google 버튼과 "또는" 구분선을 함께 숨김)로 전환. F1 을 택하면 "Android 에서 Google 로 가입한 사용자는 iPhone 에서 로그인할 수 없다"는 제약을 스토어 설명/FAQ 에 남김 |
 | 2 | Apple 로그인 사용자의 탈퇴 시 토큰 revoke 누락 (지침 5.1.1(v)) | App Store | 백엔드 M2 미정 | revoke 가 실제로 동작할 때만 Apple 로그인을 내보냄. 실기 확인: 탈퇴 후 iOS 설정의 Apple 로그인 앱 목록에서 사라지는지 |
 | 3 | 심사자가 로그인하지 못함 / 서버가 내려가 있음 (2.1 Information Needed) | 둘 다 | 심사용 계정 없음 | 8.3. 제출 직전에 production 빌드에서 그 계정으로 직접 로그인해 봄 |
 | 4 | 처리방침 링크가 깨졌거나 `{{ }}` 빈칸이 남음, 앱 안에 링크가 없음 | 둘 다 | 앱 안 링크는 구현됨(URL 을 넣어야 보임). 문서는 초안 | 3절. production 빌드에서 앱 안의 링크를 모두 눌러 확인(5.5) |
@@ -336,9 +351,9 @@ OTA 는 스토어 심사 없이 JS 코드만 교체하는 기능입니다. 편�
 | 7 | 계정 삭제 URL 누락 | Play | 페이지 초안 있음 | 3절에서 호스팅, 7.2 에 입력 |
 | 8 | 개인 계정의 비공개 테스트 요건 미충족 | Play | 계정 유형 미확인 | 7.1 |
 | 9 | 타겟 연령과 "만 14세 미만 가입 불가" 선언의 불일치 | Play | 앱에 연령 확인 없음 | C-1 결정 후 연령 구간 선택 |
-| 10 | Apple 로그인 버튼이 HIG 와 다름(직접 그린 버튼, Google 보다 작거나 아래) / 로그인 직후 이름·이메일을 다시 물음 | App Store | 미구현 | 제안서 3장 7번대로 시스템 제공 버튼을 Google 버튼 위에 같은 높이로. 작은 화면에서 스크롤 없이 보이는지 확인 |
+| 10 | Apple 로그인 버튼이 HIG 와 다름(직접 그린 버튼, Google 보다 작거나 아래) / 로그인 직후 이름·이메일을 다시 물음 | App Store | 구현 중(플래그 off). 작업 트리의 `app/login.tsx` 는 시스템 제공 버튼을 쓰고 Google 버튼 높이를 재서 그 이상으로 맞추며, 로그인 직후 이름·이메일을 다시 묻지 않음 | 플래그를 켠 iOS demo 빌드에서 제안서 3장 7번 기준으로 확인. 작은 화면에서 스크롤 없이 보이는지 확인 |
 | 11 | 실행 즉시 빈 화면·전 요청 실패 (prod API 주소 오타, http 주소, 서버 미가동) | 둘 다 | 빌드 가드는 값의 존재와 https 만 확인 | 5.5 에서 production 빌드를 실제로 설치해 확인 |
-| 12 | iOS 에서 등록·저장·사진 인식이 실패했을 때 안내가 보이지 않아 "버튼이 먹통"으로 보임 | App Store | 알려진 문제(CORE-5), 미수정 | 반려 사유로 단정할 수는 없으나 심사자가 네트워크 문제를 겪으면 미완성으로 보일 수 있음. D2 에 시뮬레이터로 확인 후 수정 여부 결정(`prelaunch-open-items.md` B-1) |
+| 12 | iOS 에서 등록·저장·사진 인식이 실패했을 때 안내가 보이지 않아 "버튼이 먹통"으로 보임 | App Store | 알려진 문제(CORE-5), 미수정. 2026-09-24/25 실기 QA 는 Android 만이라 iOS 재현 여부는 여전히 미확인 | 반려 사유로 단정할 수는 없으나 심사자가 네트워크 문제를 겪으면 미완성으로 보일 수 있음. iOS demo 빌드에서 확인 후 수정 여부 결정(`prelaunch-open-items.md` B-1, C-6) |
 | 13 | Demo 빌드를 잘못 제출 | 둘 다 | — | 제출은 `production` 프로필 빌드만. 앱 이름이 "KeepEat" 인지 확인 |
 | 14 | 사용하지 않는 권한·권한 문구 누락 | 둘 다 | 소스 기준으로는 카메라·사진·알림만 사용. 마이크 등은 차단 설정됨 | 5.5 의 실제 권한 목록 대조 |
 
@@ -366,6 +381,8 @@ OTA 는 스토어 심사 없이 JS 코드만 교체하는 기능입니다. 편�
 
 전체 목록은 `prelaunch-qa-checklist.md` 입니다. 시간이 없으면 아래만이라도 Android 와 iOS **실기기**에서 확인합니다.
 
+2026-09-25 기준 진행 상태: Android 에뮬레이터(Pixel_7, API 34, 데모 release APK)에서 2026-09-24/25 에 로그인·오프라인 cold start·OCR(갤러리)·등록 확인 뒤로가기·조리 타이머·AI 추천 스와이프 저장·알림함·로그아웃·detail 수량 커밋을 확인했고, 발견된 결함은 Wave 4·5 로 수정했습니다(`prelaunch-qa-checklist.md` "실기 검증 기록"). **iOS 는 어느 항목도 확인되지 않았고**, Android 도 이메일 가입 완료(메일 rate limit), 실제 OS 푸시 수신·탭 라우팅, 카메라 촬영, Apple 로그인, 큰 글꼴은 미확인입니다. Wave 5 수정분은 새 빌드에서 재확인이 필요합니다.
+
 - [ ] 이메일 가입: 인증번호 → 필수 동의 2개 체크 → 가입 → 자동 로그인.
 - [ ] 이메일 로그인, Google 로그인, (iOS) Apple 로그인.
 - [ ] 식재료 직접 등록 → 냉장고에 표시 → 상세에서 수정 → 삭제.
@@ -382,7 +399,8 @@ OTA 는 스토어 심사 없이 JS 코드만 교체하는 기능입니다. 편�
 ## 관련 문서
 
 - 미결 항목·백엔드 질문·알려진 문제: [`prelaunch-open-items.md`](./prelaunch-open-items.md)
-- 실기 QA 시나리오: [`prelaunch-qa-checklist.md`](./prelaunch-qa-checklist.md)
+- 백엔드에 전달할 요청 목록(P0 6건 포함): [`backend-requests-2026-09-25.md`](./backend-requests-2026-09-25.md), 근거 실측: [`backend-contract-probe-2026-09-24.md`](./backend-contract-probe-2026-09-24.md)
+- 실기 QA 시나리오와 2026-09-24/25 Android 검증 기록: [`prelaunch-qa-checklist.md`](./prelaunch-qa-checklist.md)
 - 감사 결과: [`prelaunch-audit-2026-09.md`](./prelaunch-audit-2026-09.md)
 - 환경·EAS 설정: [`../frontend/environment-configuration.md`](../frontend/environment-configuration.md)
 - 약관 초안·호스팅·스토어 개인정보 답안: [`../legal/README.md`](../legal/README.md), [`../legal/store-privacy-answers.md`](../legal/store-privacy-answers.md)
