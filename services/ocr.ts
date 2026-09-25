@@ -109,14 +109,57 @@ function resolveSynonymMaster(name: string): IngredientMasterEntry | undefined {
   return getMasterSnapshot().byName.get(target);
 }
 
+// ─── 단위 정규화 ─────────────────────────────────────────────────────────────
+
+/** 서버 단위 표기 → 앱 단위와 수량에 곱할 배수. 키는 trim + 소문자. */
+const OCR_UNIT_TABLE: Record<string, { unit: Unit; factor: number }> = {
+  "g": { unit: "g", factor: 1 },
+  "그램": { unit: "g", factor: 1 },
+  "kg": { unit: "g", factor: 1000 },
+  "킬로그램": { unit: "g", factor: 1000 },
+  "ml": { unit: "ml", factor: 1 },
+  "cc": { unit: "ml", factor: 1 },
+  "밀리리터": { unit: "ml", factor: 1 },
+  "l": { unit: "ml", factor: 1000 },
+  "ℓ": { unit: "ml", factor: 1000 },
+  "리터": { unit: "ml", factor: 1000 },
+  "개": { unit: "개", factor: 1 },
+  "ea": { unit: "개", factor: 1 },
+};
+
+/**
+ * 서버 `unit` 문자열을 앱 단위(g/개/ml)로 맞춘다. 실측 단위는 "개"·"ml" 뿐이라
+ * (BE-OCR-3) 표는 영수증에 흔한 표기만 담았다: 대소문자·공백 무시, kg → g 와
+ * L/ℓ/리터 → ml 은 수량에 ×1000. 표에 없는 단위(봉·팩·병·마리 등)는 계수형으로
+ * 보고 "개"로 두되 수량은 손대지 않는다 — 예전처럼 "g"로 두면 "우유 1L"가
+ * "1 g"이 됐다. 수량이 null 이면 그대로 null.
+ */
+export function normalizeOcrUnit(
+  rawUnit: string | null | undefined,
+  quantity: number | null,
+): { unit: Unit; quantity: number | null } {
+  const key = (rawUnit ?? "").trim().toLowerCase();
+  const entry = OCR_UNIT_TABLE[key];
+  if (!entry) return { unit: "개", quantity };
+  if (quantity == null || entry.factor === 1) {
+    return { unit: entry.unit, quantity };
+  }
+  // 1.1 * 1000 === 1100.0000000000002 같은 부동소수 찌꺼기를 소수 둘째 자리에서 정리.
+  return {
+    unit: entry.unit,
+    quantity: Math.round(quantity * entry.factor * 100) / 100,
+  };
+}
+
 // ─── Mapping ─────────────────────────────────────────────────────────────────
 
 export function mapOcrCandidateToDraft(
   candidate: OcrIngredientCandidate,
 ): IngredientDraft {
-  const unit: Unit = (UNITS as readonly string[]).includes(candidate.unit)
-    ? (candidate.unit as Unit)
-    : "g";
+  const { unit, quantity } = normalizeOcrUnit(
+    candidate.unit,
+    candidate.quantity,
+  );
 
   // Local id for list keying — combines candidate identity with random suffix
   // so the same ingredient appearing twice on a receipt still gets unique keys.
@@ -147,8 +190,8 @@ export function mapOcrCandidateToDraft(
         id: localId,
         ingredientId: synonym.id,
         name: synonym.name,
-        nickname: candidate.customName ?? "",
-        quantity: candidate.quantity,
+        nickname: candidate.customName?.trim() ?? "",
+        quantity,
         unit,
         storage,
         expirationDate,
@@ -163,8 +206,8 @@ export function mapOcrCandidateToDraft(
       id: localId,
       ingredientId: undefined,
       name: detectedName,
-      nickname: candidate.customName ?? "",
-      quantity: candidate.quantity,
+      nickname: candidate.customName?.trim() ?? "",
+      quantity,
       unit,
       // UNMATCHED는 storageOptions가 []라 마스터 보관옵션이 없고, storage 선택 시
       // autoExpiry 계산 경로(IngredientEditCard.handleStorageChange)도
@@ -185,9 +228,10 @@ export function mapOcrCandidateToDraft(
   return {
     id: localId,
     ingredientId: candidate.ingredientId,
-    name: candidate.ingredientName ?? candidate.rawName ?? "",
-    nickname: candidate.customName ?? "",
-    quantity: candidate.quantity,
+    // `??` 는 "" 를 값으로 통과시킨다 — 빈 문자열이 오면 다음 후보로 넘어가게 `||`.
+    name: candidate.ingredientName?.trim() || candidate.rawName?.trim() || "",
+    nickname: candidate.customName?.trim() ?? "",
+    quantity,
     unit,
     storage,
     expirationDate,
@@ -236,6 +280,11 @@ function messageForStatus(status: number | undefined): string {
   switch (status) {
     case 400:
       return "사진을 다시 촬영해주세요";
+    case 413:
+      // 서버 multipart 상한(미확인, BE-OCR-2) 초과. 재시도해도 같으므로 재시도
+      // 유도 문구 대신 원인을 말한다. crop 이 긴 변 2048px 로 줄여 보내므로
+      // 실제로는 드물어야 한다.
+      return "사진 용량이 너무 커요. 영역을 더 좁게 잘라 다시 시도해주세요";
     case 422:
       return "식재료를 인식할 수 없어요. 직접 추가해보세요";
     case 502:

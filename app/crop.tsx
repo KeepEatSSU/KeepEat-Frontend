@@ -103,6 +103,17 @@ function ProcessingOverlay({
 // Longer than a double-tap interval (~300ms), short enough not to be felt.
 const TAP_THROUGH_GUARD_MS = 500;
 
+// 업로드 전 긴 변 상한(px). 12MP 촬영의 크롭(≈3200×1800)이 그대로 올라가면 수 MB라
+// 저속망에서 120초 타임아웃을 잠식하고 서버 크기 상한(미확인, BE-OCR-2)에도 걸릴
+// 수 있다. 영수증 글자가 OCR 한계 아래로 작아지지 않게 2048 에서 시작하고, 실기
+// 영수증으로 인식률을 비교한 뒤에 낮춘다(1600 이면 긴 영수증 글자가 10px 안팎).
+const OCR_MAX_UPLOAD_EDGE_PX = 2048;
+
+const IMAGE_LOAD_FAILED_MESSAGE =
+  "사진을 불러오지 못했어요. 취소 후 다른 사진을 선택해주세요";
+const NO_CANDIDATES_MESSAGE =
+  "인식된 식재료가 없어요. 영역을 다시 맞춰 시도하거나, 취소 후 직접 추가해주세요";
+
 export default function CropScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -128,6 +139,9 @@ export default function CropScreen() {
 
   // Original image pixel dimensions
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
+  // Image.getSize 실패. imageSize 가 {0,0} 인 채로 남아 "불러오는 중" 안내만
+  // 반복되지 않게 실패를 따로 기억하고 CTA 를 잠근다. 성공하면 반드시 되돌린다.
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
   // Container view layout dimensions
   const [layout, setLayout] = useState({ width: 0, height: 0 });
 
@@ -137,9 +151,11 @@ export default function CropScreen() {
         uri,
         (width, height) => {
           setImageSize({ width, height });
+          setImageLoadFailed(false);
           setInlineError("");
         },
         () => {
+          setImageLoadFailed(true);
           showTopToast({
             message: "사진을 불러오지 못했어요. 다시 선택해주세요",
             variant: "error",
@@ -267,6 +283,8 @@ export default function CropScreen() {
       setInlineError("사진을 다시 선택해주세요");
       return;
     }
+    // CTA 는 잠겨 있고 안내는 inline 으로 계속 보인다 — 방어용.
+    if (imageLoadFailed) return;
     if (imageSize.width === 0 || layout.width === 0) {
       setInlineError("사진을 불러오는 중이에요. 잠시만 기다려주세요");
       return;
@@ -359,10 +377,24 @@ export default function CropScreen() {
         );
       }
 
-      // 2. Manipulate Image
+      // 2. Manipulate Image — crop 뒤에(액션 순서) 한 축만 지정한 resize 로 비율을
+      //    유지하며 긴 변을 OCR_MAX_UPLOAD_EDGE_PX 로 줄인다. 작으면 업스케일하지
+      //    않는다. compress 1.0 → toJpegUri 0.8 의 이중 인코딩은 포맷 정규화를
+      //    겸하므로 그대로 둔다.
+      const actions: ImageManipulator.Action[] = [
+        { crop: { originX, originY, width: cropWidth, height: cropHeight } },
+      ];
+      if (Math.max(cropWidth, cropHeight) > OCR_MAX_UPLOAD_EDGE_PX) {
+        actions.push({
+          resize:
+            cropWidth >= cropHeight
+              ? { width: OCR_MAX_UPLOAD_EDGE_PX }
+              : { height: OCR_MAX_UPLOAD_EDGE_PX },
+        });
+      }
       const manipResult = await ImageManipulator.manipulateAsync(
         uri,
-        [{ crop: { originX, originY, width: cropWidth, height: cropHeight } }],
+        actions,
         { format: ImageManipulator.SaveFormat.JPEG, compress: 1.0 }
       );
 
@@ -379,6 +411,20 @@ export default function CropScreen() {
       // canceller already reset the UI (and a newer run may own the timers),
       // so just drop the result.
       if (isStale()) return;
+
+      // 후보 0건(형태 미관찰, BE-OCR-3): 100% 로 채우고 빈 카드로 넘기면 인식이
+      // 된 것처럼 보인다. crop 에 머물러 inline 으로 알린다 — iOS fullScreenModal
+      // 에선 토스트가 안 보일 수 있다. 사용자는 영역을 다시 맞춰 재시도하거나
+      // 취소 후 직접 추가한다.
+      if (candidates.length === 0) {
+        cleanup();
+        abortRef.current = null;
+        setIsProcessing(false);
+        setProgress(0);
+        setTipIndex(0);
+        setInlineError(NO_CANDIDATES_MESSAGE);
+        return;
+      }
 
       cleanup();
       setProgress(100);
@@ -404,6 +450,9 @@ export default function CropScreen() {
       setProgress(0);
       setTipIndex(0);
       if (e instanceof OcrParseError && e.cancelled) return;
+      // 확정 세션 만료는 원래 요청의 401 로 돌아온다(services/api.ts). 곧 /login
+      // 으로 교체되므로 토스트만 생략한다 — 위의 상태 복구는 이미 끝났다.
+      if (e instanceof OcrParseError && e.status === 401) return;
       // Non-OcrParseError (e.g. a native ImageManipulator failure) carries a
       // raw, often English message — never show it.
       const msg =
@@ -413,6 +462,12 @@ export default function CropScreen() {
       showTopToast({ message: msg, variant: "error" });
     }
   };
+
+  // 로드 실패 안내는 상태에서 파생시켜 onLayout 의 inlineError 초기화에 지워지지 않는다.
+  const shownInlineError = imageLoadFailed
+    ? IMAGE_LOAD_FAILED_MESSAGE
+    : inlineError;
+  const isCtaDisabled = isProcessing || imageLoadFailed;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -437,11 +492,14 @@ export default function CropScreen() {
         <View 
           style={styles.imageContainer}
           onLayout={(e) => {
-            setLayout({
-              width: e.nativeEvent.layout.width,
-              height: e.nativeEvent.layout.height,
-            });
-            setInlineError("");
+            const { width, height } = e.nativeEvent.layout;
+            setLayout({ width, height });
+            // 크기가 바뀔 때만 안내를 지운다. inline 안내가 나타나면 mainArea 의
+            // 가운데 정렬이 밀려 이 뷰의 y 만 바뀌어도 onLayout 이 다시 오는데,
+            // 여기서 무조건 지우면 방금 띄운 안내가 같은 프레임에 사라진다.
+            if (width !== layout.width || height !== layout.height) {
+              setInlineError("");
+            }
           }}
         >
           {uri ? (
@@ -493,10 +551,10 @@ export default function CropScreen() {
             영역을 맞추세요 (핀치로 확대/축소)
           </Text>
         </View>
-        {inlineError !== "" && (
+        {shownInlineError !== "" && (
           <View style={styles.inlineValidation}>
             <Ionicons name="alert-circle" size={17} color={Colors.error} />
-            <Text style={styles.inlineValidationText}>{inlineError}</Text>
+            <Text style={styles.inlineValidationText}>{shownInlineError}</Text>
           </View>
         )}
       </View>
@@ -510,15 +568,15 @@ export default function CropScreen() {
       >
         <Pressable
           onPress={startProcessing}
-          disabled={isProcessing}
+          disabled={isCtaDisabled}
           // Label on the Pressable so the screen reader still has a name for
           // the button while its visible text is hidden during processing.
           accessibilityRole="button"
           accessibilityLabel="식재료 인식하기"
           style={({ pressed }) => [
             styles.ocrButton,
-            isProcessing ? styles.ocrButtonDisabled : styles.ocrButtonActive,
-            !isProcessing &&
+            isCtaDisabled ? styles.ocrButtonDisabled : styles.ocrButtonActive,
+            !isCtaDisabled &&
               pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
@@ -526,7 +584,14 @@ export default function CropScreen() {
               on this button, and any bleed-through mixed the two labels
               ("식재료 취소 인식하기" on device). The pill keeps its height. */}
           {!isProcessing && (
-            <Text style={styles.ocrButtonText}>식재료 인식하기</Text>
+            <Text
+              style={[
+                styles.ocrButtonText,
+                imageLoadFailed && styles.ocrButtonTextDisabled,
+              ]}
+            >
+              식재료 인식하기
+            </Text>
           )}
         </Pressable>
       </View>
@@ -737,6 +802,10 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
     color: Colors.onPrimary,
     letterSpacing: LetterSpacing.tight,
+  },
+  // 사진 로드 실패로 잠긴 CTA: 회색 배경 위에 흰 글자가 남지 않게.
+  ocrButtonTextDisabled: {
+    color: Colors.onSurfaceVariant,
   },
   overlayProcessing: {
     ...StyleSheet.absoluteFillObject,
