@@ -24,7 +24,7 @@ appId: com.anonymous.keepeat_front.demo
 # ── login-error: 형식이 아닌 이메일 제출 → 서버 400 인라인 에러 ──
 - tapOn:
     id: "login.email.input"
-- inputText: "not-an@email"
+- inputText: "not-an-email"
 - hideKeyboard
 - tapOn:
     id: "login.password.input"
