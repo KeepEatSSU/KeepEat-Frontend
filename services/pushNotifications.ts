@@ -18,6 +18,9 @@ import { getErrorStatus } from "@/services/api";
 import { tokenStorage } from "@/services/tokenStorage";
 
 const REGISTRATION_STATE_KEY = "keepeat:pushTokenRegistration";
+// expo-notifications Android 가 channelId 없는 원격 푸시에 쓰는 fallback 채널 id
+// (BaseNotificationBuilder.FALLBACK_CHANNEL_ID). 라이브러리 상수라 바꾸면 안 된다.
+const EXPO_FALLBACK_CHANNEL_ID = "expo_notifications_fallback_notification_channel";
 
 type PushTokenRegistrationState = {
   userId: string;
@@ -110,6 +113,20 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
         name: "기본 알림",
         importance: Notifications.AndroidImportance.DEFAULT,
       });
+      // 서버 payload 에 channelId 가 없으면(BE-PUSH-5 미확인) expo-notifications
+      // 는 'default' 를 찾지 않고 자체 fallback 채널을 쓴다 — id 고정, 이름은
+      // 라이브러리 리소스의 영문 'Miscellaneous', IMPORTANCE_HIGH
+      // (BaseNotificationBuilder.kt). 이 채널은 "있으면 그대로 쓰고 없을 때만
+      // 만들기" 라서 같은 id 를 먼저 만들어 두면 설정 화면에 한국어 이름으로
+      // 보이고, 이미 영문으로 생긴 기기도 이름만 갱신된다. importance 는
+      // 라이브러리와 같은 HIGH 로 두어 표시 방식은 바꾸지 않는다.
+      await Notifications.setNotificationChannelAsync(
+        EXPO_FALLBACK_CHANNEL_ID,
+        {
+          name: "일반 알림",
+          importance: Notifications.AndroidImportance.HIGH,
+        },
+      );
     }
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId;

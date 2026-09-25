@@ -22,14 +22,23 @@ ${ENV_FILE} 가 없습니다. 아래 형식으로 직접 만들어주세요 (git
 
   TEST_EMAIL=테스트계정@example.com
   TEST_PASSWORD=비밀번호
+
+값은 따옴표 없이 그대로 적어주세요. \$ & # 같은 특수문자도 그대로 쓰면 돼요.
 EOF
   exit 1
 fi
 
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
+# .env.maestro 는 `KEY=값` 한 줄씩. source 하지 않고 literal 로 읽는다 — 비밀번호
+# 정책이 허용하는 `$`·`&`·`#` 이 값에 있어도 셸이 확장·해석하지 않게. 값은 따옴표
+# 없이 그대로 적는다(따옴표를 쓰면 따옴표까지 값이 된다). 마지막 줄에 개행이 없어도
+# 읽도록 `|| [[ -n "$key" ]]` 를 둔다. `export KEY=값` 형식도 받는다.
+while IFS='=' read -r key value || [[ -n "$key" ]]; do
+  key="${key#export }"
+  value="${value%$'\r'}"
+  case "$key" in
+    TEST_EMAIL|TEST_PASSWORD) export "$key=$value" ;;
+  esac
+done < "$ENV_FILE"
 : "${TEST_EMAIL:?.env.maestro 에 TEST_EMAIL 이 없습니다}"
 : "${TEST_PASSWORD:?.env.maestro 에 TEST_PASSWORD 가 없습니다}"
 

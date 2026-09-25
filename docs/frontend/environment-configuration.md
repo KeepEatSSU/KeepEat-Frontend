@@ -194,10 +194,18 @@ npm run update:prod -- --message "변경 요약"
 | `android.allowBackup` | `false` | OS 자동 백업(Android Auto Backup)에서 앱 데이터를 뺀다. 네이티브 변경이라 새 빌드가 필요하다 |
 | `android.blockedPermissions` | `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` | 쓰지 않는 템플릿/라이브러리 권한을 release manifest에서 뺀다. `SYSTEM_ALERT_WINDOW`는 디버그 빌드의 Performance Monitor에만 쓰인다. `READ/WRITE_EXTERNAL_STORAGE`는 Android 9 이하 촬영 경로 회귀 가능성이 있어 그대로 둔다 |
 | `expo-notifications` plugin `icon`, `color` | `./assets/images/notification-icon.png`, `#006D37` | Android 상태바 small icon은 알파 마스크로 그려진다. 아이콘은 `android-icon-foreground.png`의 리프 실루엣을 정사각으로 잘라낸 96x96 흰색+투명 PNG이고, color는 theme primary와 같다 |
+| `android.adaptiveIcon.monochromeImage` | `./assets/images/android-icon-monochrome.png` | Android 13+ 테마 아이콘(런처가 배경화면 색으로 단색 칠함). `android-icon-foreground.png`의 알파를 그대로 옮긴 1024x1024 회색(125)+투명 PNG로, 시스템은 알파만 마스크로 쓴다. 글리프 bbox 320~704/289~735 로 안전영역 안이라 잘리지 않는다. 다시 만들 때는 foreground 의 알파에서 생성한다(PIL: `putalpha`). 이전 파일은 Expo 템플릿 React 로고였다 |
 
 Android 알림 채널은 id `default`를 유지하고 표시 이름만 `기본 알림`이다
 (`services/pushNotifications.ts`). 채널 id는 서버 푸시 payload와 묶여 있을 수 있어
-바꾸지 않는다.
+바꾸지 않는다. 서버가 payload 에 `channelId` 를 싣지 않으면(BE-PUSH-5 미확인)
+expo-notifications 는 `default` 를 찾지 않고 자체 fallback 채널(id
+`expo_notifications_fallback_notification_channel`, 리소스 이름 `Miscellaneous`,
+importance HIGH)을 만들어 쓴다. 이 채널은 "있으면 그대로 쓰고 없을 때만 만들기"라
+같은 id 를 `일반 알림`(HIGH) 으로 먼저 만들어 둔다 — 이미 영문으로 생성된 기기도
+이름만 갱신된다. 설정 화면에는 두 채널이 모두 보일 수 있고, 어느 쪽으로 알림이
+오는지는 서버 payload 에 달려 있다. 채널 importance 는 최초 생성 뒤 코드로 올릴 수
+없다(앱 데이터 삭제 전까지 유지).
 
 네이티브 의존성 변경(2026-09 하드닝). 모두 새 네이티브 빌드에서 링크/스모크 확인이
 필요하다(`docs/quality/prelaunch-qa-checklist.md`).

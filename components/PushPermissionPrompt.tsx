@@ -9,12 +9,15 @@
  * 발화 조건 (셋 다 만족):
  *   1) 사용자가 인증된 상태
  *   2) AsyncStorage에 "물어봤음" 플래그 없음
- *   3) OS 권한 상태가 'undetermined'
+ *   3) OS 권한 상태가 'undetermined' (Android 는 아래 canAskAgain 분기 참고)
+ * 조건을 만족해도 PROMPT_DELAY_MS 만큼 기다렸다 띄운다 — 가입 직후의 성공
+ * 토스트가 RN Modal(별도 윈도우) 뒤에 곧바로 가려지지 않게 읽을 시간을 준다.
  *
  * "허용" → requestPermissionsAsync로 OS 시스템 다이얼로그 → granted면
  * ensurePushTokenRegistered로 토큰 발급/등록까지 자연 이어짐.
- * "나중에" → 아무 동작 안 함. 플래그는 두 버튼 모두에서 저장되어 다음
- * 부팅부터는 자동으로 안 뜬다.
+ * "나중에" / Android 뒤로가기 → 아무 동작 안 함. 플래그는 세 경로 모두에서
+ * 저장되어 다음 부팅부터는 자동으로 안 뜬다. 마이페이지 토글에서 언제든 켤 수
+ * 있다(footnote 로 안내).
  *
  * 마이페이지의 토글 ON 시도 / 보조 경고 행은 별개 진입점 — 이 컴포넌트는
  * 첫 진입(soft ask)만 책임진다.
@@ -29,6 +32,9 @@ import { useAuth } from "@/context/AuthContext";
 import { ensurePushTokenRegistered } from "@/services/pushNotifications";
 
 const ASKED_KEY = "keepeat:askedPushPermission";
+// 가입 성공 토스트(Feedback.durationMs.top 3.2초)를 읽을 시간만 준다. 토스트
+// 수명 전체를 기다리면 그 사이 다른 화면(등록 등)으로 이동한 뒤에 뜰 수 있다.
+const PROMPT_DELAY_MS = 1_800;
 
 export function PushPermissionPrompt() {
   const { isAuthenticated, user } = useAuth();
@@ -37,6 +43,7 @@ export function PushPermissionPrompt() {
   useEffect(() => {
     if (!isAuthenticated) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       try {
         const asked = await AsyncStorage.getItem(ASKED_KEY);
@@ -56,13 +63,17 @@ export function PushPermissionPrompt() {
           // 의미 없음.
           return;
         }
-        if (!cancelled) setVisible(true);
+        if (cancelled) return;
+        timer = setTimeout(() => {
+          if (!cancelled) setVisible(true);
+        }, PROMPT_DELAY_MS);
       } catch {
         // 권한 API 없는 환경(웹 등) — 사전 안내 자체를 생략.
       }
     })();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [isAuthenticated]);
 
@@ -100,10 +111,14 @@ export function PushPermissionPrompt() {
       visible={visible}
       title="알림을 받아볼까요?"
       subtitle={"소비기한이 임박한 식재료와\n레시피 완성 소식을 바로 알려드려요"}
+      footnote="마이페이지에서 언제든 켤 수 있어요"
       confirmLabel="허용"
       cancelLabel="나중에"
       onConfirm={handleAllow}
       onCancel={handleLater}
+      // Android 하드웨어 뒤로가기 = '나중에'. 없으면 ConfirmModal 이 뒤로가기를
+      // 무시해 모달이 닫히지 않는다.
+      onRequestClose={handleLater}
     />
   );
 }

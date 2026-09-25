@@ -42,8 +42,11 @@ export const Colors = {
   onSurface: "#191C1D",
   onSurfaceVariant: "#3D4A3E",
 
-  // Outline
-  outline: "#6C7B6D",
+  // Outline. 보조 텍스트/placeholder/비활성 아이콘에도 쓰이는 토큰이라 밝은
+  // 배경에서 AA(4.5:1)를 맞춘다: 흰색 5.4:1, surface 5.1:1, 알림 미읽음 배경
+  // #D9F5E0 4.65:1 (이전 #6C7B6D 는 4.48/4.25/3.86). onSurfaceVariant 와의
+  // 차이(약 1.7:1)는 남아 있어 흐린 칩 텍스트 구분은 유지된다.
+  outline: "#5F6E60",
   outlineVariant: "#BBCBBB",
 
   // Glassmorphism. Base alpha for glass surfaces (bottom bars, AddMenuSheet).

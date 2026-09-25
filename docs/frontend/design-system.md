@@ -34,6 +34,7 @@ UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.
 - primaryContainer: `#2ECC71`
 - surface 계열: `#F8F9FA`, `#FFFFFF`, `#F3F4F5` 등
 - error: `#BA1A1A`
+- outline: `#5F6E60` — 보조 텍스트·placeholder·비활성 아이콘·일부 테두리에 두루 쓰이는 토큰(약 140곳)이라 밝은 배경에서 AA(4.5:1)를 맞춘 값이다(흰색 5.4:1, surface 5.1:1, 알림 미읽음 배경 `#D9F5E0` 4.65:1). 이전 `#6C7B6D` 는 4.48/4.25/3.86 로 미달이었다. `onSurfaceVariant`(`#3D4A3E`)와의 차이(약 1.7:1)는 남아 흐린 칩 텍스트 구분은 유지된다. `outlineVariant`(`#BBCBBB`)는 장식 테두리 전용이라 대비 기준 밖이다.
 
 글래스 서피스 알파:
 

@@ -128,6 +128,30 @@ test("재설치 후(기록 없음, 권한 granted): 등록 POST가 1회 나가�
   assert.ok(!logs.some((line) => line.includes(notificationsMock.token)));
 });
 
+test("Android: 'default' 채널과 expo fallback 채널을 한국어 이름으로 만든다 — fallback id 는 라이브러리 상수 그대로", async () => {
+  install({
+    routes: { [TOKEN_PATH]: () => ({ status: 200, data: {} }) },
+  });
+  notificationsMock.permissionStatus = "granted";
+
+  await ensurePushTokenRegistered(3);
+
+  const channels = Object.fromEntries(
+    notificationsMock.channelCalls.map(({ id, config }) => [id, config]),
+  );
+  // channelId 없는 원격 푸시는 BaseNotificationBuilder 가 아래 id 의 채널을
+  // "있으면 그대로" 쓴다 — id 가 어긋나면 영문 'Miscellaneous' 채널이 새로 생긴다.
+  assert.deepEqual(Object.keys(channels), [
+    "default",
+    "expo_notifications_fallback_notification_channel",
+  ]);
+  assert.equal(channels.default.name, "기본 알림");
+  assert.equal(
+    channels.expo_notifications_fallback_notification_channel.name,
+    "일반 알림",
+  );
+});
+
 test("같은 user+token 재호출은 dedupe — 추가 POST 없이 이유를 로그로 남긴다", async () => {
   const t = install({
     routes: { [TOKEN_PATH]: () => ({ status: 200, data: {} }) },
