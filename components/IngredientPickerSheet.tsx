@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import {
   Modal,
   View,
@@ -36,6 +36,14 @@ const MAX_RESULTS = 50;
 
 type PickerCategory = { id: number; name: string };
 type PickerIngredient = { id: number; subCategoryId: number; name: string };
+
+/** Shared empty list so a category without items keeps a stable prop. */
+const NO_ITEMS: PickerIngredient[] = [];
+
+/** `idx` and its immediate neighbours, clamped to `[0, count)`. */
+function neighborIndices(idx: number, count: number): number[] {
+  return [idx - 1, idx, idx + 1].filter((i) => i >= 0 && i < count);
+}
 
 interface IngredientPickerSheetProps {
   visible: boolean;
@@ -141,6 +149,18 @@ export function IngredientPickerSheet({
       onSelect(payload);
     },
     [onClose, onSelect],
+  );
+
+  // Category-grid pick: same path as recents/search picks (persists to
+  // recents, closes the outer picker, fires onSelect upward) after closing
+  // the category overlay. Stable identity matters — it reaches the memoised
+  // CategoryPage cells, and a fresh closure per render would re-render them.
+  const handlePickFromCategory = useCallback(
+    (ing: PickerIngredient) => {
+      setActiveCategory(null);
+      handlePick(ing);
+    },
+    [handlePick],
   );
 
   const handleClose = useCallback(() => {
@@ -446,12 +466,7 @@ export function IngredientPickerSheet({
               categories={categories}
               ingredientsByCategory={ingredientsByCategory}
               onChangeCategory={setActiveCategory}
-              onPickIngredient={(ing) => {
-                // Same path as recents/search picks: persists to recents,
-                // closes the outer picker, fires onSelect upward.
-                setActiveCategory(null);
-                handlePick(ing);
-              }}
+              onPickIngredient={handlePickFromCategory}
               onClose={() => setActiveCategory(null)}
               insets={insets}
             />
@@ -496,6 +511,31 @@ function CategoryGridModal({
   ).current;
   const activeIndex = categories.findIndex((c) => c.id === activeCategory.id);
 
+  // Lazy page mount: the pager keeps all 10 `<View key>` children (count and
+  // keys must stay fixed or Android loses the page index), but the grid inside
+  // a page is only rendered once that page has been visited or is adjacent to
+  // the active one — so opening a category mounts ~3 pages of cells instead of
+  // all 613. Once mounted a page stays mounted for the modal session, which
+  // keeps swipe-back and repeated tab taps free of blank frames.
+  const pageCount = categories.length;
+  const [mountedPages, setMountedPages] = useState<ReadonlySet<number>>(
+    () => new Set(neighborIndices(initialPageIndex, pageCount)),
+  );
+  const mountAround = useCallback(
+    (idx: number) => {
+      setMountedPages((prev) => {
+        const missing = neighborIndices(idx, pageCount).filter(
+          (i) => !prev.has(i),
+        );
+        if (missing.length === 0) return prev;
+        const next = new Set(prev);
+        missing.forEach((i) => next.add(i));
+        return next;
+      });
+    },
+    [pageCount],
+  );
+
   const centerTab = useCallback((idx: number) => {
     const layout = tabLayouts.current[idx];
     const scrollView = tabScrollRef.current;
@@ -507,20 +547,47 @@ function CategoryGridModal({
 
   const handleTabPress = useCallback(
     (idx: number) => {
-      pagerRef.current?.setPage(idx);
+      // Mount the target (and its neighbours) in this same event so the page
+      // has content by the time the pager lands on it — onPageSelected alone
+      // would be too late (iOS fires it only after the scroll settles).
+      mountAround(idx);
+      // An animated setPage scrolls through every page in between; animate
+      // only when all of them are already mounted, otherwise the user would
+      // watch blank pages fly past — jump instantly instead.
+      const from = Math.max(0, activeIndex);
+      const lo = Math.min(from, idx);
+      const hi = Math.max(from, idx);
+      const allMounted = Array.from(
+        { length: hi - lo + 1 },
+        (_, i) => lo + i,
+      ).every((i) => mountedPages.has(i));
+      if (allMounted) {
+        pagerRef.current?.setPage(idx);
+      } else {
+        pagerRef.current?.setPageWithoutAnimation(idx);
+      }
       onChangeCategory(categories[idx]);
       centerTab(idx);
     },
-    [categories, onChangeCategory, centerTab],
+    [
+      activeIndex,
+      mountedPages,
+      mountAround,
+      categories,
+      onChangeCategory,
+      centerTab,
+    ],
   );
 
   const handlePageSelected = useCallback(
     (e: { nativeEvent: { position: number } }) => {
       const idx = e.nativeEvent.position;
+      // Pre-mount the next neighbour so the following swipe reveals content.
+      mountAround(idx);
       onChangeCategory(categories[idx]);
       centerTab(idx);
     },
-    [categories, onChangeCategory, centerTab],
+    [mountAround, categories, onChangeCategory, centerTab],
   );
 
   // Center the initial active tab once layout completes — onLayout callbacks
@@ -642,60 +709,84 @@ function CategoryGridModal({
         initialPage={initialPageIndex}
         onPageSelected={handlePageSelected}
       >
-        {categories.map((cat) => {
-          const all = ingredientsByCategory.get(cat.id) ?? [];
-          const filtered =
-            trimmedSearch === ""
-              ? all
-              : all.filter((i) =>
-                  i.name.toLowerCase().includes(trimmedSearch),
-                );
-          return (
-            <View key={cat.id} style={{ flex: 1 }}>
-              <ScrollView
-                contentContainerStyle={[
-                  styles.gridContent,
-                  {
-                    paddingBottom: Math.max(insets.bottom, Spacing.xl),
-                  },
-                ]}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-              >
-                {filtered.length > 0 ? (
-                  <View style={styles.itemsGrid}>
-                    {filtered.map((ing) => (
-                      <Pressable
-                        key={ing.id}
-                        onPress={() => onPickIngredient(ing)}
-                        accessibilityRole="button"
-                        style={({ pressed }) => [
-                          styles.itemCell,
-                          pressed && { opacity: 0.7 },
-                        ]}
-                      >
-                        <IngredientIcon ingredientId={ing.id} size={56} />
-                        <Text style={styles.itemName} numberOfLines={1}>
-                          {ing.name}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : (
-                  <View style={styles.emptyGrid}>
-                    <Text style={styles.emptyGridText}>
-                      검색 결과가 없어요
-                    </Text>
-                  </View>
-                )}
-              </ScrollView>
-            </View>
-          );
-        })}
+        {categories.map((cat, idx) => (
+          // Wrapper count/keys are fixed for PagerView; only the grid inside
+          // is lazy. Unmounted pages are empty until visited (see mountedPages).
+          <View key={cat.id} style={{ flex: 1 }}>
+            {mountedPages.has(idx) ? (
+              <CategoryPage
+                items={ingredientsByCategory.get(cat.id) ?? NO_ITEMS}
+                query={trimmedSearch}
+                bottomInset={insets.bottom}
+                onPick={onPickIngredient}
+              />
+            ) : null}
+          </View>
+        ))}
       </PagerView>
     </View>
   );
 }
+
+// ─── Category page ───────────────────────────────────────────────────────────
+// One pager page: 3-col ingredient grid filtered by the in-modal search. Every
+// mounted page receives the live query so swiping never shows an unfiltered
+// page. `memo` keeps a tab switch or another page mounting from rebuilding
+// this page's cells — hence the primitive/stable props (items come from the
+// memoised Map, onPick is a stable callback).
+
+const CategoryPage = memo(function CategoryPage({
+  items,
+  query,
+  bottomInset,
+  onPick,
+}: {
+  items: PickerIngredient[];
+  /** Trimmed, lower-cased search text; "" shows every item. */
+  query: string;
+  bottomInset: number;
+  onPick: (ing: PickerIngredient) => void;
+}) {
+  const filtered =
+    query === ""
+      ? items
+      : items.filter((i) => i.name.toLowerCase().includes(query));
+  return (
+    <ScrollView
+      contentContainerStyle={[
+        styles.gridContent,
+        { paddingBottom: Math.max(bottomInset, Spacing.xl) },
+      ]}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      {filtered.length > 0 ? (
+        <View style={styles.itemsGrid}>
+          {filtered.map((ing) => (
+            <Pressable
+              key={ing.id}
+              onPress={() => onPick(ing)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.itemCell,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <IngredientIcon ingredientId={ing.id} size={56} />
+              <Text style={styles.itemName} numberOfLines={1}>
+                {ing.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <View style={styles.emptyGrid}>
+          <Text style={styles.emptyGridText}>검색 결과가 없어요</Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+});
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
