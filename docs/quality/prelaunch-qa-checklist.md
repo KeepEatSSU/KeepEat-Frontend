@@ -299,6 +299,31 @@
 - [ ] Android: 선택 모드에서 '비우기'를 눌러 확인 모달을 띄우고 뒤로가기를 누르면 모달만 닫히고 선택은 유지된다. 네트워크를 느리게 한 상태(개발자 옵션이나 프록시)에서 비우기를 확정하고 스피너가 도는 동안 뒤로가기를 연타해도 앱이 종료되지 않는다. 삭제가 끝나면 선택 모드가 풀리고 토스트가 뜬다. 카테고리 필터 시트가 열려 있을 때 뒤로가기를 누르면 시트만 닫힌다.
 - [ ] dev 빌드(Android/iOS 공통): AsyncStorage의 'keepeat:ingredientMaster:data' 값을 손상된 문자열로 바꾸거나 삭제하고 'keepeat:ingredientMaster:etag'는 남긴 채 앱을 재시작해 로그인 상태로 진입한다. 기대: 콘솔에 '[master] loaded from: server'가 찍힌다(수정 전에는 local-fallback). 곧바로 한 번 더 재시작하면 'no-change'가 찍히고, 식재료 추가 화면에서 서버에만 있는 재료가 검색된다.
 
+## Wave 6 — Sign in with Apple (iOS 실기기 전용, `EXPO_PUBLIC_APPLE_SIGN_IN=1` 빌드)
+
+전제: `expo-apple-authentication`·`expo-crypto`가 포함된 **새 iOS 네이티브 빌드**(dev client 포함), Apple Developer 콘솔에서 해당 번들 ID 의 Sign in with Apple capability 활성화, 2단계 인증이 켜진 Apple ID. 시뮬레이터는 시트 동작이 실기기와 달라 참고용이다. 백엔드(`POST /api/users/oauth2/apple`)가 없으면 "백엔드 없이" 항목까지만 확인한다. 근거: `docs/decisions/2026-09-21-sign-in-with-apple.md` "테스트 가능 범위", `docs/product/auth.md` "Sign in with Apple".
+
+백엔드 없이:
+
+- [ ] [iOS] 플래그 미설정 빌드: 로그인 화면에 Apple 버튼이 없고, "또는" 구분선·Google 버튼·고지가 도입 전과 같다.
+- [ ] [Android] 플래그를 켠 빌드에서도 Apple 버튼이 없다. 로그인·Google 로그인·마이페이지가 평소와 같다.
+- [ ] [iOS] 플래그 on: Apple "Apple로 계속하기" 버튼이 Google 버튼 **위**에 검은색·`Radius.xl` 모서리로 보이고, 높이가 Google 버튼 이상이다. iPhone SE(4.7") 급에서 스크롤 없이 첫 화면에 보이는지 본다. 시스템 언어를 영어로 바꾸면 "Continue with Apple"로 바뀐다.
+- [ ] [iOS] 버튼을 누르면 시스템 시트가 뜬다. 취소하면 토스트·에러 없이 원래 화면이다. 연타해도 시트는 한 번만 뜬다.
+- [ ] [iOS] 시트 진행 중/직후 이메일 로그인 버튼과 Google 버튼이 잠기고(흐려짐), 끝나면 풀린다. 반대로 Google 로그인 진행 중에는 Apple 버튼이 잠긴다.
+- [ ] [iOS] 백엔드가 없거나 404/5xx 인 상태에서 시트를 완료하면 "Apple 로그인에 실패했어요. 다시 시도해 주세요" 또는 공용 서버 오류 문구 토스트가 뜨고 로그인 화면에 남는다. dev 로그(`[API REQ] POST /api/users/oauth2/apple`)에서 identityToken/authorizationCode/nonce/email/fullName 이 `***` 인지 확인한다.
+
+백엔드 연동 후:
+
+- [ ] [iOS] 최초 로그인(이메일 공유): 가입 없이 바로 냉장고 탭. 마이페이지에 이름(fullName 기반 닉네임 또는 폴백), 실제 이메일, "Apple 계정"(logo-apple) 표시. 이름·이메일을 다시 묻는 화면이 없다.
+- [ ] [iOS] 최초 로그인("나의 이메일 가리기"): 마이페이지 이메일 줄이 "이메일 비공개", 닉네임이 없으면 이름 줄이 숨겨지고 릴레이 주소 앞부분이 이름으로 보이지 않는다.
+- [ ] [iOS] 로그아웃 후 재로그인: 시트에 이름·이메일 동의가 다시 나오지 않아도 로그인되고, 이전 닉네임·이메일이 유지된다(서버 "없으면 기존 값 유지").
+- [ ] [iOS] iOS 설정 → Apple ID → 로그인 및 보안 → Apple로 로그인 → KeepEat "Apple ID 사용 중단" 후 재로그인: 최초 동의 흐름이 다시 나오고 로그인된다.
+- [ ] [iOS] 같은 이메일로 이미 LOCAL/Google 계정이 있을 때 Apple 로그인: 서버 정책대로(409 면 서버 `message` 가 토스트에 그대로 보인다). 문구 품질을 확인한다.
+- [ ] [iOS] 마이페이지: "비밀번호 변경" 행이 없다. 회원 탈퇴 → 소셜 확인 모달(문구는 Google 과 동일) → 탈퇴 완료 토스트 → 로그인 화면. 만료 토스트가 뜨면 안 된다.
+- [ ] [iOS] 탈퇴 후 iOS 설정의 "Apple로 로그인" 앱 목록에서 KeepEat 가 사라졌는지(백엔드 revoke 확인). 사라지지 않으면 백엔드 R1/R2 결정 상태를 확인한다.
+- [ ] [iOS] 탈퇴 후 같은 Apple ID 로 재가입이 되는지(BQ-7).
+- [ ] [iOS] 앱을 종료했다가 다시 열면 세션이 복원된다(부팅 `/me` 200). refresh 만료 뒤에는 기존 계정과 같은 만료 안내가 1회 뜬다.
+
 ## 실기 검증 기록 — 2026-09-24/25 (Pixel_7 에뮬레이터, API 34, 데모 release APK)
 
 빌드: Wave 3 까지(782feea) → Wave 4(3b91722). 로그인은 테스트 계정, Maestro 는 `launchApp` 시 권한을 자동 부여하므로 권한 관련 시나리오는 `permissions: all: unset` 플로우로 별도 확인.

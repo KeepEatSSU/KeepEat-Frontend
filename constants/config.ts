@@ -26,6 +26,10 @@ export const AUTH_ENDPOINTS = {
   signup: "/api/users/signup",
   refresh: "/api/users/refresh",
   oauthExchange: "/api/users/oauth2/exchange",
+  // Sign in with Apple — 제안 계약(docs/decisions/2026-09-21-sign-in-with-apple.md
+  // §2). 백엔드 회신 전이며, 경로가 바뀌면 여기와 services/api.ts loginWithApple
+  // 만 고친다.
+  oauthApple: "/api/users/oauth2/apple",
   logout: "/api/users/logout",
   logoutAll: "/api/users/logout-all",
   emailSend: "/api/users/send",
@@ -48,6 +52,25 @@ function optionalHttpsUrl(value: string | undefined): string | null {
 export const LEGAL_URLS = {
   privacyPolicy: optionalHttpsUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL),
   termsOfService: optionalHttpsUrl(process.env.EXPO_PUBLIC_TERMS_URL),
+} as const;
+
+// ─── Feature flags ───────────────────────────────────────────────────────────
+// EXPO_PUBLIC_* 값은 번들 시점에 인라인된다. 미설정이면 전부 off — 플래그가
+// 꺼진 빌드는 해당 기능의 UI 와 동작이 도입 전과 동일해야 한다.
+/** "1" 또는 "true"(대소문자·공백 무시)만 on. 그 밖의 값과 미설정은 off. */
+export function isFeatureFlagEnabled(value: string | undefined): boolean {
+  const normalized = value?.trim().toLowerCase();
+  return normalized === "1" || normalized === "true";
+}
+
+export const FEATURE_FLAGS = {
+  /**
+   * iOS Sign in with Apple 버튼 노출. 백엔드 계약(POST /api/users/oauth2/apple)
+   * 이 확정·배포되기 전까지 기본 off. 켜도 iOS 이고 기기가 Apple 로그인을
+   * 지원할 때만 렌더된다(services/appleAuth.ts isAppleLoginAvailable).
+   * Android 에는 어떤 값이든 노출되지 않는다.
+   */
+  appleSignIn: isFeatureFlagEnabled(process.env.EXPO_PUBLIC_APPLE_SIGN_IN),
 } as const;
 
 // ─── Dev-only auth bypass ────────────────────────────────────────────────────

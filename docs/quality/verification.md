@@ -32,6 +32,7 @@ npm run verify
 | 파일 | 범위 |
 | --- | --- |
 | `api-auth.test.mjs`, `auth-session.test.mjs` | 인증 API helper, refresh coordinator(일시적 실패/확정적 거절 분기), logout reason, `getErrorMessage` 매핑 |
+| `apple-auth.test.mjs`, `apple-auth-flag-off.test.mjs` | Sign in with Apple(`services/appleAuth.ts`, `loginWithApple`, `utils/authProvider.ts`). 앞 파일은 `EXPO_PUBLIC_APPLE_SIGN_IN=1`을 켠 프로세스(시트 취소 → null, 자격 증명 누락 → throw, Apple 에는 SHA-256 nonce·서버에는 raw nonce, 이름·이메일은 있을 때만, 동시 호출 promise 공유, 이 엔드포인트 401 은 refresh·강제 로그아웃 없음, dev 로그 마스킹, provider 판정), 뒤 파일은 플래그 미설정 프로세스(노출 조건 false, 네이티브 미조회). 플래그는 `constants/config.ts`가 import 시점에 읽으므로 두 파일이 앱 모듈을 동적 import 한다. 스텁: `stubs/expo-apple-authentication.mjs`, `stubs/expo-crypto.mjs`(node:crypto) |
 | `signup-password-policy.test.mjs`, `password-reset.test.mjs` | 비밀번호 정책, 비밀번호 재설정 API |
 | `push-token-registration.test.mjs`, `notification-setting.test.mjs`, `notification-routing.test.mjs` | push token 등록/해제, 알림 설정, 알림 타입별 라우팅 |
 | `recipe-result-poller.test.mjs`, `recipe-servings.test.mjs` | AI 결과 poller, 인분 스케일링 `formatAmount` |

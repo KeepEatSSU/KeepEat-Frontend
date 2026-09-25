@@ -18,7 +18,8 @@
   - 확정적 거절(408/429를 제외한 4xx, 저장된 refresh token 없음, 응답 파싱 실패, 토큰 저장 실패): token clear 후 `authEvents.emitLogout("expired")`.
   - 일시적 실패(응답 없음, 타임아웃, 5xx, 408/429): 토큰을 유지하고 logout event도 내지 않는다. refresh를 기다리던 요청만 그 에러로 reject된다.
   - 실측: 무효 refresh token(무작위 문자열·위조 JWT·회전으로 폐기된 값·로그아웃으로 폐기된 값)은 모두 401 + `code: "INVALID_TOKEN"`, body 누락은 400 `INVALID_INPUT`. 어떤 무효 케이스에서도 5xx 는 관찰되지 않았다. 회전은 `sid` 를 유지하고 옛 refresh token 만 개별 거절하며(패밀리 폐기 없음), 회전 전 access token 은 자기 exp 까지 계속 유효하다. 서명은 유효하나 exp 만 지난 refresh token 은 세션 내 재현 불가라 미확인.
-- refresh 제외 경로: login, signup, refresh, OAuth code 교환, 이메일 인증 send/verify, `/api/users/password/` prefix, `/oauth2/`, `/login/oauth2/`. logout/logout-all 은 의도적으로 제외하지 않는다(아래 `logout` 행).
+- refresh 제외 경로: login, signup, refresh, OAuth code 교환, Apple 로그인(`/api/users/oauth2/apple`, 정확 일치), 이메일 인증 send/verify, `/api/users/password/` prefix, `/oauth2/`, `/login/oauth2/`. logout/logout-all 은 의도적으로 제외하지 않는다(아래 `logout` 행).
+- 요청 로그 마스킹(dev 전용)에 `identityToken`/`authorizationCode`/`nonce`(요청·응답)와 `email`/`fullName`/`givenName`/`familyName`(요청)이 추가됐다. 마스킹은 소문자 정확 일치다.
 - multipart `FormData` 요청은 request interceptor가 `Content-Type`을 `multipart/form-data`로 덮어쓴다(기본 `application/json`이 그대로 나가지 않게). boundary는 React Native 네이티브 네트워킹이 붙인다.
 
 모든 요청이 이 공용 인스턴스를 거친다. OCR 업로드도 같다(전용 timeout과 취소만 다르다 — 아래 "OCR API").
@@ -68,14 +69,15 @@ transport 단계 문구가 호출부 fallback보다 우선한다. 5xx에 전용 
 | `sendEmailCode` | `POST /api/users/send` | `{ email }` | 성공/실패만 사용 |
 | `verifyEmailCode` | `POST /api/users/verify` | `{ email, code }` | 성공/실패만 사용 |
 | `exchangeOAuthCode` | `POST /api/users/oauth2/exchange` | `{ code }` | Google OAuth callback의 일회용 code를 `{ accessToken, refreshToken }`으로 교환. refresh 제외 경로 |
+| `loginWithApple` | `POST /api/users/oauth2/apple` | `{ identityToken, authorizationCode, nonce, fullName?: { givenName?, familyName? }, email? }` | **제안, 미확정** — `docs/decisions/2026-09-21-sign-in-with-apple.md` §2 의 프론트 제안대로 구현했고 백엔드 회신 전이다(경로·필드·에러 code 모두 바뀔 수 있다. 바뀌면 이 함수와 `services/appleAuth.ts`만 수정). 응답은 `{ accessToken, refreshToken }`을 `parseAuthTokens`로 검증. 공개 엔드포인트·refresh 제외 경로(여기서의 401 은 Apple 토큰 검증 실패). `fullName`/`email`은 Apple 이 최초 동의 때 1회만 주므로 있을 때만 보낸다. 기능 플래그 `EXPO_PUBLIC_APPLE_SIGN_IN`이 꺼진 빌드에서는 호출 경로가 노출되지 않는다 |
 | `findPassword` | `POST /api/users/password/find` | `{ email }` | plain string. 429 + `Retry-After`는 `getRetryAfterSeconds`로 읽는다(429 body 형식은 위 "에러 body 형식" 참고) |
 | `verifyPasswordResetCode` | `POST /api/users/password/find/verify` | `{ email, code }` | `{ resetToken, expiresInSeconds }`. resetToken은 화면 메모리에만 둔다 |
 | `resetPassword` | `POST /api/users/password/reset` | `{ resetToken, newPassword }` | 204 No Content |
 | `signUp` | `POST /api/users/signup` | `{ nickname, email, password }` | 성공/실패만 사용. 실측: 검증 순서는 bean validation(400 `INVALID_INPUT`) → rate limit(429, 검증 통과 요청 기준 이메일당 5회/60분 + `Retry-After`) → 이메일 인증 상태(400 `BAD_REQUEST` "이메일 인증을 진행해 주세요.", 가입 여부와 무관하게 동일) → 중복 검사(미관찰). 비밀번호 규칙은 `utils/passwordPolicy.ts`와 일치(8~15자, 영문·숫자·특수문자 필수, 화이트리스트). 닉네임은 NotBlank + 50자 이하("닉네임은 50자 이하여야 합니다."). 중복 이메일의 code 는 백엔드 회신 필요 |
-| `getMyInfo` | `GET /api/users/me` | 없음 | `UserInfo`. 실측 필드는 정확히 `[email, id, isNotificationEnabled, nickname, provider, role]`, LOCAL 계정의 `provider` 는 `"LOCAL"`(대문자), `role` 은 `"ROLE_USER"`. Google/Apple 계정의 `provider` 표기는 미확인(프론트의 `toLowerCase` 비교 유지) |
+| `getMyInfo` | `GET /api/users/me` | 없음 | `UserInfo`. 실측 필드는 정확히 `[email, id, isNotificationEnabled, nickname, provider, role]`, LOCAL 계정의 `provider` 는 `"LOCAL"`(대문자), `role` 은 `"ROLE_USER"`. Google/Apple 계정의 `provider` 표기는 미확인 — 타입은 `"LOCAL" \| "google" \| "apple"`(apple 은 제안값)이고 판정은 `utils/authProvider.ts`의 소문자 정규화 비교 |
 | `changePassword` | `PATCH /api/users/me/password` | `{ currentPassword, newPassword }` | 204 No Content. 서버가 응답 전에 전 세션·푸시 토큰을 폐기하므로 호출부가 `endLocalSession()`으로 로컬 세션도 정리해야 한다 |
 | `updateNotificationSetting` | `PATCH /api/users/me/notification-setting` | `{ enabled }` | plain string. 토글이 아니라 최종 값을 보내므로 멱등 |
-| `deleteAccount` | `DELETE /api/users/me` | LOCAL `{ password }`, Google body 없음 | token clear, `emitLogout("silent")` |
+| `deleteAccount` | `DELETE /api/users/me` | LOCAL `{ password }`, 소셜(Google/Apple) body 없음 | token clear, `emitLogout("silent")`. Apple 토큰 revoke 는 서버 몫(ADR R1 가정). R2(탈퇴 시 재인증)로 정해지면 body `{ authorizationCode }` 확장이 필요하다 — 미구현 |
 | `logout` | `POST /api/users/logout` | `{ refreshToken, deviceToken }` | 실패해도 local cleanup(`AuthContext` 소유). 실측: **유효한 access token 이 필수**다. Authorization 없이/만료된 access token 으로 보내면 보안 필터가 401 로 끝내고 서버 세션(refresh 14일)과 기기 푸시 토큰이 그대로 남는다. 인증된 logout 은 body 의 `refreshToken` 이 이미 회전 폐기된 값이어도 200(plain 문자열 "로그아웃되었습니다.")이고 `sid` 전체를 즉시 폐기한다(exp 전 access token 도 즉시 401). `deviceToken` 을 실제로 지우는지는 조회 API 가 없어 미확인. 이 경로는 refresh 제외 목록에 없으므로 access token 만료로 401 이 오면 공용 인터셉터가 refresh 후 같은 body 로 1회 재시도한다(회전 전 `refreshToken` 이어도 서버는 access token 의 `sid` 기준으로 세션을 폐기). refresh 가 확정 거절되면 로컬만 정리하고, `AuthContext` 는 logout 진행 중에는 만료 안내를 켜지 않는다 |
 | `logoutAll` | `POST /api/users/logout-all` | 없음 | 모든 세션 무효화. 실패하면 세션 유지 |
 
@@ -169,5 +171,6 @@ Push를 탭했을 때 `markNotificationRead`만 호출한다. ID가 없는 구�
 - `updateNotificationSetting`이 현재 UI에서 직접 사용되지 않는 이유와 향후 정책.
 - OCR 이미지 크기 제한·서버 리사이즈·최대 처리 시간(표본 1건 6.35초뿐).
 - 가입 중복 이메일의 status/code(이메일 인증 뒤에야 검사되어 미관찰), Google/Apple 계정의 `provider` 표기.
+- Sign in with Apple 계약 전체(`loginWithApple` 행): 경로, 요청 필드(특히 `nonce` 방식과 `email` 필드 유지 여부), 에러 code(`INVALID_APPLE_TOKEN` 등), 같은 이메일 계정 병합 정책(409), revoke 방식(R1/R2). 백엔드 회신 후 이 표와 `services/api.ts`·`services/appleAuth.ts`를 함께 고친다.
 - DTO nullable 최신화: user-ingredient 는 실측 반영(위 표). 레시피·알림 DTO 의 nullable 은 표본 범위에서만 확인.
 - 서버가 발송하는 푸시 payload(`channelId`, 발송 조건·중복 방지)는 REST 로 관찰 불가 — 실기기 수신 확인 또는 백엔드 회신 필요.

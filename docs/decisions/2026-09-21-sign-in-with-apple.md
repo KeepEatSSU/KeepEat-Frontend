@@ -5,12 +5,28 @@
 
 ## 상태
 
-제안됨.
+구현됨(기능 플래그 off, 백엔드 대기). 2026-09-25.
 
 - 프론트 방향("iOS 동시 출시 + Apple 로그인 구현")은 사용자 결정으로 확정됐다.
-- **백엔드 계약(3장)은 전부 제안이며 확정이 아니다.** 백엔드 저장소는 이 저장소에서
+- **백엔드 계약(2장)은 전부 제안이며 확정이 아니다.** 백엔드 저장소는 이 저장소에서
   접근할 수 없어, 백엔드 동작에 대한 서술은 프론트 코드에 남은 흔적으로 추정한 것이다.
   백엔드 담당자 회신 후 계약을 고치고 상태를 "채택됨"으로 바꾼다.
+- 3장의 프론트 구현 계획 1~10 은 제안 계약대로 구현돼 있다(`services/appleAuth.ts`,
+  `services/api.ts` `loginWithApple`, `utils/authProvider.ts`, `app/login.tsx`,
+  `app/(tabs)/mypage.tsx`, `app.json`, node 하네스 `scripts/test/apple-auth*.test.mjs`).
+  노출은 `EXPO_PUBLIC_APPLE_SIGN_IN`("1"/"true")이 켜진 빌드의 iOS 에서만이며 기본 off 다
+  (`docs/frontend/environment-configuration.md` "기능 플래그"). 계약이 바뀌면
+  `services/appleAuth.ts`의 `buildAppleLoginPayload`와 `services/api.ts`의
+  `loginWithApple`/`AppleLoginPayload`만 고친다.
+- 구현하지 않은 것(결정 대기): 탈퇴 R2 경로(`deleteAccount`의 `authorizationCode`),
+  탈퇴 모달의 Apple revoke 안내 문구, 최초 동의 때 받은 `fullName`의 SecureStore 임시
+  보관(3-5 선택 항목).
+- 설치 시 확인한 사실: `expo-apple-authentication 8.0.8`은 `requireOptionalNativeModule`
+  (import 안전), 취소 code 는 `ERR_REQUEST_CANCELED`; `expo-crypto 15.0.9`는
+  `requireNativeModule`이라 import 시점에 throw → iOS 경로 안 동적 import 로 격리;
+  config plugin 은 entitlement `com.apple.developer.applesignin: ["Default"]`를 넣고
+  `@expo/prebuild-config`의 legacy plugin 은 패키지 설치만으로도 같은 entitlement 를 넣는다;
+  `APP_ENV=demo npx expo config --type introspect`의 Android modResults 는 변경 전과 동일.
 
 ## 배경
 

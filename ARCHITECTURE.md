@@ -24,7 +24,7 @@
 | `context/` | 앱 전역 상태. 인증, 알림, 식재료 마스터, AI 레시피 추천 컨텍스트가 있다. |
 | `services/` | API 클라이언트와 도메인별 서비스 래퍼. DTO 매핑도 대부분 여기서 처리한다. |
 | `constants/` | 런타임 설정(`config.ts`: API URL, `LEGAL_URLS`), 도메인 타입, 디자인 토큰, 필터, 식재료 마스터 seed, OCR 로딩 팁(`ocrTips.ts`). |
-| `utils/` | 날짜 유틸, 알림 라우팅, 레시피 인분 계산, AI 결과 poller, 등록 검증 규칙, 비밀번호 정책, 제출 가드, 외부 링크 열기(`openExternalUrl.ts`) 등 헬퍼. |
+| `utils/` | 날짜 유틸, 알림 라우팅, 레시피 인분 계산, AI 결과 poller, 등록 검증 규칙, 비밀번호 정책, 제출 가드, 외부 링크 열기(`openExternalUrl.ts`), 계정 provider 판정/표시(`authProvider.ts`) 등 헬퍼. |
 | `hooks/` | 공용 커스텀 훅. 현재 `useSheetGesture.ts`가 있다. |
 | `mocks/` | `mocks/devAuth.ts`만 남아 있다. dev 전용 인증 우회 fixture이며 `__DEV__ && DEV_BYPASS_AUTH` 이중 게이트로만 쓰인다. |
 | `scripts/` | `start-variant.mjs`(Metro variant 실행), `verify.sh`, `test/`(`node:test` 회귀 테스트 하네스). |
@@ -102,7 +102,7 @@ Redux, Zustand, React Query 같은 외부 상태 관리 도구는 현재 사용�
 
 공용 설정:
 
-- `constants/config.ts`: `API_BASE_URL`, `API_TIMEOUT_MS`, 인증 엔드포인트, `DEV_BYPASS_AUTH`, `LEGAL_URLS`(약관/개인정보처리방침 URL, https가 아니면 `null`).
+- `constants/config.ts`: `API_BASE_URL`, `API_TIMEOUT_MS`, 인증 엔드포인트, `DEV_BYPASS_AUTH`, `LEGAL_URLS`(약관/개인정보처리방침 URL, https가 아니면 `null`), `FEATURE_FLAGS`(`EXPO_PUBLIC_*` 기반 기능 플래그 — 현재 `appleSignIn`, 기본 off).
 - `app.config.ts`: `APP_ENV=local|demo|prod`에 따라 demo/production 앱 식별자, scheme, EAS Update runtime을 구성한다. 릴리스 번들에서 `EXPO_PUBLIC_API_URL`과 prod의 약관 URL이 없으면 config 평가 단계에서 실패시킨다.
 - 환경별 실행 명령과 API/OAuth/EAS 매핑은 `docs/frontend/environment-configuration.md`를 따른다.
 - `services/tokenStorage.ts`: access/refresh token을 `expo-secure-store`에 저장.
@@ -118,6 +118,7 @@ Redux, Zustand, React Query 같은 외부 상태 관리 도구는 현재 사용�
 - `services/notifications.ts`: 알림 목록, 읽음, 삭제, push token 등록/삭제, unread count.
 - `services/pushNotifications.ts`: Expo push token 발급과 서버 동기화 래퍼.
 - `services/googleAuth.ts`: 백엔드 Google OAuth 세션 시작, deep link의 일회용 `code` 추출, `exchangeOAuthCode()`로 토큰 교환.
+- `services/appleAuth.ts`: iOS Sign in with Apple. 기능 플래그(`FEATURE_FLAGS.appleSignIn`) + iOS + 기기 지원일 때만 노출(`isAppleLoginAvailable()`), 시스템 시트 → nonce(SHA-256) → `loginWithApple()`로 토큰 교환. 백엔드 계약은 제안 상태(`docs/decisions/2026-09-21-sign-in-with-apple.md`). `expo-crypto`는 이 경로 안에서만 동적 import 한다.
 - `services/recentIngredients.ts`: 식재료 선택기 최근 검색 AsyncStorage 캐시. 세션 종료 시 `AuthContext.clearLocalSession`이 비운다.
 
 ## UI와 디자인 시스템

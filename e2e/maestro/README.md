@@ -206,6 +206,7 @@ bash e2e/maestro/run.sh flows-destructive/logout.yaml
 | testID | 위치 |
 | --- | --- |
 | `login.email.input` / `login.password.input` / `login.submit-button` / `login.find-password-link` | `app/login.tsx` |
+| `login.apple-button` (iOS 전용 — 플래그 `EXPO_PUBLIC_APPLE_SIGN_IN` on 일 때만 렌더. 이 suite 의 Android 번들에는 없다) | `app/login.tsx` |
 | `find-password.back-button` / `find-password.email.input` / `find-password.submit-button` | `app/find-password.tsx` |
 | `home.ingredient-list` / `home.empty-state` | `app/(tabs)/index.tsx` |
 | `header.notification-bell` | `components/NotificationBell.tsx` |

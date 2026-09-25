@@ -28,6 +28,9 @@ EXPO_PUBLIC_API_URL_DEMO=<demo-api-url>
 `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL`(https)도 넣는다. 선택
 값이며 동작은 아래 "약관·개인정보처리방침 URL"을 따른다.
 
+iOS 에서 Apple 로그인 버튼을 보려면 `EXPO_PUBLIC_APPLE_SIGN_IN=1`도 넣는다(아래
+"기능 플래그"). 기본은 미설정(off)이다.
+
 - iOS Simulator 로컬 API: 일반적으로 `http://localhost:8080`
 - Android Emulator 로컬 API: 일반적으로 `http://10.0.2.2:8080`
 - 두 emulator에서 같은 `localhost`를 쓰려면 Android에
@@ -178,6 +181,18 @@ npm run update:prod -- --message "변경 요약"
   prod로 해석되어 https 검사와 prod runtimeVersion이 적용된다(확인 필요). `npm run update:*`
   스크립트는 셸에서 `APP_ENV`를 직접 지정한다.
 
+## 기능 플래그
+
+`constants/config.ts`의 `FEATURE_FLAGS`. 값은 `EXPO_PUBLIC_*` 라 번들 시점에 인라인되며,
+`"1"` 또는 `"true"`(공백·대소문자 무시)만 on, 그 밖의 값과 미설정은 off 다.
+
+| 변수 | 플래그 | 켜면 | 기본 |
+| --- | --- | --- | --- |
+| `EXPO_PUBLIC_APPLE_SIGN_IN` | `FEATURE_FLAGS.appleSignIn` | iOS 로그인 화면에 Sign in with Apple 버튼을 렌더한다(`services/appleAuth.ts`의 `isAppleLoginAvailable()` — iOS 이고 기기가 지원할 때만). Android 는 어떤 값이든 미노출 | off. 백엔드 계약(`POST /api/users/oauth2/apple`)이 확정·배포되기 전까지 켜지 않는다 |
+
+- 플래그가 꺼진 빌드는 Apple 관련 UI·동작이 도입 전과 같다(`scripts/test/apple-auth-flag-off.test.mjs`가 고정). 켜려면 해당 EAS Environment(`preview`/`production`)에 등록하거나 로컬 `.env`에 넣는다.
+- 플래그는 JS 값이라 OTA 로 바뀌지만, 버튼이 실제로 동작하려면 네이티브 모듈과 entitlement 가 포함된 **새 iOS 바이너리**가 필요하다(아래 표의 `ios.usesAppleSignIn`). 모듈이 없는 기존 빌드에 플래그가 켜진 JS 가 내려가도 `isAvailableAsync()`가 false 라 버튼은 나오지 않고, `expo-crypto`는 iOS 로그인 경로 안에서 동적 import 라 앱이 죽지 않는다.
+
 ## 스토어 제출용 네이티브 설정
 
 아래 값은 `app.json`에 있고 모두 네이티브 설정이다. 바꾸면 새 빌드가 필요하고 OTA로는
@@ -191,6 +206,7 @@ npm run update:prod -- --message "변경 요약"
 | `ios.infoPlist.CFBundleDevelopmentRegion`, `CFBundleLocalizations`, `CFBundleAllowMixedLocalizations` | `ko`, `["ko"]`, `true` | 한국어 앱으로 선언해 카메라/사진 선택기 같은 시스템 UI와 App Store 지원 언어가 한국어로 표시되게 한다 |
 | `ios.infoPlist.ITSAppUsesNonExemptEncryption` | `false` | HTTPS와 OS 표준 암호화만 쓴다는 전제의 수출 규정 선언이다. 자체 암호화를 도입하면 다시 검토한다 |
 | `expo-secure-store` plugin `faceIDPermission` | `false` | Face ID를 쓰지 않아 기본 영문 `NSFaceIDUsageDescription`을 뺀다. SecureStore에 `requireAuthentication`을 도입하면 iOS에서 크래시하므로 그때는 한국어 목적 문구로 되돌린다 |
+| `ios.usesAppleSignIn` + plugin `expo-apple-authentication` | `true` | Sign in with Apple entitlement(`com.apple.developer.applesignin: ["Default"]`)를 넣는다. `app.config.ts`는 `...config.ios`와 문자열 plugin 을 그대로 통과시켜 local/demo/prod 모두 적용된다(`npx expo config --type public`으로 세 환경 확인). Android 매니페스트/Gradle 에는 영향이 없다(`APP_ENV=demo npx expo config --type introspect`의 android modResults 가 변경 전과 동일). 참고: `@expo/prebuild-config`의 legacy plugin 은 패키지가 설치돼 있으면 명시 없이도 같은 entitlement 를 넣는다 — 명시는 의도를 남기기 위한 것. **entitlement 추가로 기존 iOS provisioning profile 이 무효가 되므로** 다음 `eas build -p ios`(development 포함)에서 profile 재생성이 필요하고, OTA 로는 반영되지 않는다. Apple Developer 콘솔의 App ID capability 도 사람이 켜야 한다(ADR §4) |
 | `android.allowBackup` | `false` | OS 자동 백업(Android Auto Backup)에서 앱 데이터를 뺀다. 네이티브 변경이라 새 빌드가 필요하다 |
 | `android.blockedPermissions` | `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` | 쓰지 않는 템플릿/라이브러리 권한을 release manifest에서 뺀다. `SYSTEM_ALERT_WINDOW`는 디버그 빌드의 Performance Monitor에만 쓰인다. `READ/WRITE_EXTERNAL_STORAGE`는 Android 9 이하 촬영 경로 회귀 가능성이 있어 그대로 둔다 |
 | `expo-notifications` plugin `icon`, `color` | `./assets/images/notification-icon.png`, `#006D37` | Android 상태바 small icon은 알파 마스크로 그려진다. 아이콘은 `android-icon-foreground.png`의 리프 실루엣을 정사각으로 잘라낸 96x96 흰색+투명 PNG이고, color는 theme primary와 같다 |
@@ -212,6 +228,14 @@ importance HIGH)을 만들어 쓴다. 이 채널은 "있으면 그대로 쓰고 
 
 - `expo-keep-awake`를 직접 의존성으로 등록했다. `expo`의 전이 의존성으로 이미 링크돼
   있던 모듈이라 새 네이티브 모듈이 추가된 것은 아니다. 사용처는 `app/cooking-step.tsx`다.
+- `expo-apple-authentication ~8.0.8`(iOS 전용 네이티브 모듈, `platforms: ["apple"]`)과
+  `expo-crypto ~15.0.9`(iOS/Android)를 `npx expo install`로 추가했다. 둘 다 이전에는
+  전이 의존성으로도 없었으므로 **새 네이티브 모듈**이다 — dev client 를 포함한 모든
+  iOS 빌드와, expo-crypto 가 autolink 되는 Android 빌드도 다시 만들어야 한다.
+  runtimeVersion 이 `version` 기반(`1.0.0-demo`)이라 새 JS 를 demo 채널에 update 하면
+  모듈이 없는 기존 demo 빌드에도 내려간다. 그 경우에도 앱은 죽지 않는다(플래그 off
+  이고, `expo-apple-authentication`은 import 안전, `expo-crypto`는 동적 import). 사용처는
+  `services/appleAuth.ts`, `app/login.tsx`.
 - 사용처가 없던 `@react-native-community/datetimepicker`(config plugin 포함),
   `expo-device`, `expo-symbols`를 제거했다. 날짜 선택은 `react-native-calendars` 기반
   `components/ExpandableDatePicker.tsx`가 담당한다.

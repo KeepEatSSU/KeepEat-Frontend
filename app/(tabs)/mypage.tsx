@@ -26,6 +26,13 @@ import {
 import { ensurePushTokenRegistered } from "@/services/pushNotifications";
 import { createSubmitGuard } from "@/utils/submitGuard";
 import { openExternalUrl } from "@/utils/openExternalUrl";
+import {
+  getAccountDisplayName,
+  getAccountEmailDisplay,
+  getAuthProviderDisplay,
+  getAuthProviderKind,
+  isSocialProvider,
+} from "@/utils/authProvider";
 import { LEGAL_URLS } from "@/constants/config";
 import {
   Colors,
@@ -74,8 +81,9 @@ export default function MyPageScreen() {
   const [notifSubmitting, setNotifSubmitting] = useState(false);
   const [notifPending, setNotifPending] = useState<boolean | null>(null);
 
-  // 탈퇴 흐름 — LOCAL은 비번 모달, GOOGLE은 단순 확인 모달.
-  const [googleConfirmVisible, setGoogleConfirmVisible] = useState(false);
+  // 탈퇴 흐름 — LOCAL은 비번 모달, 소셜(Google/Apple)은 단순 확인 모달.
+  // Apple 토큰 revoke 는 서버 몫이라(ADR R1 기준) 클라이언트 요청은 Google 과 같다.
+  const [socialConfirmVisible, setSocialConfirmVisible] = useState(false);
   const [passwordModalVisible, setPasswordModalVisible] = useState(false);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const deleteSubmittingRef = useRef(false);
@@ -111,22 +119,23 @@ export default function MyPageScreen() {
     }, []),
   );
 
-  // Backend mixes casing ("LOCAL" / "google") — normalize for comparison.
-  // 판정은 부정형("local이 아니면 소셜")이다. 백엔드도 전부
-  // `"LOCAL".equals(provider)` 기준으로 갈라내고, 긍정형("google이면")은 새
-  // 소셜 provider가 붙는 순간 비밀번호 메뉴가 새어나온다. provider를 모를 때는
-  // 숨겨지는 쪽이 안전하다.
-  // NOTE: 아래 provider 표시 텍스트는 아직 소셜 = Google 하나를 가정한다.
-  const isSocialAccount = (user?.provider ?? "").toLowerCase() !== "local";
+  // provider 판정은 utils/authProvider.ts(순수 함수, node 테스트). 소셜 여부는
+  // 부정형("local이 아니면 소셜")이라 모르는 provider 도 비밀번호 메뉴를 숨긴다.
+  // 표시는 local / google / apple / 그 밖의 소셜(중립 표기) 네 갈래.
+  const isSocialAccount = isSocialProvider(user?.provider);
+  const providerDisplay = getAuthProviderDisplay(
+    getAuthProviderKind(user?.provider),
+  );
 
-  // 표시명 폴백 체인:
-  //   1. 서버 nickname (LOCAL 가입자는 signup-profile에서 입력값, 구글은
-  //      백엔드 설정에 따라 displayName 또는 null)
-  //   2. 이메일 local-part (구글 등 nickname이 null/공백인 경우)
-  //   3. 이메일 전체 (드물게 "@" 없는 비표준 입력)
+  // 표시명 폴백(nickname → 이메일 local-part → 이메일 전체)과 이메일 표시.
+  // Apple "이메일 가리기" 릴레이 주소(@privaterelay.appleid.com)는 무작위
+  // 문자열이라 주소 대신 "이메일 비공개"를 보여주고 표시명 폴백에서도 뺀다.
   const email = user?.email ?? "";
-  const emailLocalPart = email.includes("@") ? email.split("@")[0] : email;
-  const displayName = user?.nickname?.trim() || emailLocalPart;
+  const emailDisplay = getAccountEmailDisplay(email);
+  const displayName = getAccountDisplayName({
+    nickname: user?.nickname,
+    email,
+  });
 
   const openOsSettings = () => {
     Linking.openSettings().catch(() => {
@@ -254,7 +263,7 @@ export default function MyPageScreen() {
 
   const handleDeleteAccountStart = () => {
     if (isSocialAccount) {
-      setGoogleConfirmVisible(true);
+      setSocialConfirmVisible(true);
     } else {
       setDeleteError("");
       setPasswordModalVisible(true);
@@ -267,17 +276,17 @@ export default function MyPageScreen() {
     showTopToast({ message: "탈퇴가 완료되었어요", variant: "success" });
   };
 
-  const handleDeleteGoogleConfirm = async () => {
+  const handleDeleteSocialConfirm = async () => {
     if (deleteSubmittingRef.current) return;
     deleteSubmittingRef.current = true;
     setDeleteSubmitting(true);
     try {
       await deleteAccount();
-      setGoogleConfirmVisible(false);
+      setSocialConfirmVisible(false);
       finishDeleteSuccess();
     } catch (err) {
       // 모달을 먼저 닫는다 — 떠 있는 RN Modal 스크림 뒤로 토스트가 깔린다.
-      setGoogleConfirmVisible(false);
+      setSocialConfirmVisible(false);
       if (!isSessionExpiredError(err)) {
         showTopToast({
           message: getErrorMessage(err, "탈퇴에 실패했어요"),
@@ -337,24 +346,22 @@ export default function MyPageScreen() {
               {displayName}
             </Text>
           )}
-          {email !== "" && (
+          {emailDisplay !== "" && (
             <Text
               style={styles.accountInfo}
               numberOfLines={1}
               testID="mypage.email.text"
             >
-              {email}
+              {emailDisplay}
             </Text>
           )}
           <View style={styles.providerRow}>
             <Ionicons
-              name={isSocialAccount ? "logo-google" : "mail-outline"}
+              name={providerDisplay.icon}
               size={14}
               color={Colors.onSurfaceVariant}
             />
-            <Text style={styles.providerText}>
-              {isSocialAccount ? "Google 계정" : "이메일 가입"}
-            </Text>
+            <Text style={styles.providerText}>{providerDisplay.label}</Text>
           </View>
         </View>
 
@@ -543,8 +550,10 @@ export default function MyPageScreen() {
         onRequestClose={() => setLogoutAllConfirmVisible(false)}
       />
 
+      {/* 소셜(Google/Apple) 탈퇴 확인. Apple 연결 해제(revoke) 안내 문구는 백엔드
+          revoke 동작이 확인된 뒤에 넣는다 — 지금은 두 provider 문구가 같다. */}
       <ConfirmModal
-        visible={googleConfirmVisible}
+        visible={socialConfirmVisible}
         title="회원 탈퇴"
         subtitle={
           "정말 탈퇴하시겠어요?\n모든 데이터가 삭제되며 복구할 수 없어요."
@@ -552,11 +561,11 @@ export default function MyPageScreen() {
         confirmLabel="탈퇴하기"
         cancelLabel="취소"
         destructive
-        onConfirm={handleDeleteGoogleConfirm}
-        onCancel={() => setGoogleConfirmVisible(false)}
+        onConfirm={handleDeleteSocialConfirm}
+        onCancel={() => setSocialConfirmVisible(false)}
         // 탈퇴 요청 중에는 버튼·뒤로가기 모두 잠긴다(ConfirmModal이 처리) —
         // "취소했는데 계정이 삭제되는" 경로를 막는다.
-        onRequestClose={() => setGoogleConfirmVisible(false)}
+        onRequestClose={() => setSocialConfirmVisible(false)}
         confirmLoading={deleteSubmitting}
       />
 

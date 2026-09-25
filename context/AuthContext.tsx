@@ -382,7 +382,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(MOCK_USER);
         return;
       }
-      // Tokens already obtained externally (e.g. Google OAuth code exchange).
+      // Tokens already obtained externally (Google OAuth code exchange, Apple
+      // identityToken 교환 — services/googleAuth.ts, services/appleAuth.ts).
       // Mirror the post-login flow of `login()`: persist → fetch /me → setUser.
       await tokenStorage.setTokens(accessToken, refreshToken);
       const me = await getMyInfo();

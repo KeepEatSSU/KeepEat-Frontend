@@ -11,12 +11,14 @@ import {
 } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "@/services/api";
+import { isAppleLoginAvailable, startAppleLogin } from "@/services/appleAuth";
 import { startGoogleLogin } from "@/services/googleAuth";
 import { useToast } from "@/components/Toast";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import { Ionicons } from "@expo/vector-icons";
+import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -36,11 +38,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const TERMS_URL = LEGAL_URLS.termsOfService;
 const PRIVACY_URL = LEGAL_URLS.privacyPolicy;
 
+// Apple 버튼 높이 하한. HIG: Apple 버튼은 다른 로그인 버튼보다 작으면 안 된다.
+// 실제 높이는 아래에서 Google 버튼을 onLayout 으로 재서 그 이상으로 맞춘다
+// (Google 버튼은 padding + 폰트 줄높이라 기기·폰트에 따라 1~2pt 흔들린다).
+const APPLE_BUTTON_MIN_HEIGHT = 52;
+
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<TextInput>(null);
   const googleSubmittingRef = useRef(false);
+  const appleSubmittingRef = useRef(false);
   // 약관 링크 연타 가드 — 인앱 브라우저가 뜨는 중의 두 번째 탭을 버린다.
   const legalOpeningRef = useRef(false);
   const { login, loginWithTokens } = useAuth();
@@ -52,6 +60,22 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  // Sign in with Apple — 기능 플래그(EXPO_PUBLIC_APPLE_SIGN_IN) + iOS + 기기 지원일
+  // 때만 true(services/appleAuth.ts). 플래그가 꺼진 빌드와 Android 에서는 항상
+  // false 라 아래 Apple 관련 분기가 하나도 켜지지 않는다.
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [appleSubmitting, setAppleSubmitting] = useState(false);
+  const [googleBtnHeight, setGoogleBtnHeight] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void isAppleLoginAvailable().then((available) => {
+      if (!cancelled) setAppleAvailable(available);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleLogin = async () => {
     Keyboard.dismiss();
@@ -72,7 +96,10 @@ export default function LoginScreen() {
     }
   };
 
-  const canSubmit = email.length > 0 && password.length > 0 && !submitting;
+  // Apple 로그인이 진행 중이면 이메일 로그인도 잠근다(한 수단 진행 중 나머지
+  // 비활성). 플래그 off 빌드에서는 appleSubmitting 이 항상 false 라 기존과 같다.
+  const canSubmit =
+    email.length > 0 && password.length > 0 && !submitting && !appleSubmitting;
 
   const handleGoogleLogin = async () => {
     if (googleSubmittingRef.current) return;
@@ -104,6 +131,53 @@ export default function LoginScreen() {
       setGoogleSubmitting(false);
     }
   };
+
+  const handleAppleLogin = async () => {
+    // appleBlocked(아래)와 같은 조건. 이메일 로그인 진행 중에는 wrapper 의
+    // pointerEvents 로 탭이 막히지만 VoiceOver 활성화 경로까지 같은 조건으로 막는다.
+    if (
+      appleSubmittingRef.current ||
+      googleSubmittingRef.current ||
+      submitting
+    )
+      return;
+    appleSubmittingRef.current = true;
+    setAppleSubmitting(true);
+    setError("");
+    try {
+      const tokens = await startAppleLogin();
+      if (!tokens) {
+        // 시트 취소 — 추가 UI 없이 조용히 끝낸다.
+        return;
+      }
+      // 로그인 직후 이름·이메일을 다시 묻는 화면은 두지 않는다(심사 지적 사항).
+      await loginWithTokens(tokens.accessToken, tokens.refreshToken);
+      router.replace("/(tabs)");
+    } catch (e) {
+      // 4xx 는 서버 message(409 이메일 충돌, 탈퇴 계정 등)를 그대로, 오프라인/
+      // 타임아웃/5xx 는 공용 문구. 자격 증명 누락처럼 axios 에러가 아닌 실패는
+      // 폴백 — 원인을 단정하지 않는 중립 문구로 둔다.
+      showTopToast({
+        message: getErrorMessage(
+          e,
+          "Apple 로그인에 실패했어요. 다시 시도해 주세요",
+        ),
+        variant: "error",
+      });
+    } finally {
+      appleSubmittingRef.current = false;
+      setAppleSubmitting(false);
+    }
+  };
+
+  // 한 로그인 수단이 진행 중이면 나머지 소셜 버튼을 잠근다. Google 쪽은 Apple
+  // 진행 중일 때만 추가로 잠기므로 플래그 off 빌드에서는 기존과 같다.
+  const googleBlocked = googleSubmitting || appleSubmitting;
+  const appleBlocked = appleSubmitting || googleSubmitting || submitting;
+  const appleBtnHeight = Math.max(
+    APPLE_BUTTON_MIN_HEIGHT,
+    Math.ceil(googleBtnHeight),
+  );
 
   const handleOpenLegal = async (url: string) => {
     if (legalOpeningRef.current) return;
@@ -283,22 +357,67 @@ export default function LoginScreen() {
             </Pressable>
           </View>
 
-          {/* Social divider */}
-          <View style={styles.dividerRow}>
+          {/* Social divider — Apple 버튼이 있을 때만 세로 여백을 줄인다. 4.7"
+              (iPhone SE) 에서 Apple 버튼 하단이 첫 화면 밖으로 ~10pt 밀리는 것을
+              레이아웃 수치로 추정해 24pt 를 회수한다(HIG: 스크롤 없이 보이게).
+              플래그 off 빌드에서는 appleAvailable 이 false 라 기존 여백 그대로. */}
+          <View
+            style={[
+              styles.dividerRow,
+              appleAvailable && styles.dividerRowCompact,
+            ]}
+          >
             <View style={styles.dividerLine} />
             <Text style={styles.dividerText}>또는</Text>
             <View style={styles.dividerLine} />
           </View>
 
-          {/* Social — Google */}
+          {/* Social — Apple (iOS, 플래그 on, 기기 지원일 때만) → Google */}
           <View style={styles.socialArea}>
+            {/* Apple 버튼은 HIG 규격을 보장하는 시스템 컴포넌트를 쓴다. style 에
+                backgroundColor/borderRadius 를 주지 않고(가이드라인 위반), 모양은
+                buttonStyle/cornerRadius 로만 정한다. 문구는 시스템 언어로 현지화.
+                Google 버튼 위·같은 높이 이상(HIG: 다른 로그인 버튼보다 작지 않게). */}
+            {appleAvailable && (
+              <View
+                style={[
+                  styles.appleBtnWrap,
+                  appleBlocked && styles.appleBtnBlocked,
+                ]}
+                accessibilityState={{
+                  disabled: appleBlocked,
+                  busy: appleSubmitting,
+                }}
+              >
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={
+                    AppleAuthentication.AppleAuthenticationButtonType.CONTINUE
+                  }
+                  buttonStyle={
+                    AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                  }
+                  cornerRadius={Radius.xl}
+                  style={[styles.appleBtn, { height: appleBtnHeight }]}
+                  onPress={handleAppleLogin}
+                  testID="login.apple-button"
+                />
+              </View>
+            )}
+
             <Pressable
               onPress={handleGoogleLogin}
-              disabled={googleSubmitting}
+              disabled={googleBlocked}
+              // Apple 버튼 높이를 맞추기 위한 측정. Apple 버튼이 없으면 붙이지
+              // 않아 플래그 off 빌드에서는 렌더 경로가 기존과 같다.
+              onLayout={
+                appleAvailable
+                  ? (e) => setGoogleBtnHeight(e.nativeEvent.layout.height)
+                  : undefined
+              }
               style={({ pressed }) => [
                 styles.googleBtn,
-                googleSubmitting && styles.googleBtnDisabled,
-                !googleSubmitting &&
+                googleBlocked && styles.googleBtnDisabled,
+                !googleBlocked &&
                   pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
               ]}
             >
@@ -317,9 +436,9 @@ export default function LoginScreen() {
               )}
             </Pressable>
 
-            {/* Google 최초 로그인은 서버에서 계정이 자동 생성되므로 이 고지가
-                동의 경로다. URL이 둘 다 없으면(local/demo) 링크 없는 고지가
-                남지 않도록 문구째 숨긴다. */}
+            {/* 소셜(Google/Apple) 최초 로그인은 서버에서 계정이 자동 생성되므로
+                이 고지가 동의 경로다. URL이 둘 다 없으면(local/demo) 링크 없는
+                고지가 남지 않도록 문구째 숨긴다. */}
             {(TERMS_URL !== null || PRIVACY_URL !== null) && (
               <View style={styles.legalNotice}>
                 <Text style={styles.legalNoticeText}>
@@ -492,6 +611,10 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.xxl,
     gap: Spacing.md,
   },
+  // Apple 버튼이 렌더될 때만 적용(위 JSX 주석). 32 → 20.
+  dividerRowCompact: {
+    marginVertical: Spacing.lg,
+  },
   dividerLine: {
     flex: 1,
     height: 1,
@@ -507,6 +630,18 @@ const styles = StyleSheet.create({
   socialArea: {
     alignItems: "stretch",
     paddingVertical: Spacing.sm,
+  },
+  // Apple — 네이티브 버튼은 명시적 width/height 가 없으면 그려지지 않는다.
+  // backgroundColor/borderRadius 는 style 로 주지 않는다(위 JSX 주석).
+  appleBtnWrap: {
+    marginBottom: Spacing.md,
+  },
+  appleBtnBlocked: {
+    opacity: 0.6,
+    pointerEvents: "none",
+  },
+  appleBtn: {
+    width: "100%",
   },
   googleBtn: {
     flexDirection: "row",

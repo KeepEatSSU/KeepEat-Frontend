@@ -164,10 +164,21 @@ const SENSITIVE_BODY_KEYS = new Set([
   "devicetoken",
   "resettoken",
   "token",
+  // Sign in with Apple — 마스킹은 소문자 정확 일치라 기존 `token`/`code` 로는
+  // 가려지지 않는다. identityToken 은 JWT, authorizationCode 는 1회용 code,
+  // nonce 는 재전송 방지 값 — 셋 다 로그에 남기지 않는다.
+  "identitytoken",
+  "authorizationcode",
+  "nonce",
 ]);
 const SENSITIVE_REQUEST_BODY_KEYS = new Set([
   ...SENSITIVE_BODY_KEYS,
   "code",
+  // Apple 최초 동의 때 1회만 오는 이름·이메일. 요청 로그에서 가린다.
+  "email",
+  "fullname",
+  "givenname",
+  "familyname",
 ]);
 
 function maskBody(
@@ -311,6 +322,9 @@ const REFRESH_EXCLUDED_PATHS = new Set<string>([
   AUTH_ENDPOINTS.signup,
   AUTH_ENDPOINTS.refresh,
   AUTH_ENDPOINTS.oauthExchange,
+  // 아래 prefix `/oauth2/` 는 경로 시작 일치라 `/api/users/oauth2/apple` 을 잡지
+  // 못한다. 이 엔드포인트의 401 은 "Apple 토큰 검증 실패"이지 세션 만료가 아니다.
+  AUTH_ENDPOINTS.oauthApple,
   AUTH_ENDPOINTS.emailSend,
   AUTH_ENDPOINTS.emailVerify,
 ]);
@@ -526,9 +540,11 @@ export type UserInfo = {
   role: string;
   /**
    * 가입/로그인 경로. 백엔드가 "LOCAL"(이메일) 또는 "google"(소셜)로 보냄.
-   * 대소문자가 일관되지 않으므로 비교 시 항상 `.toLowerCase()` 적용.
+   * "apple" 은 Sign in with Apple 계약 제안값(소문자, google 과 같은 표기)이며
+   * 백엔드 회신 전이다. 대소문자가 일관되지 않으므로 비교 시 항상
+   * `.toLowerCase()` 적용 — 판정은 utils/authProvider.ts 에 모아 둔다.
    */
-  provider: "LOCAL" | "google";
+  provider: "LOCAL" | "google" | "apple";
   /**
    * 서버가 기억하는 전체 푸시 알림 ON/OFF 상태. /me에서 받음.
    * `updateNotificationSetting(enabled)` 성공 시 같은 컬럼이 바뀌므로
@@ -558,6 +574,63 @@ export async function exchangeOAuthCode(
   const tokens = parseAuthTokens(data);
   if (!tokens) {
     throw new Error("The OAuth exchange response did not contain valid tokens.");
+  }
+  return tokens;
+}
+
+/**
+ * Sign in with Apple 요청 body — **제안 계약**(docs/decisions/2026-09-21-sign-in-with-apple.md
+ * §2.2, 백엔드 회신 전). 필드명·필수 여부가 바뀌면 이 타입과 `loginWithApple`,
+ * `services/appleAuth.ts` 의 payload 생성만 고친다.
+ *
+ *   identityToken     Apple 이 서명한 JWT. 서버가 JWKS 로 검증하는 신뢰 원천.
+ *   authorizationCode 1회용(5분). revoke 용 refresh_token 교환에 쓴다.
+ *   nonce             raw 값. 토큰의 nonce claim 은 이 값의 SHA-256 hex.
+ *   fullName / email  Apple 이 최초 동의 때 1회만 준다. 없으면 필드째 생략 —
+ *                     서버는 "없으면 기존 값 유지"여야 한다.
+ */
+export type AppleLoginPayload = {
+  identityToken: string;
+  authorizationCode: string;
+  nonce: string;
+  fullName?: {
+    givenName?: string;
+    familyName?: string;
+  };
+  email?: string;
+};
+
+/**
+ * Apple 시스템 시트에서 받은 자격 증명을 기존 로그인과 같은 토큰 쌍으로 바꾼다.
+ * `exchangeOAuthCode` 와 같은 모양 — public 엔드포인트이며 refresh 제외 경로다
+ * (여기서 401 은 "Apple 토큰 검증 실패"이지 세션 만료가 아니므로 refresh 도
+ * 강제 로그아웃도 일으키지 않는다). 응답은 `parseAuthTokens` 로 검증한다.
+ *
+ * 요청 body 의 identityToken/authorizationCode/nonce/fullName/email 은 이 모듈의
+ * 요청 로그 마스킹 목록이 가린다. 여기서도 값을 로그에 싣지 않는다.
+ */
+export async function loginWithApple(
+  payload: AppleLoginPayload,
+  config?: AxiosRequestConfig,
+): Promise<AuthTokens> {
+  if (
+    !payload.identityToken.trim() ||
+    !payload.authorizationCode.trim() ||
+    !payload.nonce.trim()
+  ) {
+    throw new Error(
+      "Apple login requires identityToken, authorizationCode and nonce.",
+    );
+  }
+
+  const { data } = await api.post<unknown>(
+    AUTH_ENDPOINTS.oauthApple,
+    payload,
+    config,
+  );
+  const tokens = parseAuthTokens(data);
+  if (!tokens) {
+    throw new Error("The Apple login response did not contain valid tokens.");
   }
   return tokens;
 }
@@ -757,8 +830,10 @@ export async function updateNotificationSetting(
 
 /**
  * Permanently deletes the current account.
- *   LOCAL  → body `{ password }` is required so the server can re-verify.
- *   GOOGLE → no body (no client-held credential to confirm with).
+ *   LOCAL         → body `{ password }` is required so the server can re-verify.
+ *   소셜(Google/Apple) → no body (no client-held credential to confirm with).
+ *   Apple 토큰 revoke 는 서버 몫이다(ADR §2.6 R1 기준). R2(탈퇴 시 재인증)로
+ *   정해지면 이 함수의 body 가 `{ authorizationCode }` 를 받도록 확장한다.
  *
  * On success we mirror logout's cleanup: clear tokens, then emit the logout
  * event so AuthContext drops `user` and AuthGate routes to /login. On

@@ -41,7 +41,7 @@
 | 문서 | 목적 | 언제 읽나 |
 | --- | --- | --- |
 | `decisions/README.md` | ADR 작성 위치와 템플릿 | 구조적 결정 또는 정책 변경을 남길 때 |
-| `decisions/2026-09-21-sign-in-with-apple.md` | Sign in with Apple 도입 방식 권고와 백엔드 계약 제안(미확정) | iOS 소셜 로그인, App Store 가이드라인 4.8 대응 작업 |
+| `decisions/2026-09-21-sign-in-with-apple.md` | Sign in with Apple 도입 방식과 백엔드 계약 제안(미확정). 프론트는 제안 계약대로 구현됨 — 기능 플래그 `EXPO_PUBLIC_APPLE_SIGN_IN` 기본 off, 백엔드 대기 | iOS 소셜 로그인, App Store 가이드라인 4.8 대응, 플래그 켜기 전 확인 |
 
 ## Legal
 
@@ -60,4 +60,5 @@
 | `quality/store-submission-checklist.md` | App Store / Google Play 첫 제출 절차 | 스토어 제출 준비 |
 | `quality/prelaunch-open-items.md` | 백엔드 확인 질문, 1.0 known issue, 결정 대기 항목 | 미결 항목을 확인하거나 닫을 때 |
 | `quality/backend-contract-probe-2026-09-24.md` | 데모 백엔드 실측 결과: 질문 id 별 요청·관찰·결론·프론트 영향, 예상 밖 관찰, 정리 상태, 다음 웨이브 입력 | 백엔드 계약을 코드·문서에 반영하기 전, `prelaunch-open-items.md` A절 질문의 실측 여부를 볼 때 |
+| `quality/backend-requests-2026-09-25.md` | 백엔드 팀에 보낼 요청 통합 목록(P0 6건, 실측·Wave 4/5 도출) | 백엔드와 계약·데이터 정리를 협의할 때 |
 | `quality/frontend-audit-2026-07.md`, `quality/notification-feedback-audit-2026-07.md`, `quality/ingredient-entry-unification-audit.md` | 과거 감사 기록. 상태 표기는 작성 시점 기준이다 | 과거 결정의 배경이 필요할 때 |

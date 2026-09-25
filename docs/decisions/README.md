@@ -2,7 +2,11 @@
 
 이 디렉터리는 KeepEat 프론트엔드의 구조적 결정과 되돌리기 어려운 정책 변경을 남기는 곳이다.
 
-현재 기록된 결정 문서는 없다.
+기록된 결정 문서:
+
+| 문서 | 상태 | 요약 |
+| --- | --- | --- |
+| [2026-09-21-sign-in-with-apple.md](./2026-09-21-sign-in-with-apple.md) | 구현됨(플래그 off, 백엔드 대기) | iOS Sign in with Apple 을 네이티브(identityToken) 방식으로 도입. 백엔드 계약은 제안 상태이며 `EXPO_PUBLIC_APPLE_SIGN_IN`으로 노출을 제어한다 |
 
 ## 언제 작성하나
 

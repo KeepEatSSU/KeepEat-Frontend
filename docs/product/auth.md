@@ -13,6 +13,8 @@
 - 인증 전역 상태: `context/AuthContext.tsx`
 - API 클라이언트와 인증 helper: `services/api.ts`
 - Google OAuth: `services/googleAuth.ts`
+- Sign in with Apple(iOS, 기능 플래그): `services/appleAuth.ts`
+- provider 판정/표시(순수 함수): `utils/authProvider.ts`
 - 토큰 저장: `services/tokenStorage.ts`
 - 토큰 파싱/refresh coordinator: `services/authSession.ts`
 - 약관 URL: `constants/config.ts`의 `LEGAL_URLS`, 링크 열기: `utils/openExternalUrl.ts`
@@ -84,7 +86,7 @@
 - refresh 요청이 **일시적으로 실패**하면(응답 없음·타임아웃·5xx·408/429) 토큰을 유지하고 logout event도 내지 않는다. refresh를 기다리던 요청들은 그 에러로 reject되어 각 화면의 에러 상태로 흘러가고, 다음 401에서 refresh를 새로 시도한다. 판별 함수는 `services/api.ts`가 `createAuthRefreshCoordinator`에 `isTransientError`로 주입한다(`services/authSession.ts`는 axios 비의존).
 - `emitLogout(reason)`의 reason은 `"expired"`(서버가 세션을 거절 — 만료 안내 대상) 또는 `"silent"`(탈퇴 완료, 이미 토큰이 없는 상태에서 늦게 도착한 401 — 안내 없음)이다.
 - `AuthContext`는 logout event를 구독해 로컬 세션을 정리하고 `user`를 null로 만든다. reason이 `"expired"`이고 사용자가 직접 끝내는 중(logout/logoutAll/탈퇴 진행 중)이 아닐 때만 `sessionExpiredNotice`를 바로 켠다. logoutAll/탈퇴 진행 중에 온 `"expired"`는 억제하되 기록해 두고(`expiredDuringSessionEndRef`), 그 작업이 실패로 끝날 때 `sessionExpiredNotice`를 켠다 — 두 작업은 실패하면 로그인 상태로 남는 설계라 화면이 "실패"만 보여주는데 실제로는 이미 로그아웃된 상태이기 때문이다. 이벤트가 실제로 왔을 때만 켜지므로 "refresh 성공 후 재시도가 다시 401" 같은 로그아웃 없는 401은 오판하지 않는다. 사용자가 직접 부른 `logout()`은 결과가 같으므로 안내하지 않는다.
-- refresh 제외 경로(401이 와도 refresh하지 않고 원본 에러를 그대로 던짐): login, signup, refresh, OAuth code 교환, 이메일 인증 send/verify, `/api/users/password/` prefix, `/oauth2/`, `/login/oauth2/`. **`/api/users/logout`과 `/api/users/logout-all`은 제외 경로가 아니다** — 아래 "로그아웃과 access token 만료" 참고.
+- refresh 제외 경로(401이 와도 refresh하지 않고 원본 에러를 그대로 던짐): login, signup, refresh, OAuth code 교환, Apple 로그인(`/api/users/oauth2/apple` — 정확 일치 목록. prefix `/oauth2/`는 경로 시작 일치라 이 경로를 잡지 못한다), 이메일 인증 send/verify, `/api/users/password/` prefix, `/oauth2/`, `/login/oauth2/`. **`/api/users/logout`과 `/api/users/logout-all`은 제외 경로가 아니다** — 아래 "로그아웃과 access token 만료" 참고.
 
 실측으로 확인된 refresh 계약(demo 서버, 2026-09-24, [BE-AUTH-1](../quality/backend-contract-probe-2026-09-24.md#be-auth-1); prod는 별도 호스트라 미확인):
 
@@ -133,7 +135,8 @@
 - 비밀번호 찾기 링크는 `/find-password` 화면으로 push한다(아래 "비밀번호 찾기").
 - 구글 로그인은 `startGoogleLogin()` 후 `loginWithTokens()`로 이어진다. 사용자가 취소했거나 이미 처리된 callback이면 `null`이 돌아오고 추가 UI 없이 끝난다.
 - 구글 로그인 실패 문구는 `getErrorMessage(e, "Google 로그인에 실패했어요. 다시 시도해주세요")`다. 오프라인/타임아웃/5xx는 공용 문구, 4xx는 서버 `message`(탈퇴 계정 등) 우선이고, fallback은 원인을 단정하지 않는 중립 문구다.
-- Google 버튼 아래에 "계속하면 이용약관 및 개인정보처리방침에 동의하는 것으로 봐요" 고지와 두 링크가 있다. Google 최초 로그인은 서버에서 계정이 자동 생성되므로 이 고지가 동의 경로다. `LEGAL_URLS` 두 값이 모두 null이면(local/demo 미설정) 링크 없는 고지가 남지 않도록 문구째 숨긴다. 링크는 `openExternalUrl()`로 열고 실패하면 error TopToast를 띄운다.
+- Google 버튼 아래에 "계속하면 이용약관 및 개인정보처리방침에 동의하는 것으로 봐요" 고지와 두 링크가 있다. 소셜(Google/Apple) 최초 로그인은 서버에서 계정이 자동 생성되므로 이 고지가 동의 경로다. `LEGAL_URLS` 두 값이 모두 null이면(local/demo 미설정) 링크 없는 고지가 남지 않도록 문구째 숨긴다. 링크는 `openExternalUrl()`로 열고 실패하면 error TopToast를 띄운다.
+- Apple 로그인(iOS 전용, 기능 플래그)은 아래 "Sign in with Apple" 절. 버튼은 Google 버튼 **위**에 있고, 플래그가 꺼진 빌드와 Android 에서는 렌더되지 않는다. 한 로그인 수단이 진행 중이면 나머지는 잠긴다(Apple 진행 중 → 이메일·Google 잠금, 이메일/Google 진행 중 → Apple 잠금. Google ↔ 이메일 사이는 기존대로 서로 잠그지 않는다).
 
 ## 회원가입
 
@@ -177,7 +180,43 @@
 
 보안상 토큰, code 또는 redirect 전체 URL은 로그로 남기지 않는다.
 
-iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고와 백엔드 계약 제안은 `docs/decisions/2026-09-21-sign-in-with-apple.md`에 있다(미확정).
+## Sign in with Apple
+
+iOS 전용. 클라이언트는 구현돼 있으나 **기능 플래그 기본 off** 이고 **백엔드 계약은 제안 상태**다. 근거와 계약 제안 전문은 `docs/decisions/2026-09-21-sign-in-with-apple.md`(상태: 구현됨 — 플래그 off, 백엔드 대기).
+
+노출 조건(`services/appleAuth.ts`의 `isAppleLoginAvailable()`):
+
+1. `EXPO_PUBLIC_APPLE_SIGN_IN`이 `"1"` 또는 `"true"`(공백·대소문자 무시) → `constants/config.ts`의 `FEATURE_FLAGS.appleSignIn`. 미설정이면 여기서 끝난다(네이티브에 묻지 않는다).
+2. `Platform.OS === "ios"`. Android 는 플래그가 켜져 있어도 false.
+3. `AppleAuthentication.isAvailableAsync()` — 기기/OS 지원 여부. 네이티브 모듈이 없는 빌드(모듈 추가 전 바이너리)에서는 패키지가 false 를 돌려준다.
+
+셋 다 참일 때만 `app/login.tsx`가 `AppleAuthentication.AppleAuthenticationButton`(CONTINUE / BLACK, `cornerRadius = Radius.xl`, 명시적 width/height)을 Google 버튼 위에 렌더한다. 커스텀 버튼을 그리지 않고, `style`에 `backgroundColor`/`borderRadius`를 주지 않는다(HIG·심사 요건). 높이는 Google 버튼을 `onLayout`으로 재서 그 이상(하한 52)으로 맞춘다 — HIG 는 Apple 버튼이 다른 로그인 버튼보다 작지 않기를 요구한다. 문구는 시스템 언어로 현지화된다. Apple 버튼이 렌더될 때는 "또는" 구분선의 세로 여백을 32→20 으로 줄인다(`dividerRowCompact`) — 4.7" iPhone SE 급에서 버튼 하단이 첫 화면 밖으로 약 10pt 밀리는 것을 레이아웃 수치로 추정해 회수한 값이며(HIG: 스크롤 없이 보이게) 실기 확인 항목이다. 플래그 off 빌드는 `appleAvailable`이 false 라 기존 여백 그대로다.
+
+흐름(`startAppleLogin()`):
+
+1. raw nonce(32바이트 hex)를 만들고 SHA-256 hex 로 해시한다. Apple 시트에는 **해시**를 넘긴다(`signInAsync({ requestedScopes: [FULL_NAME, EMAIL], nonce: hashed })`). Apple 은 이 값을 identityToken 의 `nonce` claim 에 넣는다.
+2. 시트 취소(`ERR_REQUEST_CANCELED`)는 `null` — 로그인 화면은 추가 UI 없이 끝낸다. 그 밖의 시트 실패는 throw.
+3. `identityToken`/`authorizationCode`가 비어 있으면 throw(값은 메시지에 싣지 않는다). `fullName`(givenName/familyName 중 있는 것만)·`email`은 **있을 때만** body 에 넣는다 — Apple 은 최초 동의 때 1회만 준다.
+4. `services/api.ts`의 `loginWithApple(payload)`가 `POST /api/users/oauth2/apple`(제안 경로)로 보내고 `parseAuthTokens()`로 `{ accessToken, refreshToken }`을 검증한다. 이후는 Google 과 같이 `AuthContext.loginWithTokens()` → `/me` → `setUser`. **AuthContext 에 새 메서드는 없다.**
+5. 진행 중 호출은 하나의 promise 를 공유한다(`startGoogleLogin`과 같은 패턴).
+
+실패 문구는 `getErrorMessage(e, "Apple 로그인에 실패했어요. 다시 시도해 주세요")` — 4xx 는 서버 `message`(409 이메일 충돌 등)를 그대로 보여준다. Apple 로그인 직후 이름·이메일을 다시 묻는 화면은 두지 않는다.
+
+이 엔드포인트는 refresh 제외 경로다. 여기서 오는 401 은 "Apple 토큰 검증 실패"이지 세션 만료가 아니므로 refresh 도 강제 로그아웃도 일으키지 않는다(`scripts/test/apple-auth.test.mjs` 8절이 고정).
+
+로그: `identityToken`, `authorizationCode`, `nonce`는 요청/응답 로그 마스킹 목록에, `email`/`fullName`/`givenName`/`familyName`은 요청 로그 마스킹 목록에 있다(`services/api.ts`). credential 객체는 어디에도 남기지 않는다.
+
+네이티브: `expo-apple-authentication ~8.0.8`(JS 진입점이 `requireOptionalNativeModule`이라 import 안전), `expo-crypto ~15.0.9`(`requireNativeModule`이라 **import 시점에 throw** → `services/appleAuth.ts`가 iOS 로그인 경로 안에서 동적 `import()`로만 부른다). `app.json`의 `ios.usesAppleSignIn: true`와 plugin `expo-apple-authentication`이 entitlement `com.apple.developer.applesignin`을 넣는다 — 다음 iOS 네이티브 빌드부터 적용되고 OTA 로는 켤 수 없다(`docs/frontend/environment-configuration.md`).
+
+계약 가정(백엔드 회신 후 바뀔 수 있음 — 바뀌면 `services/appleAuth.ts`의 `buildAppleLoginPayload`와 `services/api.ts`의 `loginWithApple`/`AppleLoginPayload`만 고친다):
+
+- 경로 `POST /api/users/oauth2/apple`, 공개 엔드포인트(Authorization 없음).
+- 요청 `{ identityToken, authorizationCode, nonce, fullName?: { givenName?, familyName? }, email? }`. nonce 는 클라이언트 생성 + SHA-256(ADR BQ-4 의 N2).
+- 응답 `{ accessToken, refreshToken }`(기존 로그인과 동일). `/me`의 `provider`는 `"apple"`(소문자).
+- 에러는 `{ status, code, message }`. 401 은 세션 만료가 아니다.
+- 탈퇴는 Google 과 같이 body 없음(ADR R1: revoke 는 서버가 로그인 시 확보한 토큰으로). R2 로 정해지면 `deleteAccount`가 `{ authorizationCode }`를 받도록 확장한다 — 현재 미구현.
+
+테스트: `scripts/test/apple-auth.test.mjs`(플래그 on 프로세스 — 취소/누락/nonce/이름·이메일/동시 호출/401/로그 마스킹/provider 판정), `scripts/test/apple-auth-flag-off.test.mjs`(플래그 미설정 프로세스 — 노출 조건 false, 네이티브 미조회). 시스템 시트 자체는 자동화할 수 없고 실기기에서만 검증한다(ADR "테스트 가능 범위").
 
 ## 비밀번호 찾기
 
@@ -199,17 +238,18 @@ iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고
 
 `app/(tabs)/mypage.tsx`:
 
-- 사용자 표시명은 nickname, 이메일 local-part 순으로 fallback한다.
-- provider가 `google`이면 Google 계정으로 표시한다.
+- 사용자 표시명은 nickname, 이메일 local-part 순으로 fallback한다(`utils/authProvider.ts`의 `getAccountDisplayName`). Apple "이메일 가리기" 릴레이 주소(`@privaterelay.appleid.com`)는 local-part 가 무작위 문자열이라 폴백에서 제외한다 — nickname 이 없으면 이름 줄을 숨긴다.
+- 이메일 줄은 릴레이 주소면 주소 대신 "이메일 비공개"를 보여준다(`getAccountEmailDisplay`). `testID`는 그대로 `mypage.email.text`.
+- provider 표시는 `getAuthProviderKind()` 3분기 + 중립 표기: `local` → "이메일 가입", `google` → "Google 계정", `apple` → "Apple 계정", 그 밖의 값/빈 값 → "소셜 계정". 소셜 여부(`isSocialProvider`)는 부정형("local 이 아니면 소셜")을 유지한다.
 - 알림 행은 서버 설정이 아니라 OS 권한 상태를 반영한다.
 - 설정 카드의 "이용약관" / "개인정보처리방침" 행은 `utils/openExternalUrl.ts`의 `openExternalUrl(LEGAL_URLS.*)`로 인앱 브라우저를 연다. `constants/config.ts`의 `LEGAL_URLS` 값이 null(미설정 또는 https 아님)이면 해당 행을 숨긴다. 열지 못하면 error TopToast를 띄운다. 연타는 submit guard로 막는다.
 - 로그아웃은 `AuthContext.logout()`을 호출한다. 서버 응답을 기다리는 동안 버튼에 스피너를 보여주고, 로그아웃/모든 기기 로그아웃/회원 탈퇴 버튼을 함께 잠근다(중복 호출 자체는 `AuthContext`가 in-flight promise로 합친다).
 - 모든 기기 로그아웃은 확인 모달(`ConfirmModal`, Android 뒤로가기로 닫힘) 후 `AuthContext.logoutAll()`을 호출한다.
-- 탈퇴는 provider에 따라 Google 확인 모달 또는 LOCAL 비밀번호 모달을 사용한다.
-  - Google: `ConfirmModal`에 `confirmLoading`을 연결해 요청 중에는 두 버튼과 Android 뒤로가기가 모두 잠긴다. 실패하면 모달을 먼저 닫고 error TopToast를 띄운다(RN `Modal` 스크림 위로는 TopToast가 올라오지 못한다).
+- 탈퇴는 provider에 따라 소셜(Google/Apple) 확인 모달 또는 LOCAL 비밀번호 모달을 사용한다(상태명 `socialConfirmVisible`, 핸들러 `handleDeleteSocialConfirm`).
+  - 소셜: `ConfirmModal`에 `confirmLoading`을 연결해 요청 중에는 두 버튼과 Android 뒤로가기가 모두 잠긴다. 실패하면 모달을 먼저 닫고 error TopToast를 띄운다(RN `Modal` 스크림 위로는 TopToast가 올라오지 못한다). Apple 계정도 같은 모달·같은 문구다 — "Apple 계정과의 연결도 해제돼요" 같은 revoke 안내는 백엔드 revoke 동작이 확인된 뒤에 넣는다.
   - LOCAL: `components/DeletePasswordModal.tsx`. 실패 문구(비밀번호 오류 등)는 토스트가 아니라 모달 안 입력칸 아래에 inline으로 보여준다. 에러 state는 마이페이지 소유이며 모달을 열 때와 비밀번호 입력이 바뀔 때 비운다. 제출 중에는 취소 버튼과 Android 뒤로가기 모두 모달을 닫지 않는다.
 - 탈퇴 성공 후의 로컬 정리(토큰, 푸시 등록 기록, 최근 검색 캐시)는 `deleteAccount` 성공 시 발생하는 logout event → `clearLocalSession()`이 맡는다. 화면은 성공 토스트만 띄운다.
-- 세션 만료 401(`code` 없는 401 `{ error, message }`)은 실패 표시를 생략한다(`isSessionExpiredError`): 알림 스위치 토스트, 모든 기기 로그아웃 실패 토스트, Google 탈퇴 실패 토스트, LOCAL 탈퇴 모달의 inline 에러. 확정 만료 시 인터셉터가 호출부에 원래 요청의 401을 그대로 돌려주고 `AuthGate`가 `/login` 전환과 만료 안내를 맡기 때문에, 그 위에 서버 401 원문("토큰이 만료되었거나 유효하지 않습니다.")이나 "실패했어요"가 겹치지 않게 한 것이다. 잠금 해제·모달 닫기는 그대로 실행한다. `code`가 있는 401(비밀번호 재확인 실패 등)은 평소처럼 보여준다. 모든 기기 로그아웃이 만료로 끝난 경우 성공 토스트도 띄우지 않는다(실제로는 이 기기만 로컬 로그아웃된 상태).
+- 세션 만료 401(`code` 없는 401 `{ error, message }`)은 실패 표시를 생략한다(`isSessionExpiredError`): 알림 스위치 토스트, 모든 기기 로그아웃 실패 토스트, 소셜 탈퇴 실패 토스트, LOCAL 탈퇴 모달의 inline 에러. 확정 만료 시 인터셉터가 호출부에 원래 요청의 401을 그대로 돌려주고 `AuthGate`가 `/login` 전환과 만료 안내를 맡기 때문에, 그 위에 서버 401 원문("토큰이 만료되었거나 유효하지 않습니다.")이나 "실패했어요"가 겹치지 않게 한 것이다. 잠금 해제·모달 닫기는 그대로 실행한다. `code`가 있는 401(비밀번호 재확인 실패 등)은 평소처럼 보여준다. 모든 기기 로그아웃이 만료로 끝난 경우 성공 토스트도 띄우지 않는다(실제로는 이 기기만 로컬 로그아웃된 상태).
 - LOCAL 탈퇴 모달(`DeletePasswordModal`)의 `KeyboardAvoidingView`는 iOS/Android 모두 `behavior="padding"`이다. edge-to-edge에서는 RN `Modal`의 dialog window에 `ADJUST_RESIZE`가 적용되지 않아(API 30+) 네이티브가 카드를 올려주지 않기 때문인데, KAV `padding`이 Dialog 안에서 실제로 동작하는지는 실기 확인 필요(확인 전 상태).
 
 ### 세션 종료와 push token
@@ -251,7 +291,9 @@ iOS의 Sign in with Apple은 아직 구현되지 않았다. 도입 방식 권고
 - 회원가입 비밀번호 규칙은 실측([BE-AUTH-7](../quality/backend-contract-probe-2026-09-24.md#be-auth-7))으로 서버 `SignUpRequest`와 대조 완료 — 8~15자 + 영문·숫자·특수문자 필수 + 화이트리스트로 `utils/passwordPolicy.ts`의 `PASSWORD_REGEX`와 일치한다(`app/signup-profile.tsx`도 같은 모듈을 쓴다). 닉네임은 서버가 NotBlank + 50자 이하를 강제한다(51자 → 400 `INVALID_INPUT` "닉네임은 50자 이하여야 합니다."). 가입 API에는 이메일당 5회/60분 rate limit(429 `RATE_LIMIT_EXCEEDED` + `Retry-After`)이 있다. 화면 반영 여부는 `app/signup-profile.tsx`를 기준으로 확인한다.
 - 이메일 인증번호 만료 시간과 재전송 제한 정책. 프론트는 서버가 429 + `Retry-After`를 줄 때만 재전송을 잠근다.
 - `SignUpRequest`에 약관 동의 필드(동의 여부·시각·문서 버전)가 있는지. 현재 동의 값은 서버에 남지 않는다(`docs/quality/prelaunch-open-items.md`의 C-2).
-- `UserInfo.provider` casing 정책. 현재 코드는 `LOCAL`/`google` 혼재를 방어한다.
+- `UserInfo.provider` casing 정책. 현재 코드는 `LOCAL`/`google` 혼재를 방어한다. Apple 은 `"apple"`(소문자)을 제안했고 백엔드 회신 전이다(`utils/authProvider.ts`는 소문자 정규화 비교라 표기가 달라도 동작한다).
+- Sign in with Apple 백엔드 계약 전체(ADR BQ-1~13): 경로·요청·응답·에러 code, nonce 방식(N2), revoke 방식(R1/R2), 같은 이메일 계정 병합(409 `message`), `/me` provider 값. 회신 전까지 `EXPO_PUBLIC_APPLE_SIGN_IN`은 켜지 않는다.
+- Apple 릴레이 이메일 + nickname null 인 계정의 마이페이지 이름 줄을 숨기는 현재 처리가 최종인지(대체 문구를 둘지). 백엔드가 `fullName`으로 닉네임을 만들어 주면(BQ-8) 드물어진다.
 - 서버의 알림 설정 API와 현재 마이페이지 OS 권한 중심 UX의 최종 정책.
 - 무효/만료 refresh token의 `/api/users/refresh` 응답 status는 실측으로 닫았다(위 "토큰과 refresh":
   401 `INVALID_TOKEN`, 누락 400 `INVALID_INPUT`, 5xx 없음). 남은 미확인: 서명은 유효한데 exp만

@@ -3,7 +3,7 @@
 ## 현재 상태
 
 - E2E 도구는 Maestro다(`e2e/maestro/`). flow는 `testID`를 우선 셀렉터로 쓰고, `testID`가 없는 곳만 화면 텍스트로 찾는다(`e2e/maestro/README.md`).
-- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다. `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
+- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button` 추가). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
 - `BottomGlassSurface`, `BottomGlassActions`, `GlassBottomBar`는 `testID` prop을 받아 그대로 전달하지만 현재 값을 넘기는 호출부는 없다.
 
 확인 명령:
@@ -27,6 +27,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `login.password.input` | `app/login.tsx` | 비밀번호 입력 | 사용 |
 | `login.submit-button` | `app/login.tsx` | 로그인 버튼 | 사용 |
 | `login.find-password-link` | `app/login.tsx` | 비밀번호 찾기 진입 링크 | 사용 |
+| `login.apple-button` | `app/login.tsx` | Sign in with Apple 시스템 버튼(`AppleAuthenticationButton`). iOS 이고 `EXPO_PUBLIC_APPLE_SIGN_IN`이 켜져 있고 기기가 지원할 때만 렌더된다. Android(Maestro suite 대상)에는 없다 | - |
 | `login.terms-link` | `app/login.tsx` | Google 버튼 아래 고지의 "이용약관". `LEGAL_URLS`가 없으면 고지째 렌더되지 않는다 | - |
 | `login.privacy-link` | `app/login.tsx` | 같은 고지의 "개인정보처리방침" | - |
 | `signup.email.input` | `app/signup.tsx` | 가입 이메일 입력 | 사용 |
