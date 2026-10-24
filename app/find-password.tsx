@@ -22,8 +22,6 @@ import {
   ActivityIndicator,
   BackHandler,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,6 +30,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -252,8 +251,13 @@ export default function FindPasswordScreen() {
       try {
         await resetPassword(resetToken, newPassword);
         // 204 — 비로그인 플로우라 지울 로컬 세션이 없다. 로그인 화면으로.
+        // 한 문장으로 두면 토스트 폭에서 '…로그인해 주세\n요' 처럼 글자 단위로
+        // 꺾였다(QA L-3) — 문장 경계에서 두 줄로 나눈다(토스트는 최대 2줄).
+        // 둘째 줄이 혼자 다시 꺾이면 3줄째가 말줄임으로 잘리므로 짧게 둔다.
+        // 추정치(Hangul ≈0.92em, 확인 필요): 411dp 폭에서 ~1.9배 글꼴까지 한 줄.
+        // '로그인해 주세요'는 180% 에서 넘쳐 '…로그인해 주…'로 잘렸다.
         showTopToast({
-          message: "비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요",
+          message: "비밀번호를 변경했어요\n새 비밀번호로 로그인하세요",
           variant: "success",
         });
         // 스택은 [login, 여기] 다 — pop 으로 원래 login 에 돌아간다. replace 는
@@ -364,10 +368,19 @@ export default function FindPasswordScreen() {
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <KeyboardAvoidingView
         style={[styles.screen, { paddingTop: insets.top }]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // keyboard-controller 의 KAV(recipe-detail·add-confirm·신고 시트와 같은
+        // 방식). RN 코어 KAV 의 Android behavior="height" 는 edge-to-edge 에서
+        // 키보드가 닫힌 뒤에도 줄인 높이를 다 돌려놓지 않아 화면 아래에 ~50dp
+        // 빈 띠가 남았다(QA M-3). padding 은 키보드와 겹치는 만큼만 넣고 닫히면
+        // 0 이 된다 — ScrollView 가 줄어든 영역을 채워 입력칸·버튼으로 스크롤된다.
+        behavior="padding"
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          // 하단 inset 을 더해 3버튼 내비게이션에서 마지막 버튼이 바 밑으로 들어가지 않게 한다(login 과 같음).
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: styles.scrollContent.paddingBottom + insets.bottom },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >

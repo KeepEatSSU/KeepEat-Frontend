@@ -15,14 +15,13 @@ import {
   sendEmailCode,
   verifyEmailCode,
 } from "@/services/api";
+import { isRetryableVerifyCodeError } from "@/utils/accountErrors";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,6 +30,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
@@ -59,6 +59,10 @@ export default function SignupScreen() {
   const [codeSent, setCodeSent] = useState(false);
   const [verifyCode, setVerifyCode] = useState("");
   const [verifyError, setVerifyError] = useState("");
+  // 직전 검증 실패가 서버 판정을 못 받은 실패(무응답·408·429·5xx)인지. 이때만
+  // "다시 확인"을 보인다 — 불일치·만료·5회 초과는 같은 번호로 다시 보내도 성공할
+  // 수 없다(QA L-2, utils/accountErrors.ts). verifyError 가 있을 때만 읽는다.
+  const [verifyRetryable, setVerifyRetryable] = useState(false);
   // send 단계 전용 에러 — 이메일 중복("이미 가입된 이메일") 등을 이메일 입력
   // 필드 바로 아래 인라인 표시. verifyError는 인증번호 입력 영역(codeSent 후)
   // 에서만 보이므로 분리해서 send 실패가 사용자에게 안 보이는 버그를 막는다.
@@ -168,6 +172,7 @@ export default function SignupScreen() {
       // 오프라인/타임아웃/5xx는 getErrorMessage가 공용 문구로 바꾼다 — 폴백은
       // message 없는 4xx에서만 쓰인다.
       setVerifyError(getErrorMessage(e, "인증번호가 일치하지 않아요"));
+      setVerifyRetryable(isRetryableVerifyCodeError(e));
     } finally {
       verifyingRef.current = false;
       setVerifying(false);
@@ -188,10 +193,19 @@ export default function SignupScreen() {
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <KeyboardAvoidingView
         style={[styles.screen, { paddingTop: insets.top }]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // keyboard-controller 의 KAV(recipe-detail·add-confirm·신고 시트와 같은
+        // 방식). RN 코어 KAV 의 Android behavior="height" 는 edge-to-edge 에서
+        // 키보드가 닫힌 뒤에도 줄인 높이를 다 돌려놓지 않아 화면 아래에 ~50dp
+        // 빈 띠가 남았다(QA M-3). padding 은 키보드와 겹치는 만큼만 넣고 닫히면
+        // 0 이 된다 — ScrollView 가 줄어든 영역을 채워 입력칸·버튼으로 스크롤된다.
+        behavior="padding"
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          // 하단 inset 을 더해 3버튼 내비게이션에서 마지막 버튼이 바 밑으로 들어가지 않게 한다(login 과 같음).
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: styles.scrollContent.paddingBottom + insets.bottom },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -346,8 +360,10 @@ export default function SignupScreen() {
                 )}
 
                 {/* 검증은 6자리 입력 시 자동 호출뿐이라, 실패(네트워크 순단 등)
-                    뒤에는 숫자를 지웠다 다시 쳐야 했다 — 같은 코드로 재시도. */}
-                {verifyCode.length === 6 && (verifyError !== "" || verifying) && (
+                    뒤에는 숫자를 지웠다 다시 쳐야 했다 — 같은 코드로 재시도.
+                    서버가 판정한 실패(불일치·만료 등)에는 보이지 않는다. */}
+                {verifyCode.length === 6 &&
+                  ((verifyError !== "" && verifyRetryable) || verifying) && (
                   <Pressable
                     onPress={() => {
                       void submitVerifyCode(verifyCode);

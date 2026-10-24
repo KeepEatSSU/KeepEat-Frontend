@@ -18,6 +18,13 @@ import { useNotifications } from "@/context/NotificationContext";
 
 // ─── Custom Floating Tab Bar ──────────────────────────────────────────────────
 
+// 탭 라벨 글꼴 배율 상한(AppSearchChipsHeader 의 CHIP_MAX_FONT_SCALE 과 같은 값·
+// 이유). 탭 4개 + FAB 가 한 줄 고정(space-around, 줄지 않음)이라 라벨이 시스템
+// 배율을 그대로 따르면 200% 에서 '마이' 라벨과 active pill 이 오른쪽 화면 밖으로
+// 밀렸다(QA M-4, 412dp). 412dp 는 130% 에서 문제없음을 실측했고, 360dp 는 1.3x 에서
+// 탭 줄이 pill 좌우 여백(12dp) 안에 드는 것으로 계산된다(실기 확인 필요).
+const TAB_LABEL_MAX_FONT_SCALE = 1.3;
+
 const TAB_CONFIG = {
   index: {
     icon: "cube-outline" as const,
@@ -114,6 +121,7 @@ function FloatingTabBar({
                   styles.tabLabel,
                   isFocused && styles.tabLabelActive,
                 ]}
+                maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
               >
                 {tab.label}
               </Text>

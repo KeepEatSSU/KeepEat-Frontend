@@ -16,6 +16,12 @@ import {
   getStorageWindowDays,
 } from "@/utils/ingredientEntryRules";
 
+// 칩 글꼴 배율 상한(AppSearchChipsHeader 의 CHIP_MAX_FONT_SCALE 과 같은 값).
+// 세 칩이 한 줄을 3등분한 고정 폭이라 200% 에서 '약 1개월'이 '약 1개 / 월'로
+// 접혔다(QA L-5, 412dp). 값 줄은 한 줄로 두고, 좁은 기기에서 1.3x 로도 넘치면
+// ('약 11개월', 360dp) 줄바꿈 대신 글자를 조금 줄인다(adjustsFontSizeToFit).
+const EXPIRY_CHIP_MAX_FONT_SCALE = 1.3;
+
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface QuickExpiryPickerProps {
@@ -143,10 +149,18 @@ function Btn({
         pressed && (active ? styles.btnActivePressed : styles.btnPressed),
       ]}
     >
-      <Text style={[styles.btnPrefix, active && styles.btnPrefixActive]}>
+      <Text
+        style={[styles.btnPrefix, active && styles.btnPrefixActive]}
+        maxFontSizeMultiplier={EXPIRY_CHIP_MAX_FONT_SCALE}
+      >
         {prefix}
       </Text>
-      <Text style={[styles.btnValue, active && styles.btnValueActive]}>
+      <Text
+        style={[styles.btnValue, active && styles.btnValueActive]}
+        maxFontSizeMultiplier={EXPIRY_CHIP_MAX_FONT_SCALE}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {formatDaysApprox(days)}
       </Text>
     </Pressable>

@@ -22,8 +22,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,6 +30,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // 약관/처리방침 URL — https가 아니거나 미설정이면 null(constants/config.ts).
@@ -200,11 +199,21 @@ export default function LoginScreen() {
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <KeyboardAvoidingView
         style={[styles.screen, { paddingTop: insets.top }]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // keyboard-controller 의 KAV(recipe-detail·add-confirm·신고 시트와 같은
+        // 방식). RN 코어 KAV 의 Android behavior="height" 는 edge-to-edge 에서
+        // 키보드가 닫힌 뒤에도 줄인 높이를 다 돌려놓지 않아 화면 아래에 ~50dp
+        // 빈 띠가 남았다(QA M-3). padding 은 키보드와 겹치는 만큼만 넣고 닫히면
+        // 0 이 된다 — ScrollView 가 줄어든 영역을 채워 입력칸·버튼으로 스크롤된다.
+        behavior="padding"
       >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          // 하단 inset 을 더해야 3버튼 내비게이션(48dp)에서 마지막 버튼(Google)이
+          // 바 밑으로 들어가지 않는다(QA 2026-10-24, 360dp·글꼴 1.3).
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: styles.scrollContent.paddingBottom + insets.bottom },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           // iOS: 포커스된 TextInput이 키보드에 가리지 않도록 ScrollView가

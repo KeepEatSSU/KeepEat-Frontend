@@ -26,6 +26,7 @@ import {
 import { ensurePushTokenRegistered } from "@/services/pushNotifications";
 import { createSubmitGuard } from "@/utils/submitGuard";
 import { openExternalUrl } from "@/utils/openExternalUrl";
+import { getCurrentPasswordErrorMessage } from "@/utils/accountErrors";
 import {
   getAccountDisplayName,
   getAccountEmailDisplay,
@@ -310,9 +311,13 @@ export default function MyPageScreen() {
       finishDeleteSuccess();
     } catch (err) {
       // 모달은 열어둔 채 입력칸 아래에 표시 — 비밀번호를 고쳐 바로 재시도.
-      // 세션 만료면 화면째 /login 으로 바뀌므로 표시하지 않는다.
+      // 세션 만료면 화면째 /login 으로 바뀌므로 표시하지 않는다. 비밀번호
+      // 불일치(401 INVALID_CREDENTIALS)는 서버의 로그인용 문구 대신 앱 문구로
+      // (QA L-1, utils/accountErrors.ts).
       if (!isSessionExpiredError(err)) {
-        setDeleteError(getErrorMessage(err, "탈퇴에 실패했어요"));
+        setDeleteError(
+          getCurrentPasswordErrorMessage(err, "탈퇴에 실패했어요"),
+        );
       }
     } finally {
       deleteSubmittingRef.current = false;

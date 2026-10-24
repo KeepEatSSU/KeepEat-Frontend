@@ -2,8 +2,6 @@ import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,11 +10,16 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/context/AuthContext";
+import {
+  CURRENT_PASSWORD_MISMATCH_MESSAGE,
+  isCurrentPasswordMismatchError,
+} from "@/utils/accountErrors";
 import {
   changePassword,
   getErrorCode,
@@ -148,11 +151,11 @@ export default function ChangePasswordScreen() {
       }
 
       // 현재 비밀번호 불일치. 폼 전체가 아니라 해당 필드에 붙이고 포커스를
-      // 돌려준다. 입력값은 지우지 않는다 — 대부분 오타 한 글자다.
-      if (status === 401 && code === "INVALID_CREDENTIALS") {
-        setCurrentError(
-          getErrorMessage(e, "현재 비밀번호가 일치하지 않아요"),
-        );
+      // 돌려준다. 입력값은 지우지 않는다 — 대부분 오타 한 글자다. 서버 message
+      // 는 로그인용 "이메일 또는 비밀번호가 일치하지 않습니다." 라 쓰지 않는다
+      // (QA L-1, utils/accountErrors.ts).
+      if (isCurrentPasswordMismatchError(e)) {
+        setCurrentError(CURRENT_PASSWORD_MISMATCH_MESSAGE);
         currentRef.current?.focus();
         return;
       }
@@ -189,10 +192,19 @@ export default function ChangePasswordScreen() {
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <KeyboardAvoidingView
         style={[styles.screen, { paddingTop: insets.top }]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // keyboard-controller 의 KAV(recipe-detail·add-confirm·신고 시트와 같은
+        // 방식). RN 코어 KAV 의 Android behavior="height" 는 edge-to-edge 에서
+        // 키보드가 닫힌 뒤에도 줄인 높이를 다 돌려놓지 않아 화면 아래에 ~50dp
+        // 빈 띠가 남았다(QA M-3). padding 은 키보드와 겹치는 만큼만 넣고 닫히면
+        // 0 이 된다 — ScrollView 가 줄어든 영역을 채워 입력칸·버튼으로 스크롤된다.
+        behavior="padding"
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          // 하단 inset 을 더해 3버튼 내비게이션에서 마지막 버튼이 바 밑으로 들어가지 않게 한다(login 과 같음).
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: styles.scrollContent.paddingBottom + insets.bottom },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >

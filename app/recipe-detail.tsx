@@ -334,6 +334,11 @@ function StepRow({
 
 const SHEET_HEIGHT = 520;
 
+// 본문 하단 보호 여백 = 이 값 + insets.bottom. 하단 CTA 는 glass overlay 라 마지막
+// 내용(조리 순서·신고 링크)이 버튼 뒤에 가려지지 않게 둔다. 104 + 제스처 내비
+// (Pixel 실측 약 24dp) = 예전 고정값 128.
+const SCROLL_BOTTOM_PADDING_BASE = 104;
+
 export default function RecipeDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -755,7 +760,13 @@ export default function RecipeDetailScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          // 하단 CTA(BottomGlassActions)는 하단 inset 만큼 키가 커진다. 3버튼
+          // 내비(48dp)에서도 마지막 '이 레시피 신고하기'가 CTA 뒤로 들어가지
+          // 않게 inset 을 더한다 — 제스처 내비(약 24dp)는 예전 값 128 과 같다.
+          { paddingBottom: SCROLL_BOTTOM_PADDING_BASE + insets.bottom },
+        ]}
       >
         {/* ── Hero ── */}
         <View style={styles.hero}>
@@ -1166,12 +1177,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  // Scroll
+  // Scroll — paddingBottom 은 inset 에 따라 JSX 에서 준다
+  // (SCROLL_BOTTOM_PADDING_BASE).
   scrollContent: {
     paddingHorizontal: Spacing.xl,
-    // bottomCta는 glass overlay라 마지막 조리 순서가 버튼 뒤에 과하게
-    // 가려지지 않도록 보호 여백을 둔다.
-    paddingBottom: 128,
   },
 
   // Hero

@@ -105,6 +105,7 @@ const ANIM_IN = 300;
 const ANIM_OUT = 250;
 const FEEDBACK_Z_INDEX = 100000;
 const NOTIFICATION_Z_INDEX = 100001;
+const FEEDBACK_MAX_FONT_SCALE = 1.3;
 
 const FEEDBACK_ICONS: Record<
   FeedbackVariant,
@@ -388,9 +389,12 @@ function FeedbackView({
             color={tokens.softForeground}
           />
         </View>
+        {/* 두 줄 고정이라 큰 글꼴(2.0)에서 둘째 줄이 말줄임된다(QA 2026-10-24) —
+            탭 라벨·칩과 같은 1.3 상한을 둔다. */}
         <Text
           style={[styles.topFeedbackText, { color: tokens.softForeground }]}
           numberOfLines={2}
+          maxFontSizeMultiplier={FEEDBACK_MAX_FONT_SCALE}
         >
           {message}
         </Text>

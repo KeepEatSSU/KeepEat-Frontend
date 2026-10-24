@@ -294,7 +294,20 @@ export function RecipeReportSheet({
                 })}
               </View>
 
-              <Text style={styles.sectionLabel}>자세한 내용 (선택)</Text>
+              {/* 글자 수는 입력칸 아래가 아니라 라벨 줄에 둔다. 키보드가 열려
+                  KAV 가 시트를 줄이면 입력칸 바로 아래는 ScrollView 보이는 영역
+                  밖으로 밀려 입력 중에 'N/500' 을 볼 수 없었다(QA B2). */}
+              <View style={styles.detailLabelRow}>
+                <Text style={[styles.sectionLabel, styles.detailLabel]}>
+                  자세한 내용 (선택)
+                </Text>
+                <Text
+                  style={styles.counter}
+                  accessibilityLabel={`${detail.length}자 입력, 최대 ${RECIPE_REPORT_DETAIL_MAX_LENGTH}자`}
+                >
+                  {detail.length}/{RECIPE_REPORT_DETAIL_MAX_LENGTH}
+                </Text>
+              </View>
               <TextInput
                 testID="recipe-report.detail.input"
                 value={detail}
@@ -311,12 +324,6 @@ export function RecipeReportSheet({
                 accessibilityLabel="자세한 내용"
                 style={styles.detailInput}
               />
-              <Text
-                style={styles.counter}
-                accessibilityLabel={`${detail.length}자 입력, 최대 ${RECIPE_REPORT_DETAIL_MAX_LENGTH}자`}
-              >
-                {detail.length}/{RECIPE_REPORT_DETAIL_MAX_LENGTH}
-              </Text>
 
               {inlineError !== null && (
                 <View
@@ -514,9 +521,18 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: Colors.onSurface,
   },
+  detailLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  detailLabel: {
+    flexShrink: 1,
+    marginBottom: 0,
+  },
   counter: {
-    alignSelf: "flex-end",
-    marginTop: Spacing.xs,
     fontSize: FontSize.labelSm,
     fontWeight: FontWeight.medium,
     color: Colors.outline,
