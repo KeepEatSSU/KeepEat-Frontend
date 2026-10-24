@@ -101,6 +101,9 @@ PLAY_TAGLINE_MAX_SHARE = 0.20  # "Taglines should not take up more than 20% of t
 # `adb shell dumpsys window` 실측: statusBars frame=[0,0][1080,136], navigationBars frame=[0,2274][1080,2400].
 DEFAULT_STATUS_BAR_PX = 136
 DEFAULT_NAV_BAR_PX = 126
+# --nav-bar fill 이 남기는 아래 여백(원본 px). 하단 버튼이 화면 틀의 둥근 모서리(원본 기준 반경 약 70px)에
+# 걸리지 않을 만큼만 남긴다. 63px = 24dp@420dpi(제스처 내비게이션 바 높이로 알려진 값, 이 에뮬레이터에서 실측하지 않음).
+DEFAULT_NAV_FILL_PX = 63
 
 # ─── 서체 ──────────────────────────────────────────────────────────────────────
 # 앱 번들에는 서체 파일이 없다(assets/fonts 없음). 아래 순서로 찾는다. (경로 glob, ttc index)
@@ -335,12 +338,24 @@ def load_raw(path: Path) -> Image.Image:
     return im.convert("RGB")
 
 
-def treat_system_bars(im: Image.Image, status_mode: str, status_px: int, nav_mode: str, nav_px: int) -> Image.Image:
+def dominant_color(im: Image.Image) -> tuple[int, int, int]:
+    """가장 많이 쓰인 색. 아이콘·그림자처럼 적게 쓰인 색은 무시된다."""
+    colors = im.convert("RGB").getcolors(im.width * im.height)
+    return max(colors)[1] if colors else (255, 255, 255)
+
+
+def treat_system_bars(
+    im: Image.Image, status_mode: str, status_px: int, nav_mode: str, nav_px: int, nav_fill_px: int = 0
+) -> Image.Image:
     """상태 표시줄/내비게이션 바 처리.
 
     clean: 바 바로 안쪽 한 줄(앱 화면)을 열 단위로 늘려 덮는다. 알림 아이콘·시계가 사라지고
            edge-to-edge 앱의 배경이 이어진 것처럼 보인다.
     crop : 그 높이만큼 잘라 낸다.
+    fill : (내비게이션 바 전용) 바 영역을 한 가지 색으로 칠해 버튼 아이콘을 지우고 위쪽 nav_fill_px 만
+           남긴다. 색은 바로 위 앱 화면 줄의 양쪽 가장자리(버튼이 없는 여백) 색이라, 앱 배경이 투명한
+           제스처 바 아래로 이어진 것처럼 보인다. 하단 버튼이 바에 딱 붙는 화면(앱 GlassBottomBar 는
+           paddingBottom = insets.bottom)이 crop 으로 화면 틀 아래 모서리에 닿아 잘려 보이는 것을 막는다.
     keep : 그대로 둔다.
     """
     w, h = im.size
@@ -357,8 +372,20 @@ def treat_system_bars(im: Image.Image, status_mode: str, status_px: int, nav_mod
     if nav_mode == "clean":
         row = im.crop((0, h - nav_px - 1, w, h - nav_px))
         im.paste(row.resize((w, nav_px), Image.NEAREST), (0, h - nav_px))
+    if nav_mode == "fill":
+        edge = max(1, w // 45)  # 1080 기준 24px: 화면 가장자리 여백(버튼·카드는 보통 이보다 안쪽에서 시작)
+        y = h - nav_px - 1
+        sides = Image.new("RGB", (edge * 2, 1))
+        sides.paste(im.crop((0, y, edge, y + 1)), (0, 0))
+        sides.paste(im.crop((w - edge, y, w, y + 1)), (edge, 0))
+        im.paste(Image.new("RGB", (w, nav_px), dominant_color(sides)), (0, h - nav_px))
     top = status_px if status_mode == "crop" else 0
-    bottom = h - nav_px if nav_mode == "crop" else h
+    if nav_mode == "crop":
+        bottom = h - nav_px
+    elif nav_mode == "fill":
+        bottom = h - nav_px + max(0, min(nav_fill_px, nav_px))
+    else:
+        bottom = h
     if top or bottom != h:
         im = im.crop((0, top, w, bottom))
     return im
@@ -579,7 +606,9 @@ def run_compose(args: argparse.Namespace) -> int:
                 f"({args.status_bar_height}/{args.nav_bar_height}px)가 이 기기와 맞는지 확인하세요.",
                 file=sys.stderr,
             )
-        raw = treat_system_bars(raw, args.status_bar, args.status_bar_height, args.nav_bar, args.nav_bar_height)
+        raw = treat_system_bars(
+            raw, args.status_bar, args.status_bar_height, args.nav_bar, args.nav_bar_height, args.nav_bar_fill_height
+        )
         img = compose_one(style, raw, entry, header_h)
         out_path = out_dir / (Path(name).stem + ".png")
         img.save(out_path, "PNG", optimize=True)
@@ -745,8 +774,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--layout", choices=["full", "bleed"], default="full", help="full: 화면 전체 표시, bleed: 화면 아래가 잘리며 더 크게")
     p.add_argument("--status-bar", choices=["crop", "clean", "keep"], default="crop", help="상태 표시줄 처리 (기본 crop)")
     p.add_argument("--status-bar-height", type=int, default=DEFAULT_STATUS_BAR_PX, help=f"원본 기준 상태 표시줄 높이 px (기본 {DEFAULT_STATUS_BAR_PX})")
-    p.add_argument("--nav-bar", choices=["crop", "clean", "keep"], default="crop", help="내비게이션 바 처리 (기본 crop)")
+    p.add_argument("--nav-bar", choices=["crop", "clean", "fill", "keep"], default="crop", help="내비게이션 바 처리 (기본 crop)")
     p.add_argument("--nav-bar-height", type=int, default=DEFAULT_NAV_BAR_PX, help=f"원본 기준 내비게이션 바 높이 px (기본 {DEFAULT_NAV_BAR_PX})")
+    p.add_argument(
+        "--nav-bar-fill-height",
+        type=int,
+        default=DEFAULT_NAV_FILL_PX,
+        help=f"--nav-bar fill 일 때 남길 바 높이 px (기본 {DEFAULT_NAV_FILL_PX} = 제스처 내비게이션 24dp@420dpi)",
+    )
     p.add_argument("--font-title", help="제목 서체 경로[:ttc index]")
     p.add_argument("--font-body", help="부제 서체 경로[:ttc index]")
     p.add_argument("--only", action="append", help="이 file 만 합성 (여러 번 지정 가능)")

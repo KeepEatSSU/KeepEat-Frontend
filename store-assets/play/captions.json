@@ -1,0 +1,82 @@
+[
+  {
+    "file": "01-home.png",
+    "title": "냉장고를 {한눈에}",
+    "subtitle": "실온·냉장·냉동별로 남은 기한 확인",
+    "alt": "KeepEat 냉장고 홈 화면. 식재료 카드마다 실온·냉장·냉동 보관 방법과 남은 소비기한(D-day)이 보이고, 기한이 가까운 재료가 앞에 놓여요.",
+    "screen": "냉장고 홈",
+    "route": "app/(tabs)/index.tsx",
+    "capture": "식재료 15개(실온·냉장·냉동 혼합). 지난 재료 1(대파 D+1), 임박 3(D-1~D-3, 빨강), 주의 1(토마토 D-5, 주황), 나머지 초록. 알림 벨 배지 1.",
+    "evidence": "보관 칩·D-day 배지: app/(tabs)/index.tsx (STORAGE_CHIP_STYLE, getDDayInfo), 배지 색 구간: utils/dateUtils.ts formatDDay(0~3일 urgent, 4~7일 caution), 남은 기한 짧은 순 정렬: docs/product/ingredient.md '화면 동작'"
+  },
+  {
+    "file": "02-ai-swipe.png",
+    "title": "있는 재료로 {AI 추천}",
+    "subtitle": "하루 한 번, 맞춤 레시피 5개",
+    "alt": "AI 레시피 추천 화면. 냉장고 재료로 만든 추천 레시피 카드를 넘겨 보며 마음에 드는 레시피를 저장해요.",
+    "screen": "AI 레시피 추천 스와이프(1/5)",
+    "route": "app/recipe-swipe.tsx",
+    "capture": "새 AI 호출 없이 촬영. 백엔드에 남아 있던 실제 AI 생성 결과 5개(이전 1회 생성분)를 GET /api/v1/recipes/result 로 다시 받아 덱을 띄웠다. 카드를 넘기거나 저장하지 않았다.",
+    "evidence": "5개(보유 재료만 3 + 추가 구매 2)·하루 1회: app/(tabs)/recipe.tsx 안내 모달, backend AsyncRecipeService.java:60-65, RecipeAiService.java (RECIPE_DAILY_LIMIT_EXCEEDED, 재료/양념 각 3개 미만이면 INSUFFICIENT_INGREDIENTS)"
+  },
+  {
+    "file": "03-receipt-crop.png",
+    "title": "{영수증 사진} 한 장으로",
+    "subtitle": "사진 속 식재료를 찾아 바로 등록",
+    "alt": "영수증 사진 인식 화면. 장보기 영수증에서 식재료가 적힌 부분을 잘라 인식을 시작해요.",
+    "screen": "사진 인식(자르기)",
+    "route": "app/crop.tsx",
+    "capture": "가상 매장 '키프마트' 촬영용 영수증 사진(카드번호·실제 매장 정보 없음)을 갤러리에서 골랐다. '식재료 인식하기'는 누르지 않았다(OCR 호출 없음).",
+    "evidence": "갤러리/카메라 → crop → OCR: components/AddMenuSheet.tsx, docs/flows/ocr-flow.md. 서버는 식료품 영수증·온라인 장보기 결제내역을 파싱(backend ocr/OpenAiClient.java SYSTEM_PROMPT). 식재료 실물 사진 인식은 하지 않는다."
+  },
+  {
+    "file": "04-add-confirm.png",
+    "title": "소비기한은 {미리 채워요}",
+    "subtitle": "보관 방법에 맞춘 예상 기한, 수정도 쉽게",
+    "alt": "식재료 등록 화면. 보관 방법을 고르면 예상 소비기한(최소·평균·최대)이 채워지고, 날짜를 바로 고칠 수 있어요.",
+    "screen": "등록 확인(식재료 카드)",
+    "route": "app/add-confirm.tsx",
+    "capture": "수동 입력 경로(/add-confirm?mode=manual)에서 애호박 1개·냉장을 골라 빠른 소비기한(최소 5일/평균 6일/최대 약 1주)이 보이는 상태. OCR 결과 카드와 같은 IngredientEditCard 다. 등록은 취소했다.",
+    "evidence": "보관 옵션 평균으로 자동 계산된 expiryDate 전송, 빠른 소비기한 선택(QuickExpiryPicker): docs/product/ingredient.md 'API와 매핑', components/IngredientEditCard.tsx (QuickExpiryPicker)"
+  },
+  {
+    "file": "05-expiry-notification.png",
+    "title": "{기한 임박} 알림",
+    "subtitle": "3일 안에 먹을 재료를 아침에 알려요",
+    "alt": "알림함 화면. 소비기한이 3일 안으로 남은 식재료를 아침에 알려 주고, AI 레시피가 완성되면 그것도 알려 줘요.",
+    "screen": "알림함",
+    "route": "components/NotificationPopup.tsx",
+    "capture": "로컬 QA DB에 서버 문구 그대로의 알림 5건(소비기한 임박 3, AI 레시피 생성 완료 2, 최신 1건만 안 읽음)을 넣고 촬영. 문구는 IngredientExpiryScheduler.buildTitle/buildBody, AsyncRecipeService 와 같다.",
+    "evidence": "매일 09:00(KST), 오늘~+3일 소비기한: backend notification/scheduler/IngredientExpiryScheduler.java:33-36"
+  },
+  {
+    "file": "06-recipe-detail.png",
+    "title": "{있는 재료}, 없는 재료",
+    "subtitle": "인분 조절과 부족한 재료 바로 추가",
+    "alt": "레시피 상세 화면. 내 냉장고에 있는 재료와 없는 재료가 나뉘어 보이고, 인분을 바꾸거나 부족한 재료를 바로 추가해요.",
+    "screen": "레시피 상세(얼큰 달걀 만둣국, 2인분, 보유 5/7)",
+    "route": "app/recipe-detail.tsx",
+    "capture": "레시피 탭에서 연 내 레시피 미등록 상태(하단 CTA '내 레시피에 추가'). 등록된 레시피는 하단 보조 링크 '요리 완료로 기록하기'가 3버튼 내비게이션 바에 반쯤 가려져 쓰지 않았다.",
+    "evidence": "보유 X/Y, 인분 조절, 부족 재료 냉장고 추가: docs/product/recipe.md '레시피 상세과 조리', '인분 계산'"
+  },
+  {
+    "file": "07-cooking-mode.png",
+    "title": "단계별 {요리 모드}",
+    "subtitle": "조리 시간은 타이머로 바로",
+    "alt": "요리 모드 화면. 조리 단계를 하나씩 보여 주고, 지시문의 조리 시간을 누르면 타이머가 시작돼요.",
+    "screen": "요리 모드(3/5 단계, 5분 타이머 진행 중)",
+    "route": "app/cooking-step.tsx",
+    "capture": "얼큰 달걀 만둣국 2인분 3단계. 지시문의 '5분'이 강조되고 타이머가 04:48 로 돌고 있는 상태. 요리 완료 기록은 하지 않고 나왔다.",
+    "evidence": "지시문의 시간 표현 탭 → 타이머 즉시 시작: app/cooking-step.tsx (handleTimeTap), docs/product/recipe.md '조리 단계 타이머'. 종료 시 백그라운드·잠금 화면 알림은 미구현이라 캡션에서 '알려줘요' 류 표현은 쓰지 않는다."
+  },
+  {
+    "file": "08-recipe-explore.png",
+    "title": "{레시피} 찾아보기",
+    "subtitle": "조리법·난이도·칼로리로 골라 보기",
+    "alt": "레시피 탭 화면. 레시피를 검색하고 조리법, 난이도, 칼로리로 골라 볼 수 있어요.",
+    "screen": "레시피 탭 + 필터 시트",
+    "route": "app/(tabs)/explore.tsx",
+    "capture": "필터 시트에서 국/찌개/탕·쉬움·최대 600kcal 를 고른 상태(적용 전). 목록은 로컬 DB의 레시피 3개라 시트로 덮었다.",
+    "evidence": "검색, 조리법·난이도·칼로리 필터: app/(tabs)/explore.tsx, components/RecipeFilterSheet.tsx"
+  }
+]
