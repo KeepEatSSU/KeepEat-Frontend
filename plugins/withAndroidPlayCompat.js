@@ -20,6 +20,24 @@
  *    매니페스트 병합은 android:required 를 OR 로 합치므로 나중에 어떤 라이브러리가
  *    required=true 로 선언하면 그 값이 이긴다 — 빌드 산출물에서
  *    `aapt2 dump badging` 의 uses-feature-not-required 로 확인한다.
+ * 3) 쓰지 않는 exported activity 닫기 — release 병합 manifest 에 권한 없이
+ *    exported="true" 인 라이브러리 activity 두 개가 들어온다. 앱 manifest 가 병합
+ *    우선순위가 가장 높으므로 같은 이름의 <activity> 를 tools 속성과 함께 넣어 고친다
+ *    (그래서 <manifest> 에 xmlns:tools 가 필요하다).
+ *    - androidx.compose.ui.tooling.PreviewActivity(ui-tooling 1.9.0,
+ *      expo-dev-launcher·expo-dev-menu 의 implementation 의존성이라 release 에도
+ *      들어온다): Android Studio 가 @Preview 를 기기에서 띄울 때 adb 로 직접 여는
+ *      IDE 전용 호스트다. 앱·dev-launcher·dev-menu 어디에서도 실행하지 않으므로
+ *      tools:node="remove" 로 매니페스트에서 뺀다. 클래스는 dex 에 남지만 선언이
+ *      없어 실행할 수 없다. src/main 에 들어가므로 debug(dev client) 빌드에서도 빠진다.
+ *      activity 자체가 debuggable 이 아니면 바로 finish 하므로 release 에서 실제로
+ *      열리지는 않는다 — 목적은 권한 없는 exported 선언을 없애는 것이다.
+ *    - com.canhub.cropper.CropImageActivity(android-image-cropper 4.6.0,
+ *      expo-image-picker 경유): expo 는 하위 클래스 ExpoCropImageActivity
+ *      (exported="false")를 명시적 Intent 로 연다. 기반 activity 는 라이브러리의
+ *      CropImageContract(명시적 Intent, 같은 앱)만 열고 앱은 크롭을 쓰지 않는다
+ *      (allowsEditing:false). 외부 앱이 부를 이유가 없어 exported="false" 로 덮는다.
+ *      라이브러리 값과 달라 tools:replace 가 없으면 병합이 실패한다.
  *
  * 이름이 같은 항목을 지우고 다시 넣으므로 prebuild 를 반복해도 결과가 같다.
  */
@@ -31,6 +49,22 @@ const RESIZABILITY_OPT_OUT_PROPERTY =
 const OPTIONAL_FEATURES = [
   "android.hardware.camera",
   "android.hardware.camera.autofocus",
+];
+// 앱 manifest 에 넣을 라이브러리 activity 덮어쓰기(병합 시 앱 쪽이 이긴다).
+const ACTIVITY_OVERRIDES = [
+  {
+    $: {
+      "android:name": "androidx.compose.ui.tooling.PreviewActivity",
+      "tools:node": "remove",
+    },
+  },
+  {
+    $: {
+      "android:name": "com.canhub.cropper.CropImageActivity",
+      "android:exported": "false",
+      "tools:replace": "android:exported",
+    },
+  },
 ];
 
 function upsertByName(list, item) {
@@ -55,6 +89,7 @@ function withKeyBeforeApplication(manifest, key, value) {
 }
 
 function applyAndroidPlayCompat(androidManifest) {
+  AndroidConfig.Manifest.ensureToolsAvailable(androidManifest);
   const application =
     AndroidConfig.Manifest.getMainApplicationOrThrow(androidManifest);
   application.property = upsertByName(application.property, {
@@ -63,6 +98,11 @@ function applyAndroidPlayCompat(androidManifest) {
       "android:value": "true",
     },
   });
+  // 항목마다 새 객체를 넣는다(상수를 공유하면 다른 mod 가 고칠 때 같이 바뀐다).
+  application.activity = ACTIVITY_OVERRIDES.reduce(
+    (list, override) => upsertByName(list, { $: { ...override.$ } }),
+    application.activity,
+  );
 
   const features = OPTIONAL_FEATURES.reduce(
     (list, name) =>
