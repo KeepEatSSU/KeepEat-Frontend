@@ -42,16 +42,27 @@ done < "$ENV_FILE"
 : "${TEST_EMAIL:?.env.maestro 에 TEST_EMAIL 이 없습니다}"
 : "${TEST_PASSWORD:?.env.maestro 에 TEST_PASSWORD 가 없습니다}"
 
-# flow 의 takeScreenshot 이 ${SCREENSHOT_DIR}/<screen>.png 로 저장한다.
+# Maestro 2.10 은 takeScreenshot 경로가 이번 실행의 출력 폴더
+# (<test-output-dir>/<시각>/<flow>/takeScreenshot/) 밖이면 그 스텝을 FAILED 로
+# 처리한다. 그래서 flow 에는 SCREENSHOT_DIR=. (상대경로)를 넘겨 출력 폴더 안에
+# <screen>.png 로 저장하게 하고, 실행이 끝나면 ${SCREENSHOT_DIR} 로 모은다.
+# 출력 폴더의 logs/maestro.log 에는 -e 로 넘긴 자격증명이 평문으로 남는다 — 공유 금지.
 mkdir -p "$SCREENSHOT_DIR"
+TEST_OUTPUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keepeat-maestro.XXXXXX")"
 
 cd "$DIR"
 
 run_maestro() {
   # 기기가 여러 개 연결된 경우: MAESTRO_DEVICE=emulator-5554 bash e2e/maestro/run.sh
+  local rc=0
   maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test "$1" \
+    --test-output-dir="$TEST_OUTPUT_DIR" \
     -e TEST_EMAIL="$TEST_EMAIL" -e TEST_PASSWORD="$TEST_PASSWORD" \
-    -e SCREENSHOT_DIR="$SCREENSHOT_DIR"
+    -e SCREENSHOT_DIR=. || rc=$?
+  # flow 가 실패해도 그때까지 찍은 스크린샷은 모은다. 종료 코드는 그대로 돌려준다.
+  find "$TEST_OUTPUT_DIR" -path '*/takeScreenshot/*.png' -exec cp {} "$SCREENSHOT_DIR/" \;
+  echo "Maestro 출력(실패 스크린샷·로그): ${TEST_OUTPUT_DIR}"
+  return "$rc"
 }
 
 MODE="${1:-flows}"

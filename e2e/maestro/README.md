@@ -7,7 +7,7 @@ Android **demo 번들 (`com.anonymous.keepeat_front.demo`)** 전용 UI 회귀 su
 
 ```
 e2e/maestro/
-  flows/               비파괴 기본 suite — 01→06 순서로 실행
+  flows/               비파괴 기본 suite — 01~06 (실행 순서는 파일명 순이 아니다, 아래 "Maestro 버전 메모")
   flows-catalog/       화면 카탈로그 캡처 flow (검증 없음) — --catalog 로 실행
   flows-catalog-full/  ⚠️ rate limit 소모 캡처 flow — --catalog-full 전용
   flows-destructive/   ⚠️ 상태 파괴 flow — 수동 실행 전용, 기본 suite 제외
@@ -77,6 +77,18 @@ e2e/screenshots/
    권한을 미리 부여하면 모달 발화 조건이 무너져 뜨지 않는다. (clearState
    는 앱 데이터만 지우고 런타임 권한은 유지하므로 재설치 전까지 1회면 된다.)
 
+6. **ko-KR 로케일 에뮬레이터는 키보드를 영문으로 고정** (1회):
+
+   ```bash
+   adb shell settings put secure selected_input_method_subtype 1594443099
+   ```
+
+   한국어 로케일 AVD 는 Gboard 기본 subtype 이 한국어(두벌식)라 `inputText` 의
+   영문이 한글 자모로 입력된다(이메일이 깨져 로그인이 실패하고, 실패한 시도도
+   로그인 rate limit 을 1회씩 소모한다). 위 값은 Gboard English (US) subtype 으로,
+   2026-10-24 `Medium_Phone_API_36.1`(Android 16, ko-KR) 에서 확인했다. 다른 Gboard
+   버전에서 안 먹으면 Gboard 설정 → 언어에서 English (US) 를 맨 위로 둔다.
+
 ## 실행
 
 ```bash
@@ -109,9 +121,36 @@ bash e2e/maestro/run.sh --catalog-full
 이메일당 발송 rate limit(3회/15분) 을 1회 소모한다.** 인증번호는 입력하지
 않으므로 계정 상태는 바뀌지 않는다.
 
-주의: flow 의 `takeScreenshot` 은 `${SCREENSHOT_DIR}` 환경변수를 쓰므로
-`maestro test` 를 직접 실행할 때는 `-e SCREENSHOT_DIR=<절대경로>` 를 넘겨야
-한다 — `run.sh` 를 쓰면 자동으로 설정된다.
+주의: flow 의 `takeScreenshot` 은 `${SCREENSHOT_DIR}/<screen>` 경로를 쓴다.
+Maestro 2.10 은 이 경로가 실행별 출력 폴더(`--test-output-dir` 아래
+`<시각>/<flow>/takeScreenshot/`) 밖이면 그 스텝을 FAILED 로 처리하므로, 절대경로를
+넘기면 모든 flow 가 첫 스크린샷에서 실패한다. `run.sh` 는 `-e SCREENSHOT_DIR=.` 과
+임시 `--test-output-dir` 로 돌리고, 끝나면 PNG 를 `e2e/screenshots/current/` 로
+모은 뒤 출력 폴더 경로를 출력한다(flow 가 실패해도 모은다). `maestro test` 를 직접
+실행할 때도 같은 방식으로 넘긴다:
+
+```bash
+cd e2e/maestro && maestro test flows --test-output-dir=<임시 폴더> \
+  -e TEST_EMAIL=… -e TEST_PASSWORD=… -e SCREENSHOT_DIR=.
+```
+
+출력 폴더의 `logs/maestro.log` 에는 `-e` 로 넘긴 자격증명이 평문으로 남는다 —
+공유하거나 커밋하지 않는다.
+
+## Maestro 버전 메모
+
+- 기준 버전은 **Maestro 2.10.0** 이다(`maestro --version`, 2026-10-24). 2.10 에서 바뀐
+  `takeScreenshot` 경로 제한은 위 "주의" 문단과 `run.sh` 가 처리한다. 2026-10-24 에
+  `MAESTRO_DEVICE=emulator-5554 bash e2e/maestro/run.sh` 로 Pixel_7(Android 14) +
+  demo release APK(`09254ae`) + 로컬 백엔드에서 기본 suite **6/6 통과**(2분 14초),
+  스크린샷 6장이 `e2e/screenshots/current/` 로 모이는 것을 확인했다. `--catalog` 는
+  이 run.sh 로는 다시 돌리지 않았다(확인 필요).
+- **flow 실행 순서는 파일명 순이 아니다.** `maestro test flows` 는 2.6.1(2026-08-28)과
+  2.10.0(2026-10-24) 모두 04→05→01→02→06→03 순으로 돌았다. 그래서 01 의 clearState
+  보다 04 가 먼저 돌 수 있고, `common/ensure-logged-in.yaml` 은 "아무 세션이나 있으면
+  통과"라 다른 계정 세션이 남은 기기에서는 04 의 이메일 단언이 실패한다. 다른 계정으로
+  로그인해 둔 기기라면 suite 전에 `adb shell pm clear com.anonymous.keepeat_front.demo`
+  를 하고 사전 준비 5번(알림 권한)을 다시 한다.
 
 ## 기본 suite (비파괴)
 
