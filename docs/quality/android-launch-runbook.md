@@ -55,7 +55,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 | OCR | 12MP 사진이 900KiB 예산 안으로 재인코딩되어 인식까지 성공. 크롭 좌표 수정 후 창 밖 품목이 섞이지 않음 |
 | 대화면 | Android 16 2560x1600 가로에서 세로 레터박스로 뜨고 시트·키보드 정상 |
 | 가입·비밀번호 찾기·탈퇴·오프라인 재시도 | 통과 |
-| wave 3 재확인(wave 3 demo APK, 두 에뮬레이터) | M-2·M-3·M-4·L-1·L-2·L-5·B2 통과, L-3 토스트는 글꼴 1.0·1.8(412dp) 통과·2.0 실패. manifest(`PreviewActivity` 0건, `CropImageActivity` `exported=false`) 통과, Maestro 6/6 ×2. 이 APK 는 `0d3d7ca` 의 마지막 두 변경(토스트 글꼴 1.3 상한 — 2.0 실패 대응, 인증 화면 하단 inset — 360dp·1.3·3버튼 로그인에서 'Google로 계속하기'가 바 밑으로 가던 것)보다 앞선 빌드라 그 둘은 기기 재확인 전 |
+| wave 3 재확인(wave 3 demo APK, 두 에뮬레이터) | M-2·M-3·M-4·L-1·L-2·L-5·B2 통과, L-3 토스트는 글꼴 1.0·1.8(412dp) 통과·2.0 실패. manifest(`PreviewActivity` 0건, `CropImageActivity` `exported=false`) 통과, Maestro 6/6 ×2. 이 APK 는 `0d3d7ca` 의 마지막 두 변경(토스트 글꼴 1.3 상한, 인증 화면 하단 inset)보다 앞선 빌드라, 두 변경을 넣은 `b7fee82` 빌드로 같은 날 다시 확인해 통과했다(토스트 412dp·2.0 과 360dp·1.8 두 줄 모두 표시, 360dp·1.3·3버튼 로그인 'Google로 계속하기'가 바 위 48dp). 그 확인에서 나온 로그인 하단 링크 줄 넘침(360dp·2.0)은 `20b94d8` 에서 고쳤고 기기 재확인 전 |
 
 **확인하지 못한 것**: EAS 클라우드 빌드(한 번도 돌리지 않음), 실제 OS 푸시 수신(로컬 백엔드는 FCM 발송 없음), Google 로그인(로컬 redirect 미등록), 실기기(edge-to-edge 제스처·3버튼, 하드웨어 키보드 없는 키보드 동작), `0d3d7ca` 의 토스트 상한·인증 화면 하단 inset, iOS 전부. 남은 확인은 8.4.
 
