@@ -10,7 +10,7 @@
 - 이미지 crop/OCR 진입: `app/crop.tsx`
 - 식재료 선택 UI: `components/IngredientPickerSheet.tsx`
 - 개별 등록 카드: `components/IngredientEditCard.tsx`
-- 빠른 유통기한 선택: `components/QuickExpiryPicker.tsx`
+- 빠른 유통기한 선택: `components/QuickExpiryPicker.tsx`(재료 상세와 등록 카드가 함께 쓴다). 세 칩이 한 줄을 3등분한 고정 폭이라 칩 글자의 글꼴 배율을 1.3 으로 제한하고, 값 줄('약 N개월')은 한 줄로 두고 넘치면 글자를 줄인다(`adjustsFontSizeToFit`). 글꼴 2.0 에서 '약 1개 / 월'로 접히던 문제(2026-10-24 QA L-5) 수정으로 `0d3d7ca` 에 들어갔고 wave 3 에뮬레이터 재확인(412dp·360dp)을 통과했다. 360dp 에서는 한 줄의 세 값 크기가 서로 달라질 수 있다(외관, 디자인 확인 필요).
 - API/DTO 매핑: `services/userIngredients.ts`
 - 마스터 카탈로그: `services/ingredientMaster.ts`, `context/IngredientMasterContext.tsx`, `constants/ingredients-master.ts`
 - 도메인 타입: `constants/domain.ts`
@@ -57,6 +57,7 @@
 - 등록 요청의 `expiryDate`는 앱이 항상 보낸다(사용자가 고른 값 또는 보관 옵션 평균으로 자동 계산된 값). 서버 기본값은 이와 다르다 — 마스터 항목에서 `expiryDate`를 생략하면 서버가 `purchaseDate` + 해당 보관옵션 `maxDays`로 채우고(실측: 양파 냉장 +60일, 우유 냉장 +7일, 우유 냉동 +120일), 커스텀 항목은 생략 시 400 `INVALID_INPUT`이다. 프론트의 구매일 +7일 폴백은 소비기한이 비어 있을 때만 타는 프론트 안전망이라 서버 기본값과 같지 않다. 마스터 항목만 `expiryDate`를 생략해 서버 기본값에 맡기는 방안은 제품 결정 전까지 기록만 한다.
 - 벌크 삭제는 axios `DELETE`의 `data: { ids }` body를 사용한다.
 - `GET /api/v1/user-ingredients/by-recipe/{recipeId}` 응답은 축약형이 아니라 목록과 같은 `UserIngredientResponse` 전체 행이다(실측 [BE-RCP-6](../quality/backend-contract-probe-2026-09-24.md#be-rcp-6)). 매칭은 마스터 `ingredientId` 기준이라 커스텀 행은 이름이 같아도 포함되지 않고, 같은 마스터의 중복 행은 전부 나열된다. 코드의 `OwnedRecipeIngredientDto`는 이 DTO의 별칭이다(`name`은 마스터 표시명이라 non-null로 좁힘 — 호출부 `recipe-detail`·`cooking-ready`가 레시피 재료 이름과 대조한다).
+- by-recipe 와 레시피 상세 DTO 의 `isOwned` 는 **소비기한을 보지 않는다** — 지난 재료도 보유로 잡힌다(백엔드 `UserIngredientRepository.java:64-75`, `RecipeService.java:204-214` @`abf3e97`). 2026-10-24 실기에서 지난 대파(D+1)가 레시피 상세 '있는 재료'로 보였다. 반면 AI 추천 입력은 지난 재료를 뺀다. 의도인지는 확인 필요(`docs/quality/prelaunch-open-items.md` BE-RCP-11).
 - 서버는 수량을 검증하지 않는다(실측 [BE-ING-2](../quality/backend-contract-probe-2026-09-24.md#be-ing-2): 0·음수·1e9 모두 201). 프론트는 0 이하를 `utils/ingredientEntryRules.ts`에서, 상한은 `components/CapacityInput.tsx`에서 정수부 6자리(999,999)로 막는다 — 초과 타이핑·붙여넣기는 받지 않고 필드 아래 inline 안내("수량은 6자리까지 입력할 수 있어요")를 띄우며, `+` 버튼은 상한에서 멈추고 비활성이 된다. 이미 상한을 넘겨 저장된 행(다른 클라이언트)은 지워서 줄이는 편집만 허용하고, 커밋 시 상한 초과 값은 `min` 미만과 같이 기존 값으로 되돌리되 같은 inline 안내를 남긴다(`-` 버튼은 그런 행을 999,999로 한 번에 내린다). 호출부 시그니처는 그대로다. 냉장고 카드는 수량을 표시하지 않으므로 `Ingredient.quantity` 문자열의 소비처는 상세 `deriveInit`뿐이다.
 
 ## 마스터 카탈로그
@@ -144,3 +145,5 @@
 - 삭제 실패 일부 성공 시 서버와 클라이언트 일관성 정책.
 - 이름/별명 길이 상한(`maxLength`): 백엔드 컬럼 길이 확인 후 등록·상세에 함께 적용. 현재는 어느 입력에도 상한이 없다.
 - 소비기한이 구매일보다 앞서는 입력을 허용할지 정책 확인.
+- 소비기한이 지난 재료를 레시피 상세에서 '있는 재료'로 볼지(서버 보유 판정은 소비기한을 보지 않는다, 위 "API와 매핑"). 제품 결정 후 서버 또는 프론트에서 맞춘다.
+- 앱이 떠 있는 동안 시스템 글꼴 크기를 바꾸면 냉장고 칩·D-day 배지가 다시 측정되지 않아 잘리고 D-day 숫자가 틀리게 읽힌다(2026-10-24 실기 M-1, 앱을 다시 띄우면 정상). 원인 확인 필요(`docs/quality/prelaunch-open-items.md` B-7).

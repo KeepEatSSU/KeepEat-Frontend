@@ -173,7 +173,7 @@ Push를 탭했을 때 `markNotificationRead`만 호출한다. ID가 없는 구�
 - 백엔드 확인 질문 전체 목록은 `docs/quality/prelaunch-open-items.md`의 A절, 실측 기록은 `docs/quality/backend-contract-probe-2026-09-24.md`.
 - pagination cursor: 레시피는 `"YYYY-MM-DD_id"` 문자열로 확인. 알림 cursor(number 사용 중)는 미실측.
 - `updateNotificationSetting`이 현재 UI에서 직접 사용되지 않는 이유와 향후 정책.
-- OCR 업로드 한도 초과 시 실제 응답(500 예상, 큰 본문이면 연결 끊김 가능)과 최대 처리 시간(표본 1건 6.35초뿐). 백엔드가 한도를 올리고 413 을 내게 바꾸면(facts 문서 10절 P0-4) `utils/ocrUploadBudget.ts` 의 서버 한도·예산을 다시 정한다.
+- OCR 업로드 한도 초과 시 응답은 500 `INTERNAL_ERROR`(2026-10-24 로컬 실측, `docs/flows/ocr-flow.md` "업로드 크기 예산"; 큰 본문이면 연결 끊김 가능)과 최대 처리 시간(표본 1건 6.35초뿐). 백엔드가 한도를 올리고 413 을 내게 바꾸면(백엔드 요청 P0-7, `docs/quality/backend-requests-2026-10-24.md`) `utils/ocrUploadBudget.ts` 의 서버 한도·예산을 다시 정한다.
 - 가입 중복 이메일의 status/code(이메일 인증 뒤에야 검사되어 미관찰), Google/Apple 계정의 `provider` 표기.
 - Sign in with Apple 계약 전체(`loginWithApple` 행): 경로, 요청 필드(특히 `nonce` 방식과 `email` 필드 유지 여부), 에러 code(`INVALID_APPLE_TOKEN` 등), 같은 이메일 계정 병합 정책(409), revoke 방식(R1/R2). 백엔드 회신 후 이 표와 `services/api.ts`·`services/appleAuth.ts`를 함께 고친다.
 - DTO nullable 최신화: user-ingredient 는 실측 반영(위 표). 레시피·알림 DTO 의 nullable 은 표본 범위에서만 확인.

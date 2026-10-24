@@ -5,7 +5,7 @@ KeepEat 프론트엔드는 개발자가 아래 명령만 선택하도록 구성�
 | 명령 | API 값 위치 | 결과 |
 | --- | --- | --- |
 | `npm run start:local` | `.env`의 `EXPO_PUBLIC_API_URL_LOCAL` | Metro + Demo 앱, 로컬 API |
-| `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + Demo 앱, 공용 demo API |
+| `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + Demo 앱, 공용 demo API(2026-10-24 다운 — `docs/quality/backend-requests-2026-10-24.md` P1-1) |
 | `eas build --profile demo` | EAS `preview` Environment의 `EXPO_PUBLIC_API_URL` | 설치 가능한 Demo 앱 |
 | `eas build --profile production` | EAS `production` Environment의 `EXPO_PUBLIC_API_URL` | 실제 Production 앱 |
 | `npm run update:demo` | EAS `preview` Environment | `demo` channel OTA update |
@@ -49,9 +49,48 @@ iOS 에서 Apple 로그인 버튼을 보려면 `EXPO_PUBLIC_APPLE_SIGN_IN=1`도 
 | `local`, `demo` | `KeepEat Demo` | `keepeat-demo` | `com.anonymous.keepeatfront.demo` | `com.anonymous.keepeat_front.demo` |
 | `prod` | `KeepEat` | `keepeat` | `com.anonymous.keepeatfront` | `com.anonymous.keepeat_front` |
 
-production 이름과 식별자, scheme은 변경하지 않는다. Demo와 Production은 서로
-다른 앱 샌드박스를 사용하므로 한 기기에 동시에 설치할 수 있고 SecureStore 토큰도
-분리된다.
+위 iOS·Android 식별자는 Expo 기본 placeholder 다. Android package 는 **Play 첫 업로드 전에
+한 번 바꾸고**(`docs/quality/android-launch-runbook.md` 3절, 아래 "앱 식별자 일괄 치환")
+그 뒤로는 바꾸지 않는다 — Play 에 올린 앱의 package 는 바꿀 수 없다. 바꾼 날짜와 값은 이
+문단에 적는다. iOS bundle identifier 는 iOS 출시 때 정한다. 앱 이름과 scheme은 변경하지 않는다.
+Demo와 Production은 서로 다른 앱 샌드박스를 사용하므로 한 기기에 동시에 설치할 수 있고
+SecureStore 토큰도 분리된다.
+
+### 앱 식별자 일괄 치환 (`scripts/set-app-identifier.mjs`)
+
+식별자를 바꿀 때 쓰는 도구다(`b7fee82`). 절차 전체(값 결정 → Firebase 등록 → 새
+`google-services.json` → 치환 → 커밋 → Play Console 앱 만들기)는 런북 3절을 따른다. 아래는 스크립트
+머리 주석의 요약이다.
+
+```bash
+node scripts/set-app-identifier.mjs --android <pkg>                    # 미리 보기(기본값, 파일을 바꾸지 않음)
+node scripts/set-app-identifier.mjs --android <pkg> --write            # 실제로 고침
+node scripts/set-app-identifier.mjs --android <pkg> --ios <bundleId> [--write]
+```
+
+| 옵션 | 뜻 |
+| --- | --- |
+| `--android <pkg>` | 필수. production package. demo 는 `app.config.ts`가 `<pkg>.demo`로 만든다 |
+| `--ios <bundleId>` | 선택. 없으면 iOS 식별자와 문서의 iOS 값은 그대로 둔다(1.0 은 Android 단독) |
+| `--dry-run` | 기본값. 바뀔 파일과 줄, 바꾸지 않는 파일과 이유를 출력만 한다 |
+| `--write` | 실제로 쓴다. 루트 `google-services.json`에 `<pkg>`와 `<pkg>.demo` client 가 **모두** 있어야 한다(없으면 거부) |
+| `--root <dir>` | 저장소 루트. 테스트에서 임시 사본을 가리킬 때 쓴다 |
+
+- 종료 코드: `0` 성공(미리 보기 포함), `1` 인자·검증 오류, `2` `--write` 거부(`google-services.json`
+  미준비 등).
+- 하는 일: 값 검증(Android applicationId 규칙, Java·Kotlin 예약어, `com.example`·`android` 같은 예약
+  네임스페이스, 길이). 옛 값은 `app.json`에서 읽는다. `git ls-files`로 찾은 텍스트 파일에서 옛 값과
+  정확히 같은 문자열만 바꾸고(`<옛 값>.demo` → `<새 값>.demo`), `app.json`은 마지막에 쓴다. 쓰기 뒤
+  `app.json`의 package·scheme과 Maestro `appId`(= `<pkg>.demo`)를 다시 확인한다.
+- 하지 않는 일: scheme(`keepeat`/`keepeat-demo`, Google 로그인 redirect 와 묶임), `google-services.json`
+  (Firebase 에서 다시 내려받는 파일), 기록 문서(`docs/decisions`, 감사 기록, 이름에 날짜가 붙은 docs,
+  백엔드 패치 보존본). 제출 체크리스트·open-items·QA 체크리스트·런북과 옛 값을 찾는 검색 명령 줄은
+  줄만 보여 주고 사람이 고친다. 로컬 `android/`·`ios/`, EAS credentials, Firebase·Play 콘솔도 건드리지
+  않는다.
+- `--write` 뒤 출력되는 "쓰기 후 할 일"(두 환경의 `npx expo config` 확인, `android/` 재생성, EAS
+  credentials 재연결, `GOOGLE_SERVICES_JSON` 파일 변수 갱신, 새 demo 앱 설치와 알림 권한 부여, 남은
+  옛 값 검색과 `npm run verify`)은 사람이 한다. Play Console 에서 앱을 만드는 것은 치환을 커밋한 뒤다.
+- 테스트: `scripts/test/set-app-identifier.test.mjs`(합성 저장소 fixture, `npm run verify`에 포함).
 
 ## OAuth callback
 
@@ -114,7 +153,7 @@ npm run update:prod -- --message "변경 요약"
 | --- | --- | --- |
 | `build.production.android.buildType` | `app-bundle` | Play 업로드용 AAB를 만든다. Play 신규 앱은 AAB만 받는다. EAS 기본값과 같지만 산출물을 고정하려고 명시한다. AAB는 기기에 직접 설치할 수 없으므로 기기 확인은 `demo` 빌드나 Play 내부 테스트 트랙으로 한다 |
 | `submit.production.android.track` | `internal` | `eas submit --profile production --platform android`가 내부 테스트 트랙에 올린다. 상위 트랙 승격은 Play Console에서 사람이 한다 |
-| `submit.production.android.releaseStatus` | `draft` | 한 번도 게시되지 않은 앱에는 Google Play API로 draft 출시만 만들 수 있다. 업로드 뒤 Play Console에서 출시를 검토하고 발행한다. 값을 빼면 EAS 기본값 `completed`가 적용된다 |
+| `submit.production.android.releaseStatus` | `draft` | 한 번도 게시되지 않은 앱에는 Google Play API로 draft 출시만 만들 수 있다는 보고가 많다(제3자 보고, 확인 필요 — 런북 5.3). 업로드 뒤 Play Console에서 출시를 검토하고 발행한다. 값을 빼면 EAS 기본값 `completed`가 적용된다 |
 
 - Google 서비스 계정 키(JSON)는 저장소에 두지 않고 `serviceAccountKeyPath`도 쓰지 않는다.
   EAS에 올리면 EAS가 Android application id별로 보관하고 `eas submit`이 그 키를 쓴다. 키 파일이
@@ -176,6 +215,24 @@ npm run update:prod -- --message "변경 요약"
 - `eas build`가 로컬에서 config를 읽는 단계에는 `EAS_BUILD`가 없어 통과하고, 빌드
   워커에서 실패한다.
 - 가드는 값의 존재와 https 여부만 본다. 올바른 서버 주소인지는 확인하지 못한다.
+
+### 로컬 release 빌드의 Metro 캐시
+
+`EXPO_PUBLIC_*` 값은 Metro 변환 단계에서 번들에 인라인되는데, Metro 변환 캐시(`$TMPDIR/metro-cache`)는
+이 값이 바뀐 것을 캐시 키로 구분하지 않는다. 같은 머신에서 `EXPO_PUBLIC_API_URL`,
+`EXPO_PUBLIC_SUPPORT_EMAIL` 등을 바꿔 가며 로컬 release 빌드(`expo run:android --variant release`,
+`./gradlew assembleRelease`·`bundleRelease`, `expo export`)를 하면 **앞 빌드의 값이 그대로 남을 수
+있다.** 2026-10-24 로컬 QA 에서 실제로 겪었다: 다른 주소로 먼저 빌드한 뒤 새 주소로 빌드했는데 번들에는
+앞 빌드의 API 주소만 있었고 `EXPO_PUBLIC_SUPPORT_EMAIL`은 빠져 있었다. 가드는 값이 있고 https 인지만
+보므로 이 경우를 잡지 못한다.
+
+- `EXPO_PUBLIC_*`를 바꿔 다시 빌드할 때는 캐시를 비운다: `expo export`·`expo start`는 `--clear`, Gradle
+  경로(`expo run:android --variant release`, `./gradlew`)는 빌드마다 비어 있는 `TMPDIR`을 주거나
+  (`TMPDIR="$(mktemp -d)" ...`) 빌드 전에 `$TMPDIR/metro-cache`를 지운다.
+- 빌드한 뒤 번들 안의 값을 확인한다. 예: APK 를 풀어 `assets/index.android.bundle`에서 API 주소·문의
+  이메일을 `grep -a`로 찾는다(둘 다 ASCII 다. 한글 문구는 Hermes 번들에 UTF-16 으로 들어가 이 방법으로는
+  찾기 어렵다).
+- EAS 클라우드 빌드는 빌드마다 새 워커의 빈 캐시에서 시작하므로 해당하지 않는다.
 
 ## 약관·개인정보처리방침 URL
 
@@ -271,37 +328,51 @@ npm run update:prod -- --message "변경 요약"
 | `android.allowBackup` | `false` | OS 자동 백업(Android Auto Backup)에서 앱 데이터를 뺀다. 네이티브 변경이라 새 빌드가 필요하다 |
 | `android.blockedPermissions` | `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW`, `USE_BIOMETRIC`, `USE_FINGERPRINT`, `BIND_GET_INSTALL_REFERRER_SERVICE`, ShortcutBadger 런처 배지 권한 16개 | 쓰지 않는 템플릿/라이브러리 권한을 release manifest에서 뺀다. `SYSTEM_ALERT_WINDOW`는 디버그 빌드의 Performance Monitor에만 쓰인다. `READ/WRITE_EXTERNAL_STORAGE`는 유지한다. 권한별 출처와 판단은 아래 "Android 권한 목록" |
 | `expo-notifications` plugin `icon`, `color` | `./assets/images/notification-icon.png`, `#006D37` | Android 상태바 small icon은 알파 마스크로 그려진다. 아이콘은 `android-icon-foreground.png`의 리프 실루엣을 정사각으로 잘라낸 96x96 흰색+투명 PNG이고, color는 theme primary와 같다 |
-| 로컬 plugin `./plugins/withAndroidPlayCompat` | `<application>`에 `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY=true`, `uses-feature` `android.hardware.camera`·`android.hardware.camera.autofocus` `required="false"` | 대화면 세로 고정 임시 유지와 카메라 없는 기기 노출. **API 37 타깃부터 대화면 opt-out은 무효**. 아래 "대화면 호환과 카메라 기능 선언" |
+| 로컬 plugin `./plugins/withAndroidPlayCompat` | `<application>`에 `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY=true`, `uses-feature` `android.hardware.camera`·`android.hardware.camera.autofocus` `required="false"`, 라이브러리 activity 덮어쓰기(`PreviewActivity` 제거, `CropImageActivity` `exported="false"`) | 대화면 세로 고정 임시 유지, 카메라 없는 기기 노출, 권한 없는 exported activity 정리. **API 37 타깃부터 대화면 opt-out은 무효**. 아래 "대화면 호환과 카메라 기능 선언" |
 | `android.adaptiveIcon.monochromeImage` | `./assets/images/android-icon-monochrome.png` | Android 13+ 테마 아이콘(런처가 배경화면 색으로 단색 칠함). `android-icon-foreground.png`의 알파를 그대로 옮긴 1024x1024 회색(125)+투명 PNG로, 시스템은 알파만 마스크로 쓴다. 글리프 bbox 320~704/289~735 로 안전영역 안이라 잘리지 않는다. 다시 만들 때는 foreground 의 알파에서 생성한다(PIL: `putalpha`). 이전 파일은 Expo 템플릿 React 로고였다 |
 
 ### 대화면 호환과 카메라 기능 선언
 
 `plugins/withAndroidPlayCompat.js`(로컬 config plugin, CommonJS)가 `withAndroidManifest`로
-아래 두 가지를 넣는다. `expo/config-plugins`(= `@expo/config-plugins` 54.0.5)를 require한다.
+아래 세 가지를 넣는다. `expo/config-plugins`(= `@expo/config-plugins` 54.0.5)를 require한다.
 `app.json` `plugins`의 문자열 항목이라 `app.config.ts`의 plugin map을 그대로 통과해
 local/demo/prod 모두 적용된다. 이름이 같은 항목을 지우고 다시 넣으므로 prebuild를 반복해도
-결과가 같다.
+결과가 같다. `tools:` 속성을 쓰므로 `<manifest>`에 `xmlns:tools`가 없으면 넣는다
+(`AndroidConfig.Manifest.ensureToolsAvailable`. 템플릿에는 이미 있다).
 
 ```xml
-<uses-feature android:name="android.hardware.camera" android:required="false"/>
-<uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
-<application ...>
-  <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true"/>
-</application>
+<manifest xmlns:android="..." xmlns:tools="http://schemas.android.com/tools">
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+  <application ...>
+    <activity android:name=".MainActivity" .../>
+    <activity android:name="androidx.compose.ui.tooling.PreviewActivity" tools:node="remove"/>
+    <activity android:name="com.canhub.cropper.CropImageActivity" android:exported="false" tools:replace="android:exported"/>
+    <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true"/>
+  </application>
+</manifest>
 ```
 
 확인(2026-10-24): 저장소 사본에서 `APP_ENV=prod`(API/약관 URL은 `https://...invalid` 더미)와
 `APP_ENV=demo`로 `npx expo prebuild --platform android --no-install --clean`을 돌려 생성된
 `android/app/src/main/AndroidManifest.xml`에 위 항목이 들어가고, `blockedPermissions` 21개가
 `tools:node="remove"`, prod `usesCleartextTraffic="false"`(demo `"true"`), `screenOrientation="portrait"`가
-유지됨을 봤다. `--clean` 없이 한 번 더 돌린 결과도 같았다. **Gradle 빌드와 병합 manifest, 기기
-동작은 아직 확인 전이다**(확인 필요).
+유지됨을 봤다. `--clean` 없이 한 번 더 돌린 결과도 같았다. 같은 날 prod 로컬 빌드(앱 코드 = `8f118a1`)의
+병합 manifest와 AAB base manifest에서 property와 두 기능의 `required="false"`가 유지됐다
+(`aapt2 dump badging` `uses-feature-not-required`). activity 덮어쓰기(`007af01`)는 그 뒤에 추가해 사본 prebuild와
+`./gradlew :app:processReleaseMainManifest :app:processDebugMainManifest`(JDK 17)로 확인했고, 같은 날
+wave 3 demo release APK(같은 plugin 코드)를 `aapt2 dump xmltree`·`aapt2 dump badging`으로 봐
+`PreviewActivity` 0건, `com.canhub.cropper.CropImageActivity` `exported="false"`(`ExpoCropImageActivity`도
+`false`), 두 카메라 기능 `uses-feature-not-required`, `<application>`의 property 를 확인했다(아래
+"라이브러리 exported activity 정리"). 기기 동작: 대화면 opt-out 은 2026-10-24 wave 2 demo release
+APK(APK2, 이 plugin 포함)로 확인했다(아래 "대화면 opt-out"의 확인 항목). 남은 확인은 그 항목에 있다.
 
 회귀 테스트: `scripts/test/android-play-compat-plugin.test.mjs`가 `npm run verify`에서 plugin 함수에
 최소 manifest를 넣어 property 이름·값, 두 기능의 `required="false"`, `uses-feature`가 `<application>`
-바로 앞에 오는지(`XML.format` 직렬화 포함), 두 번 적용해도 같은지, 같은 이름 항목 교체와
-`app.json` 등록을 고정한다. 병합 manifest(라이브러리가 `required="true"`를 선언하는 경우)는 이
-테스트가 보지 못한다.
+바로 앞에 오는지(`XML.format` 직렬화 포함), 두 activity 덮어쓰기의 속성과 `xmlns:tools`, 두 번 적용해도
+같은지, 같은 이름 항목 교체(MainActivity와 다른 activity는 그대로)와 `app.json` 등록을 고정한다. 병합
+결과(라이브러리가 `required="true"`를 선언하는 경우, 라이브러리 activity가 실제로 지워지고 덮이는지)는
+이 테스트가 보지 못한다. Gradle 병합 산출물로 확인한다.
 
 **대화면 opt-out**
 
@@ -331,10 +402,14 @@ local/demo/prod 모두 적용된다. 이름이 같은 항목을 지우고 다시
   orientation, resizability, and aspect ratio restrictions"(2026-10-23 갱신,
   <https://developer.android.com/about/versions/16/behavior-changes-16>), Android 17 대비 글
   <https://developer.android.com/blog/posts/prepare-your-app-for-the-resizability-and-orientation-changes-in-android-17>.
-- 확인 필요: 이 변경이 들어간 폰 빌드에서 AI 추천 스와이프(임계값, 카드가 날아가는 거리, 카드
-  높이)와 바텀시트 열기·닫기·드래그 닫기가 이전과 같은지(현재 QA APK는 `09254ae` 빌드라 이 변경과
-  plugin이 없다), Android 16 Pixel Tablet·Pixel Fold 에뮬레이터에서 레터박스로 뜨는지, Play
-  Console의 대화면 관련 경고가 출시를 막는지.
+- 확인(2026-10-24, APK2 = wave 2 demo release, 이 변경과 plugin 포함): Android 16 에뮬레이터를
+  `wm size 2560x1600`·`wm density 320`(sw800dp) 가로로 두면 가운데 3:4 세로 레터박스로 뜬다(`dumpsys`
+  `areBoundsLetterboxed=true`, `letterboxReason=FIXED_ORIENTATION`. 변경 전에는 가로 전체로 늘어났다).
+  추가 메뉴·상세·신고 시트·분할 키보드 정상. 세로 1600x2560 은 레터박스 없이 전체 화면. 신고 시트가 열린
+  채 창 크기가 바뀌어도 시트가 다시 미끄러져 들어오지 않고 선택이 유지된다. 필터 시트의 핸들 드래그·배경
+  탭·뒤로가기 닫기, 폰의 스와이프 임계값도 통과했다(플링 속도·기울기·glow 느낌은 정량 확인하지 않음).
+- 남은 확인: Pixel Fold 에뮬레이터의 접기·펼치기, 실기기(태블릿·폴더블), Play Console 의 대화면 관련
+  경고가 출시를 막는지.
 
 **카메라 uses-feature**
 
@@ -347,16 +422,54 @@ local/demo/prod 모두 적용된다. 이름이 같은 항목을 지우고 다시
 - 매니페스트 병합은 `android:required`를 OR로 합친다. 어떤 라이브러리가 `required="true"`로
   선언하면 그 값이 이긴다. 지금은 그런 라이브러리가 없다(`node_modules/**/AndroidManifest.xml` 검색 0건,
   2026-09-25 demo release 병합 manifest에 `uses-feature` 없음). 빌드 산출물에서
-  `aapt2 dump badging <apk>`의 `uses-feature-not-required` 줄로 확인한다(확인 필요).
+  `aapt2 dump badging <apk>`의 `uses-feature-not-required` 줄로 확인한다. 2026-10-24 로컬 prod AAB와
+  wave 3 demo release APK 에서 두 기능 모두 `uses-feature-not-required`였다. 라이브러리를 올리면 다시 본다.
+
+**라이브러리 exported activity 정리**
+
+2026-10-24 prod 로컬 빌드 검증에서 release 병합 manifest에 권한도 intent-filter도 없이
+`exported="true"`인 라이브러리 activity 두 개가 나왔다. 앱 manifest(`src/main`)가 병합 우선순위가
+가장 높으므로 같은 이름의 `<activity>`를 tools 속성과 함께 넣어 고친다. `src/main`에 들어가므로
+debug(dev client) 빌드에도 똑같이 적용된다.
+
+| activity | 들어오는 경로 | 처리 | 근거 |
+| --- | --- | --- | --- |
+| `androidx.compose.ui.tooling.PreviewActivity` | `androidx.compose.ui:ui-tooling` 1.9.0 `AndroidManifest.xml`. `expo-dev-launcher/android/build.gradle:109`, `expo-dev-menu/android/build.gradle:89`의 `implementation` 의존성이라 release에도 들어온다(위 "production 빌드의 expo-dev-client") | `tools:node="remove"` | Android Studio가 `@Preview`를 기기에서 띄울 때 adb로 직접 여는 IDE 전용 호스트다. `node_modules`의 Kotlin/Java/manifest/Gradle 파일과 ui-tooling `classes.jar`에서 이 activity를 참조하는 곳은 자기 자신(내부 클래스 포함)뿐이고, dev-launcher·dev-menu 소스는 `@Preview` 주석(ui-tooling-preview)만 쓴다. `onCreate`가 `ApplicationInfo.FLAG_DEBUGGABLE`이 없으면 바로 `finish()`하므로(`javap`로 확인) release에서 실제로 열리지는 않는다. 목적은 권한 없는 exported 선언을 없애는 것이다. 클래스는 dex에 남지만 선언이 없어 실행할 수 없다. 대가: debug 빌드에서 Android Studio의 Compose preview 기기 실행이 안 된다(이 앱은 Compose UI를 직접 만들지 않는다) |
+| `com.canhub.cropper.CropImageActivity` | `com.vanniktech:android-image-cropper` 4.6.0 `AndroidManifest.xml:31-33`, `expo-image-picker/android/build.gradle:25` | `android:exported="false"` + `tools:replace="android:exported"` | expo-image-picker는 하위 클래스 `expo.modules.imagepicker.ExpoCropImageActivity`(`exported="false"`)를 명시적 Intent로 연다(`contracts/CropImageContract.kt:29`). 라이브러리 안에서 기반 activity를 여는 곳은 라이브러리 자체의 `CropImageContract`(명시적 Intent, 같은 앱)뿐이고, 앱은 크롭을 쓰지 않는다(`app/(tabs)/_layout.tsx` `allowsEditing: false`). 외부 앱이 부를 이유가 없다. 라이브러리 값과 달라 `tools:replace`가 없으면 병합이 실패한다. 하위 클래스는 별도 선언이라 영향이 없다. 지우지 않고 닫은 것은 같은 앱 안의 명시적 실행 경로를 남기기 위해서다 |
+
+- 노출됐을 때의 위험: `CropImageOptions`에 `customOutputUri`가 있어 외부 앱이 원본 URI와 출력 URI를
+  넘겨 앱 권한으로 읽고 쓰게 하는 경로가 이론상 가능하다. 실제로 악용되는지는 재현하지 않았다(확인 필요).
+  이번 변경으로 외부 실행 자체가 막힌다.
+- 확인(2026-10-24, 저장소 사본, prod 더미 URL, JDK 17): `./gradlew :app:processReleaseMainManifest
+  :app:processDebugMainManifest` 성공. 두 병합 manifest에 `PreviewActivity` 0건,
+  `CropImageActivity`는 `android:exported="false"`다. merger report는 PreviewActivity를 ui-tooling에서
+  `REJECTED`, CropImageActivity의 `android:exported`를 라이브러리 쪽 `REJECTED`로 기록한다. 우리 두 항목에는
+  "no other declaration present" 경고가 없다(이름이 맞아 실제로 덮였다는 뜻). release 병합 manifest의
+  `exported="true"`는 MainActivity(런처, deep link), `FirebaseInstanceIdReceiver`(`c2dm.permission.SEND`
+  보호), `ProfileInstallReceiver`(`DUMP` 보호) 세 개만 남았다. debug에는 dev-launcher의
+  `DevLauncherActivity`, `AuthActivity`가 더 있다(`src/debug` 전용, 원래 동작).
+- 확인(2026-10-24, wave 3 demo release APK, 같은 plugin 코드 — 커밋 `007af01`): `aapt2 dump xmltree`에서
+  `PreviewActivity` 0건, `com.canhub.cropper.CropImageActivity` `exported="false"`,
+  `ExpoCropImageActivity`도 `exported="false"`. 이 APK 로 돌린 Maestro 기본 suite 는 두 에뮬레이터에서 6/6
+  통과했다. 사진 선택·촬영 경로는 이 APK 로 따로 보지 않았다(앱은 크롭 activity 를 쓰지 않는다).
+- 확인 필요: 이 변경이 들어간 dev client(debug) 빌드에서 dev-launcher 화면·QR 스캔·dev menu가 이전과
+  같은지, 첫 EAS production AAB에서 `bundletool dump manifest`나 Play Console App bundle explorer로 두
+  activity가 위와 같은지, Play 사전 검사 보고서에서 exported 관련 경고가 사라지는지.
+- 라이브러리를 올릴 때: 이름이 바뀌거나 activity가 없어지면 `tools:node="remove"`/`tools:replace`가 짝을
+  못 찾아 병합 경고("was tagged ... but no other declaration present")만 남고 빌드는 통과한다
+  (CropImageActivity 항목은 클래스 없는 `exported="false"` 선언으로 남는다). Expo SDK나
+  expo-image-picker를 올리면 병합 manifest에서 `exported="true"` 목록을 다시 본다.
 
 ### Android 권한 목록
 
-2026-10-24 기준. 근거는 demo release prebuild(`e035cfb`, 2026-09-25)의 merged manifest와
-`android/app/build/outputs/logs/manifest-merger-release-report.txt`, `aapt2 dump permissions`
+**2026-10-24 로컬 production AAB(앱 코드 = `8f118a1`)에서 아래 "유지" 11개를 확인했다**
+(`aapt2 dump permissions`(AAB 에서 뽑은 arm64 APK)와 `bundletool dump manifest`(AAB base)가 같다.
+`AD_ID`, `READ_MEDIA_*`, `FOREGROUND_SERVICE*`, `SCHEDULE_EXACT_ALARM` 없음, 차단 21개 모두 빠짐 —
+`docs/quality/android-launch-runbook.md` 0.2·5.4). EAS 로 만든 AAB 를 올린 뒤 Play Console App bundle
+explorer 에서 다시 확인한다. 권한별 판단 근거는 demo release prebuild(`e035cfb`, 2026-09-25)의 merged
+manifest와 `android/app/build/outputs/logs/manifest-merger-release-report.txt`, `aapt2 dump permissions`
 결과와 각 라이브러리 소스다. 차단은 `app.json` `android.blockedPermissions`가
 `tools:node="remove"`로 넣는다(`APP_ENV=prod npx expo config --type introspect`로 확인).
-새 빌드의 실제 목록은 아직 확인 전이다(확인 필요: `aapt2 dump permissions <apk>` 또는 Play
-Console 앱 번들 탐색기).
 
 | 권한 | 추가하는 곳 | 판단 | 근거 |
 | --- | --- | --- | --- |
@@ -427,10 +540,16 @@ importance HIGH)을 만들어 쓴다. 이 채널은 "있으면 그대로 쓰고 
   `ui-tooling` 1.9.0, `play-services-code-scanner` 16.1.0, `mlkit:barcode-scanning` 17.3.0)은 release에도
   들어간다. 생성된 `android/app/build.gradle`은 `android.enableMinifyInReleaseBuilds`가 없으면
   minify를 끈다(기본 false).
+- 2026-10-24 로컬 production AAB(앱 코드 = `8f118a1`)에도 들어간다: `lib/<abi>/libbarhopper_v3.so`(arm64
+  4.95 MB, 압축 2.11 MB), `assets/mlkit_barcode_models/*.tflite` 3개(0.88 MB), 아래 manifest 구성요소.
+  dev-launcher·dev-menu 전용 의존성(Compose, Apollo, Koin 등)까지 합치면 arm64 dex 클래스의 약 31%다.
+  의존 경로는 `:expo` → `:expo-dev-launcher` → `com.google.mlkit:barcode-scanning` 17.3.0,
+  `play-services-code-scanner` 16.1.0.
 - 2026-09-25 demo release 병합 manifest에 들어온 것: `com.google.mlkit.vision.DEPENDENCIES=barcode_ui`
   meta-data(dev-launcher `src/main/AndroidManifest.xml`), `GmsBarcodeScanningDelegateActivity`,
   `MlKitComponentDiscoveryService`, `MlKitInitProvider`(모두 `exported="false"`),
-  `androidx.compose.ui.tooling.PreviewActivity`(`exported="true"`). `@expo/prebuild-config`가 설치된
+  `androidx.compose.ui.tooling.PreviewActivity`(`exported="true"`. 지금은 `plugins/withAndroidPlayCompat.js`가
+  `tools:node="remove"`로 뺀다 — 위 "라이브러리 exported activity 정리"). `@expo/prebuild-config`가 설치된
   `expo-dev-client`의 plugin을 자동 적용하므로(`build/plugins/withDefaultPlugins.js:227`)
   `withGeneratedAndroidScheme`이 prod MainActivity에도 `exp+keepeatfront` scheme을 넣는다(2026-10-24
   prod prebuild에서 확인).
@@ -452,12 +571,14 @@ Data safety 영향:
 - ML Kit Android 데이터 공시(<https://developers.google.com/ml-kit/android-data-disclosure>)는 기기
   정보·앱 정보·성능 지표 등을 진단·사용 분석 목적으로 HTTPS로 보낸다고 쓰지만, API를 호출할 때만
   보내는지는 적혀 있지 않다. `MlKitInitProvider`는 앱 시작 때 OS가 만드는 content provider라 코드만으로
-  "전송 없음"을 확정할 수 없다(확인 필요: production 빌드에서 네트워크 관찰).
+  "전송 없음"을 확정할 수 없다(확인 필요: 외부 네트워크가 되는 기기에서 production 빌드의 네트워크
+  관찰. 2026-10-24 로컬 prod APK 부팅 확인은 외부 DNS 가 없는 에뮬레이터라 관찰하지 못했다).
 - `barcode_ui` meta-data는 Play 스토어 설치 때 Google Play 서비스가 스캐너 모듈을 자동으로 내려받게
   하는 선언이다(<https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner>, 2026-10-21
   갱신). 앱이 아니라 Play 서비스가 받는다.
-- Data safety 답안 반영은 `docs/legal/store-privacy-answers.md` 담당이 정한다. 첫 production AAB는 Play
-  Console App bundle explorer나 `bundletool dump manifest`로 위 구성요소가 들어갔는지 다시 본다.
+- Data safety 답안은 `docs/legal/store-privacy-answers.md` C5(포함 확인, 전송만 확인 필요). 첫 EAS
+  production AAB도 Play Console App bundle explorer나 `bundletool dump manifest`로 위 구성요소가
+  들어갔는지 다시 본다.
 - 다시 볼 때: Android `debugOnly`나 profile별 autolinking 제외가 Expo에 생기면 그때 적용한다.
 
 ## 설정 책임 파일
@@ -466,12 +587,13 @@ Data safety 영향:
 | --- | --- |
 | `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환. 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증, prod 릴리스 번들의 약관/개인정보처리방침 URL 검증 |
 | `scripts/start-variant.mjs` | Metro 명령별 API URL 선택과 환경 주입 |
+| `scripts/set-app-identifier.mjs` | 앱 식별자(Android package, 선택으로 iOS bundle identifier) 일괄 치환. 기본은 미리 보기(위 "앱 식별자 일괄 치환") |
 | `constants/config.ts` | 최종 `EXPO_PUBLIC_API_URL` 검증과 `API_BASE_URL` 제공. `LEGAL_URLS`(https가 아니면 `null`) 제공 |
 | `eas.json` | development/demo/production build profile과 Update channel 설정. production Android AAB와 submit profile(내부 테스트 트랙, draft) |
 | `package.json` `update:demo`, `update:prod` | EAS Update의 `APP_ENV`/channel/environment 조합 고정 |
 | `.easignore` | EAS Build 업로드 제외 목록(`.gitignore`를 대체) |
 | `.env.example` | 로컬 `.env` 작성 예시 |
-| `plugins/withAndroidPlayCompat.js` | AndroidManifest 보정: 대화면 세로 고정 임시 opt-out(API 37 타깃부터 무효), 카메라 `uses-feature` `required="false"` |
+| `plugins/withAndroidPlayCompat.js` | AndroidManifest 보정: 대화면 세로 고정 임시 opt-out(API 37 타깃부터 무효), 카메라 `uses-feature` `required="false"`, 라이브러리 exported activity 정리(`PreviewActivity` 제거, `CropImageActivity` `exported="false"`) |
 
 설정 변경 후에는 local/demo/prod 각각의 `npx expo config` 결과와
 `npm run verify`를 확인한다. 실제 EAS Build와 배포는 별도 승인 없이 실행하지 않는다.

@@ -3,7 +3,7 @@
 작성일: 2026-10-24 · 대상: Play Console **정책 > 앱 콘텐츠**의 선언 전체와 **데이터 보안(Data safety)** 양식. 법률 자문이 아니다.
 
 - 1.0 은 Android 전용이다. iOS App Store "앱이 수집하는 개인정보" 답안은 맨 아래 7절(iOS 출시 때 다시 작성)에 자리만 둔다.
-- 서버 쪽 사실은 [`../quality/backend-code-facts-2026-10-24.md`](../quality/backend-code-facts-2026-10-24.md)(백엔드 `origin/dev` `abf3e97`)에서 가져왔다. 그 문서의 신뢰도 표기([코드 확인] 등)가 이 답안에도 그대로 적용된다. **"코드가 X 한다"는 "운영 서버가 X 한다"가 아니다** — 1.0 이 붙을 운영 서버의 배포 브랜치가 아직 확인되지 않았다(같은 문서 7절, 10절 P0-1).
+- 서버 쪽 사실은 [`../quality/backend-code-facts-2026-10-24.md`](../quality/backend-code-facts-2026-10-24.md)(백엔드 `origin/dev` `abf3e97`)에서 가져왔다. 그 문서의 신뢰도 표기([코드 확인] 등)가 이 답안에도 그대로 적용된다. **"코드가 X 한다"는 "운영 서버가 X 한다"가 아니다** — 1.0 이 붙을 운영 서버의 배포 브랜치가 아직 확인되지 않았다(같은 문서 7절, 백엔드 요청 P0-1).
 - 콘솔 메뉴·문항 이름은 바뀐다. 아래 이름은 도움말 문서 기준이며, 화면과 다르면 화면을 따른다.
 - 이 답안은 개인정보 처리방침([`privacy-policy.md`](privacy-policy.md))과 어긋나면 안 된다. 한쪽을 고치면 다른 쪽도 고친다.
 
@@ -16,6 +16,7 @@
 | [정책] | Play Console 도움말·정책 페이지(2026-10-24 열람). `support.google.com/googleplay/android-developer/answer/<번호>` 는 번호만 적는다 |
 | [업체] | 외부 업체 공개 문서 |
 | [판단] | 위 근거를 KeepEat 에 적용한 해석 |
+| 백엔드 요청 P0-n·P1-n | [`../quality/backend-requests-2026-10-24.md`](../quality/backend-requests-2026-10-24.md) 의 요청 번호. `backend-code-facts-2026-10-24.md` 10절의 1~22 항목 번호와 다르다(대응표는 그 절 머리) |
 | **조건부 Cn** | 1절의 조건 n 에 따라 답이 바뀐다 |
 
 Play 의 정의([정책] 10787469):
@@ -31,11 +32,11 @@ KeepEat 의 외부 업체는 모두 서비스 제공업체로 분류한다: 서�
 
 | # | 조건 | 이 답안의 가정 | 가정이 틀리면 |
 | --- | --- | --- | --- |
-| C1 | `GEMINI_API_KEY` 의 Google Cloud 프로젝트가 결제(유료) 등급인가 | **유료** | 무료 등급은 Google 이 입력·출력을 제품 개선에 쓰고 사람이 검토할 수 있다([업체] https://ai.google.dev/gemini-api/terms). 그러면 Google 을 서비스 제공업체로 보기 어렵다 → "앱 활동 > 기타 사용자 제작 콘텐츠"를 **공유: 예(목적: 앱 기능)**로 바꾸고, 처리방침 4·5·6번 구성(위탁 → 제3자 제공)도 다시 써야 한다. 유료 전환을 권한다([백엔드] 10절 P0-2) |
+| C1 | `GEMINI_API_KEY` 의 Google Cloud 프로젝트가 결제(유료) 등급인가 | **유료** | 무료 등급은 Google 이 입력·출력을 제품 개선에 쓰고 사람이 검토할 수 있다([업체] https://ai.google.dev/gemini-api/terms). 그러면 Google 을 서비스 제공업체로 보기 어렵다 → "앱 활동 > 기타 사용자 제작 콘텐츠"를 **공유: 예(목적: 앱 기능)**로 바꾸고, 처리방침 4·5·6번 구성(위탁 → 제3자 제공)도 다시 써야 한다. 유료 전환을 권한다(백엔드 요청 P0-9) |
 | C2 | AI 추천 레시피를 저장하면 공용 레시피가 되는 동작을 1.0 에서도 유지하는가 | 유지(현재 코드) | 데이터 보안 답은 그대로다(공용 사본에 작성자 정보가 없어 사용자 데이터의 공유로 보지 않음 [판단]). 바뀌는 것은 콘텐츠 등급의 사용자 콘텐츠 문항(6절)과 처리방침·약관·계정 삭제 안내의 `{{공용 레시피 공개 시 유지}}` 줄이다 |
 | C3 | OpenAI 조직·프로젝트의 데이터 설정: (가) 무보관(ZDR)이 승인됐는가, (나) 데이터 공유(학습 opt-in)가 꺼져 있는가 | (가) 미승인(기본값: 악용 모니터링 로그 기본 최대 30일), (나) 꺼짐(기본값: API 입력은 opt-in 하지 않으면 학습에 쓰이지 않음) | (가) 승인됐다면 "사진"의 임시 처리를 "예"로 바꾸는 것을 검토한다. 단 CSAM 탐지에 걸린 이미지는 ZDR 이어도 수동 검토용으로 보관될 수 있다. (나) 데이터 공유가 켜져 있으면 OpenAI 가 사진을 자기 목적에 쓰므로 "사진"을 **공유: 예**로 바꾸고, 처리방침 3·6번의 "모델 학습에는 사용하지 않습니다" 문구를 지운다(처리방침 4·5번의 위탁 구성도 다시 본다). [업체] https://developers.openai.com/api/docs/guides/your-data, [백엔드] 2절 |
 | C4 | 운영 서버 앞단(프록시·로드밸런서)이 요청 URL 의 쿼리 문자열과 IP 를 접근 로그에 남기는가 | 남기지 않음(앱 서버 코드는 남기지 않음, [백엔드] 3.2절) | 남기면 "인앱 검색 기록"의 임시 처리를 "아니요"로 바꾸고, 처리방침 2번 가.의 "운영자 서버는 검색어를 저장하지 않습니다" 문장과 "자동 생성 정보" 행의 IP 설명, 3번 서버 로그 행도 고친다. 아래 "위치" 행의 IP 설명도 다시 본다 |
-| C5 | production AAB 에 ML Kit 바코드 SDK(`expo-dev-launcher` 경유)가 들어가 데이터를 보내는가 | 확인 전. 데모 release manifest 에는 `MlKitInitProvider` 가 있다(`android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml:335`, 2026-09-25 빌드) | 들어가고 전송한다면 "앱 정보 및 성능 > 진단"과 "기기 또는 기타 ID" 목적에 분석을 더해야 한다([정책] https://developers.google.com/ml-kit/android-data-disclosure). production 빌드에서 `expo-dev-client` 를 빼는 쪽이 깔끔하다(이 문서 담당 밖) |
+| C5 | production AAB 에 들어가는 ML Kit 바코드 SDK(`expo-dev-launcher` 경유)가 데이터를 보내는가 | **들어가지만 보내지 않음**으로 본다. 포함은 2026-10-24 로컬 production AAB(앱 코드 = `8f118a1`)에서 확인했다: `libbarhopper_v3.so`, 바코드 모델(`assets/mlkit_barcode_models/*.tflite`), 앱 시작 때 생성되는 `MlKitInitProvider`, `MlKitComponentDiscoveryService`, `GmsBarcodeScanningDelegateActivity`(`exported="false"`). 앱 코드는 ML Kit 을 부르지 않는다. **외부 전송 여부만 확인 필요**다 — 검증 기기에 외부 DNS 가 없어 관찰하지 못했다. Expo SDK 54 에는 production 빌드에서만 `expo-dev-client` 를 빼는 공식 방법이 없어 그대로 둔다(`docs/frontend/environment-configuration.md` "production 빌드의 expo-dev-client") | 전송한다면 "앱 정보 및 성능 > 진단"과 "기기 또는 기타 ID" 목적에 분석을 더해야 한다([정책] https://developers.google.com/ml-kit/android-data-disclosure). 확인 방법: 외부 네트워크가 되는 기기에서 production 빌드를 처음 실행하며 트래픽을 본다. EAS AAB 업로드 뒤 App bundle explorer 에서 포함 여부를 다시 본다 |
 | C6 | 레시피 신고 API 가 어떤 항목을 저장하는가 | 제안 계약대로 사유·자세한 내용·대상 레시피(또는 저장 전 추천 스냅샷)·신고자 id 저장(`docs/decisions/2026-10-24-recipe-content-report.md` "백엔드 계약 제안") | 저장 항목이 달라지면 "기타 사용자 제작 콘텐츠" 설명과 처리방침 2번 "레시피 신고" 행을 고친다. API 가 배포되기 전에도 앱은 신고를 서버로 보내므로(응답은 500) 수집 신고는 그대로 둔다 |
 | C7 | 1.0 이 붙을 운영 서버가 `origin/dev` 기준인가 | `origin/dev` | `origin/BE`(운영 배포 워크플로 브랜치)는 21커밋 뒤라 푸시 `notificationId`, AI 1일 1회 제한 등이 없다([백엔드] 1절). 수집 항목 자체는 같지만 처리방침의 "알림 번호" 문구가 달라진다 |
 | C8 | OCR 업로드 JPEG 에 GPS 등 촬영 위치 EXIF 가 남는가 | 남지 않음 — **실기 확인 전**. 업로드 파일은 모두 `expo-image-manipulator` 로 다시 인코딩한 JPEG 이고([앱] `app/crop.tsx:406-409`, `services/ocr.ts:354-359`), Android 구현은 `Bitmap.compress` 로 새 파일을 쓰며 EXIF 를 옮기는 코드가 없다(`node_modules/expo-image-manipulator/android/src/main/java/expo/modules/imagemanipulator/ImageManipulatorModule.kt:129`, 같은 폴더 `grep -i exif` 0건) [판단]. 서버는 EXIF 를 지우지 않고 사진 바이트를 그대로 OpenAI 에 보낸다([백엔드] 2절) | 남으면 "위치 > 정확한 위치"를 **수집: 예 / 선택 / 앱 기능**으로 신고하고 처리방침 2번 다.의 "위치 정보에 접근하지 않습니다"도 고친다. 또는 앱에서 EXIF 를 지운다. 확인 방법: GPS 태그가 있는 갤러리 사진으로 업로드 파일의 EXIF 를 실기에서 본다 |
@@ -79,7 +80,7 @@ KeepEat 의 외부 업체는 모두 서비스 제공업체로 분류한다: 서�
 
 | 카테고리(유형) | 근거 |
 | --- | --- |
-| 위치(대략적·정확한 위치) | 위치 권한 없음(`aapt2 dump permissions`, 아래 6절 "광고 ID" 행의 APK). 서버 애플리케이션은 IP 를 DB 에 저장하지 않고 요청 횟수 제한에 메모리에서 쓰며, IP 로 위치를 추정하는 코드가 없다([백엔드] 3.1절 끝, 3.2절). 데모 프로필에서는 Swagger 인증 차단 경고 로그에 IP 가 남는다(같은 3.2절). 앞단 접근 로그는 **조건부 C4**, 업로드 사진의 촬영 위치(EXIF)는 **조건부 C8** |
+| 위치(대략적·정확한 위치) | 위치 권한 없음(`aapt2 dump permissions`, 아래 6절 "광고 ID" 행의 로컬 production AAB). 서버 애플리케이션은 IP 를 DB 에 저장하지 않고 요청 횟수 제한에 메모리에서 쓰며, IP 로 위치를 추정하는 코드가 없다([백엔드] 3.1절 끝, 3.2절). 데모 프로필에서는 Swagger 인증 차단 경고 로그에 IP 가 남는다(같은 3.2절). 앞단 접근 로그는 **조건부 C4**, 업로드 사진의 촬영 위치(EXIF)는 **조건부 C8** |
 | 개인 정보(주소, 전화번호, 인종·민족, 정치·종교적 신념, 성적 지향, 기타 정보) | 입력란이 없다 |
 | 금융 정보(전체) | 결제·구매 없음. "구매" 버튼은 쿠팡 검색 화면을 외부로 연다(처리방침 4번) |
 | 건강 및 피트니스 | 레시피의 열량은 레시피 속성이며 개인의 섭취를 기록하지 않는다(칼로리 필터 `app/(tabs)/explore.tsx:396-398`) |
@@ -112,7 +113,7 @@ KeepEat 의 외부 업체는 모두 서비스 제공업체로 분류한다: 서�
 | --- | --- | --- |
 | 개인정보처리방침 | 공개한 `privacy.html` 주소 | [정책] 10144311: 공개·활성 URL, PDF 불가, 앱 안에서도 열 수 있어야 함(앱은 `LEGAL_URLS`, `constants/config.ts:52`). `{{ }}` 가 남은 채 제출하지 않는다 |
 | 광고 | **아니요** | 광고 SDK 없음(`package.json` 의존성에 광고·분석 SDK 없음). [정책] 9859455 |
-| 앱 액세스 | **일부 또는 전체 기능이 제한됨** + 심사용 이메일 가입 계정 | 영문 안내문과 계정 준비 조건은 [`../store/play-store-listing.md`](../store/play-store-listing.md) 8절. AI 추천은 사용자당 하루 1회 성공 기준이고 심사 계정 예외 장치가 없다([백엔드] 6절, 10절 P0-5). [정책] 15748846 |
+| 앱 액세스 | **일부 또는 전체 기능이 제한됨** + 심사용 이메일 가입 계정 | 영문 안내문과 계정 준비 조건은 [`../store/play-store-listing.md`](../store/play-store-listing.md) 8절. AI 추천은 사용자당 하루 1회 성공 기준이고 심사 계정 예외 장치가 없다([백엔드] 6절, 백엔드 요청 P0-8). [정책] 15748846 |
 | 콘텐츠 등급(IARC) | 설문 작성 | 아래 "콘텐츠 등급 설문 메모" |
 | 타겟 연령 및 콘텐츠 | **결정 필요**(권장: 18세 이상만) | Gemini API 약관의 18세 조항. 바뀌는 문장과 장단점은 [`README.md`](README.md) 2번 "연령 기준 결정 필요". 지금 문서는 만 14세 이상이다. 등록정보에 아동 대상 요소가 없어야 한다([정책] 9867159) |
 | 뉴스 앱 | **아니요** | 뉴스·매거진 기능 없음([정책] 16189314) |
@@ -120,13 +121,13 @@ KeepEat 의 외부 업체는 모두 서비스 제공업체로 분류한다: 서�
 | 정부 앱 | **아니요** | 정부 기관이 개발·운영하지 않음([정책] 9514050) |
 | 금융 기능 | **금융 기능 없음** | 결제·대출·투자 기능 없음. 모든 앱이 작성해야 한다([정책] 13849271) |
 | 건강 앱 | **건강 기능 없음** | 개인 건강·피트니스 정보를 기록·동기화하지 않는다. 열량은 레시피 정보다(`app/(tabs)/explore.tsx:396-398`). 스토어 설명에서 다이어트·칼로리 관리를 내세우면 다시 판단([정책] 14738291, 13996367) |
-| 광고 ID | **아니요(사용 안 함)** | `aapt2 dump permissions` 로 데모 release APK(`09254ae` 빌드, 2026-10-24)를 확인한 결과 `com.google.android.gms.permission.AD_ID` 가 없다. `node_modules` 의 라이브러리 `AndroidManifest.xml` 에서도 `AD_ID` 0건. 그 뒤 커밋(`91fcbf2`)은 `blockedPermissions` 를 늘렸을 뿐 권한을 더하지 않았다. **production AAB 로 다시 확인**(앱 번들 탐색기 또는 `aapt2 dump permissions`). [정책] 6048248 |
+| 광고 ID | **아니요(사용 안 함)** | 2026-10-24 로컬 production AAB(앱 코드 = `8f118a1`)를 `aapt2 dump permissions`(AAB 에서 뽑은 arm64 APK)와 `bundletool dump manifest`(AAB base)로 확인한 결과 권한은 11개이고 `com.google.android.gms.permission.AD_ID` 는 없다(`docs/quality/android-launch-runbook.md` 0.2·5.4). `node_modules` 의 라이브러리 `AndroidManifest.xml` 에서도 `AD_ID` 0건. **EAS 로 만든 AAB 를 올린 뒤 Play Console App bundle explorer 에서 다시 확인**한다. [정책] 6048248 |
 | 권한 선언 양식(SMS·통화 기록 등) | 해당 없음 | 고위험 권한 없음 |
 | 사진·동영상 권한 | 해당 없음 | `READ_MEDIA_IMAGES`/`READ_MEDIA_VIDEO` 없음, `READ_EXTERNAL_STORAGE` 는 `maxSdkVersion="32"`, 갤러리는 시스템 사진 선택 도구(`docs/frontend/environment-configuration.md` "Android 권한 목록"). [정책] 14115180 |
-| 포그라운드 서비스, 전체 화면 인텐트, 정확한 알람 | 해당 없음 | `FOREGROUND_SERVICE*`, `USE_FULL_SCREEN_INTENT`, `SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM` 없음(위 APK). [정책] 13392821 |
+| 포그라운드 서비스, 전체 화면 인텐트, 정확한 알람 | 해당 없음 | `FOREGROUND_SERVICE*`, `USE_FULL_SCREEN_INTENT`, `SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM` 없음(위 로컬 production AAB). [정책] 13392821 |
 | 데이터 보안 | 2~5절 | |
 
-현재 권한 목록(wave 1 이후 설정 기준): `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `READ_EXTERNAL_STORAGE`(maxSdk 32), `WRITE_EXTERNAL_STORAGE`, `VIBRATE`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE`, 앱 내부 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. 미디어 권한 없음. 출처와 판단은 `docs/frontend/environment-configuration.md` "Android 권한 목록"이며, 새 빌드의 실제 목록은 확인 전이다.
+현재 권한 목록(2026-10-24 로컬 production AAB 에서 확인한 11개): `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `READ_EXTERNAL_STORAGE`(maxSdk 32), `WRITE_EXTERNAL_STORAGE`, `VIBRATE`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE`, 앱 내부 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. 미디어 권한·`AD_ID` 없음. 출처와 판단은 `docs/frontend/environment-configuration.md` "Android 권한 목록"이다. EAS AAB 업로드 뒤 App bundle explorer 에서 같은 목록인지 다시 확인한다(`docs/quality/android-launch-runbook.md` 5.4).
 
 ### 콘텐츠 등급 설문 메모
 
@@ -137,7 +138,7 @@ KeepEat 의 외부 업체는 모두 서비스 제공업체로 분류한다: 서�
 | 폭력·성적 내용·욕설·공포 | 없음 | 앱이 만드는 콘텐츠는 레시피뿐 |
 | 약물·주류·담배 | **확인 필요** | AI 레시피 재료에 맛술·와인 등 조리용 주류가 나올 수 있다. 문항이 "언급"까지 묻는지 화면에서 보고 판단 |
 | 사용자 간 소통(채팅·메시지) | 없음 | 채팅·댓글·DM 없음 |
-| 사용자 제작 콘텐츠 공유 | **C2 에 따름** | 공용 저장을 유지하면 저장한 AI 레시피가 작성자 없이 다른 사용자에게 보이므로 "예" 쪽으로 답하고, 앱 안 신고(`components/RecipeReportSheet.tsx`)와 관리자 조치를 근거로 든다. 서버 신고 API·관리자 숨김은 아직 없다([백엔드] 5절, 10절 P0-7). 공용 저장을 없애면 "아니요" |
+| 사용자 제작 콘텐츠 공유 | **C2 에 따름** | 공용 저장을 유지하면 저장한 AI 레시피가 작성자 없이 다른 사용자에게 보이므로 "예" 쪽으로 답하고, 앱 안 신고(`components/RecipeReportSheet.tsx`)와 관리자 조치를 근거로 든다. 서버 신고 API·관리자 숨김은 아직 없다([백엔드] 5절, 백엔드 요청 P0-4·P0-5, 공용 레시피 방향은 P0-6). 공용 저장을 없애면 "아니요" |
 | 생성형 AI 콘텐츠 | 문항이 있으면 **예** | 보유 식재료로 레시피 텍스트를 생성한다. Play AI 생성 콘텐츠 정책상 앱 안 신고가 필요하며 프론트는 구현됐다([정책] 13985936, `docs/decisions/2026-10-24-recipe-content-report.md`) |
 | 위치 공유, 디지털 상품 구매, 개인정보 공유 | 없음 | |
 
@@ -149,7 +150,7 @@ iOS 출시 때 다시 작성한다. 2026-09-21 초안은 `git show 42808bb:docs/
 
 - C1~C8(1절). C8 은 실기 확인이 필요하다.
 - 콘솔 선택지 문구: 계정 생성 방법, 광고 ID 선언 문항, 콘텐츠 등급 카테고리·UGC·생성형 AI 문항.
-- production AAB 의 실제 권한·SDK(ML Kit, `AD_ID`) — 업로드 후 앱 번들 탐색기.
+- EAS production AAB 를 올린 뒤 App bundle explorer 로 권한 11개·`AD_ID` 없음·ML Kit 포함을 다시 확인한다(로컬 production AAB 로는 2026-10-24 확인). ML Kit 의 외부 전송(C5)은 확인 필요.
 - Google 로그인 경로의 동의는 체크박스가 아니라 고지 방식(`app/login.tsx`)이고, 동의 여부·시각·문서 버전과 만 14세 확인을 서버에 기록하지 않는다([백엔드] 3.2절). 데이터 보안 양식 밖의 문제지만 처리방침 1번의 처리 근거와 함께 결정한다(README 2번 "문서를 공개하기 전에").
 - 눈에 띄는 고지([정책] 10144311): 사진이 외부 업체(OpenAI)로 간다는 점을 사진 인식 첫 사용 전에 짧게 안내하는 화면을 검토한다. AI 추천으로 가는 정보는 계정과 연결되지 않은 식재료 이름이라 부담이 작다.
 - 이 답안을 콘솔에 입력한 날짜와 입력한 사람을 이 문서 맨 위에 적어 둔다(양식이 패키지당 하나라 나중에 바꿀 때 기준이 된다).

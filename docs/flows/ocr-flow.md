@@ -51,7 +51,7 @@
 
 ## 업로드 크기 예산
 
-서버 한도(근거: `docs/quality/backend-code-facts-2026-10-24.md` 7.1, **[코드상 유력]**): 백엔드는 `spring.servlet.multipart.max-file-size`를 설정하지 않아 Spring Boot 4.0.5 기본값 1MB(1,048,576 바이트)가 걸린다. 서비스 코드의 10MB 검사(`OcrService.java:36`)에는 닿지 못한다. 넘으면 `MaxUploadSizeExceededException`이 전용 처리기 없이 전역 `Exception` 처리기로 가 **500 `INTERNAL_ERROR`**(413 아님)가 될 가능성이 높다. 실제 응답은 별도 백엔드 실측으로 확인 중이다(확인 필요).
+서버 한도(근거: `docs/quality/backend-code-facts-2026-10-24.md` 7.1 — 코드 기준 **[코드상 유력]**, 로컬 실측으로 확인. 운영 서버는 확인 필요): 백엔드는 `spring.servlet.multipart.max-file-size`를 설정하지 않아 Spring Boot 4.0.5 기본값 1MB(1,048,576 바이트)가 걸린다. 서비스 코드의 10MB 검사(`OcrService.java:36`)에는 닿지 못한다. 넘으면 `MaxUploadSizeExceededException`이 전용 처리기 없이 전역 `Exception` 처리기로 가 **500 `INTERNAL_ERROR`**(413 아님)가 된다. **2026-10-24 로컬 실측으로 확인했다**(같은 서버 코드 `abf3e97`): 1.42 MiB(1,487,335 바이트) JPEG 업로드 → 45 ms 만에 500 `INTERNAL_ERROR`, 서버 로그 `MaxUploadSizeExceededException`(원인 `FileSizeLimitExceededException`, 한도 1,048,576 바이트). OpenAI 는 호출되지 않았다. 서버가 한도를 올리고 413 으로 응답하게 해 달라는 요청은 `docs/quality/backend-requests-2026-10-24.md` P0-7 이다.
 
 앱의 보장(`utils/ocrUploadBudget.ts`, 호출은 `services/ocr.ts`):
 
@@ -66,7 +66,7 @@
 - 실기 확인(2026-10-24, emulator-5554 Pixel 7 API 34, wave 2 코드 demo 빌드, OCR 요청은 로컬 프록시가 가로채 OpenAI 에 보내지 않음): 앱 로그 `[ocr] upload 1210x1210 q0.8 758772B attempt 1/3 (1 encoded) within-budget`의 바이트 수가 프록시가 받은 multipart `image` 파트 크기(758,772)와 정확히 같았다 — Android 에서 `fetch` → `blob().size` 측정이 동작한다. 이 빌드는 위 크롭 좌표 수정 **전**이라 해상도가 1210px 였고, 사다리가 2단계 이상 내려가는 경우는 실기로 보지 못했다(단위 테스트로만 고정, 확인 필요).
 - 시도마다 `ImageManipulator` 캐시 폴더에 파일이 하나씩 남는다(예전에도 업로드 파일은 남았다). 지우려면 `expo-file-system`이 필요해 두었다. 캐시라 OS가 정리할 수 있다.
 
-크기 추정(2026-10-24, 합성 사진 + Pillow, 실사진 아님): 앱 파이프라인(카메라 원본 q95 → 화면 crop 창 → 긴 변 축소 → q100 → 업로드 품질)을 Pillow로 근사했다. 컨테이너는 하네스 `crop-geometry.test.mjs`의 `LAYOUT`과 같은 363×484(3:4)라 crop 창은 정사각형이다 — 확대·이동 없이 자르면 12MP 세로 사진(3024×4032)은 2419×2419 → 2048×2048, 가로 사진(4032×3024)은 1815×1815(축소 없음)가 올라간다. 처음 표는 전체 화면 컨테이너(393×720)로 근사해 crop이 세로로 긴 직사각형(1491×2048 등)이었고 파일 크기를 작게 잡았다 — 다시 쟀다(`ocr-size/gen4.py`, `gen5.py`). Android `Bitmap.compress`와 양자화 테이블·크로마 서브샘플링(4:2:0)이 비슷하지만 같지는 않다. 스크립트·결과는 세션 scratchpad(`ocr-size/gen*.py`)에만 있다.
+크기 추정(2026-10-24, 합성 사진 + Pillow, 실사진 아님): 앱 파이프라인(카메라 원본 q95 → 화면 crop 창 → 긴 변 축소 → q100 → 업로드 품질)을 Pillow로 근사했다. 컨테이너는 하네스 `crop-geometry.test.mjs`의 `LAYOUT`과 같은 363×484(3:4)라 crop 창은 정사각형이다 — 확대·이동 없이 자르면 12MP 세로 사진(3024×4032)은 2419×2419 → 2048×2048, 가로 사진(4032×3024)은 1815×1815(축소 없음)가 올라간다. 처음 표는 전체 화면 컨테이너(393×720)로 근사해 crop이 세로로 긴 직사각형(1491×2048 등)이었고 파일 크기를 작게 잡았다 — 정사각형 crop 으로 다시 쟀다. Android `Bitmap.compress`와 양자화 테이블·크로마 서브샘플링(4:2:0)이 비슷하지만 같지는 않다. **근거 스크립트와 합성 사진은 저장소에 없다**(작업 중 임시로 만든 것이라 커밋하지 않았다). 아래 표를 다시 확인하려면 같은 방법으로 재측정해야 한다(재측정 필요).
 
 | 장면(12MP, 카메라 q95 원본 크기) | crop 창 → 업로드 크기 | 2048 · q80 | 2048 · q70 | 2048 · q60 | 1600 · q70 | 1280 · q60 | 예산 안 첫 단계 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -170,7 +170,7 @@
 ## TODO / 확인 필요
 
 - OCR 후보가 빈 배열일 때: 현재는 crop에 머물며 inline 안내(위 "현재 흐름" 6). 서버가 0건을 200 `[]`로 주는지 422로 주는지 미관찰(BE-OCR-3)이라, 실기에서 글자 없는 사진으로 dev 로그 `[API RES] 200 /api/v1/ocr/parse {candidates: []}` 여부를 확인해야 한다. 422면 기존 422 토스트 경로다.
-- OCR 업로드 크기: 서버 한도 1 MiB는 코드상 유력이고(위 "업로드 크기 예산") 초과 시 실제 status(500 예상)는 백엔드 실측 확인 필요. 백엔드가 한도를 올리고 413으로 응답하게 바꾸면(백엔드 요청 P0-4) `OCR_SERVER_MAX_FILE_BYTES`·예산을 다시 정한다. Tomcat은 한도를 크게 넘는 본문을 끝까지 읽지 않고 연결을 끊을 수 있어(기본 `maxSwallowSize` 2MB) 그때는 500이 아니라 응답 없는 실패("네트워크 연결을 확인…")로 보일 수 있다 — 예산 이하 업로드에는 해당 없음, 확인 필요.
+- OCR 업로드 크기: 서버 한도 1 MiB 와 초과 시 500 은 2026-10-24 로컬 실측으로 확인했다(위 "업로드 크기 예산"). 운영 서버가 같은 코드로 배포되는지는 확인 필요. 백엔드가 한도를 올리고 413으로 응답하게 바꾸면(`docs/quality/backend-requests-2026-10-24.md` P0-7) `OCR_SERVER_MAX_FILE_BYTES`·예산을 다시 정한다. Tomcat은 한도를 크게 넘는 본문을 끝까지 읽지 않고 연결을 끊을 수 있어(기본 `maxSwallowSize` 2MB) 그때는 500이 아니라 응답 없는 실패("네트워크 연결을 확인…")로 보일 수 있다 — 예산 이하 업로드에는 해당 없음, 확인 필요.
 - 크롭 좌표 수정(`computeCropRect`, 위 "현재 흐름" 3)을 실기에서 다시 확인한다: 긴 변 2048px 초과 사진(카메라 원본, 격자 이미지)으로 업로드 영역이 화면 창과 같은지, 50MP급 사진에서 원본 디코드(`cropImageForOcr`의 `renderAsync`, 비트맵 약 200MB)가 메모리 문제를 일으키지 않는지(예전 `manipulateAsync`도 같은 디코드를 했다). `manipulate(ref)`로 디코드한 비트맵에서 자르는 경로는 단위 테스트가 없어 실기 확인 필요. iOS `Image.getSize`가 원본 크기를 주는지도 확인 필요.
 - 크기 추정은 합성 사진 기준이다. 실기기 `[ocr] upload` 로그로 실사진 크기 분포와 사다리 단계 분포를 확인한다. 실사진(긴 영수증 포함)으로 2048 vs 1600/1280 인식률과 `[ocr] parsed in` 시간을 비교한 뒤 첫 단계 해상도를 낮출지 정한다. multipart 필드(`image`, `image/jpeg`)는 실측과 일치한다.
 - OCR 단위 문자열 목록(백엔드 요청). 실측은 `개`·`ml`뿐이라 `normalizeOcrUnit` 표는 추정이다. 서버가 kg/L를 이미 g/ml로 정규화해 준다면 ×1000이 이중 변환이 되고, `근`·`oz` 같은 무게 단위를 내면 `개`(계수형) 폴백이 틀린다.

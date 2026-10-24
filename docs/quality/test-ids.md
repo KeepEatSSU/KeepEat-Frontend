@@ -3,7 +3,7 @@
 ## 현재 상태
 
 - E2E 도구는 Maestro다(`e2e/maestro/`). flow는 `testID`를 우선 셀렉터로 쓰고, `testID`가 없는 곳만 화면 텍스트로 찾는다(`e2e/maestro/README.md`).
-- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
+- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가, 같은 날 `signup.verify-retry-button` 노출 조건 변경 — `0d3d7ca`). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
 - `BottomGlassSurface`, `BottomGlassActions`, `GlassBottomBar`는 `testID` prop을 받아 그대로 전달하지만 현재 값을 넘기는 호출부는 없다.
 
 확인 명령:
@@ -31,7 +31,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `login.terms-link` | `app/login.tsx` | Google 버튼 아래 고지의 "이용약관". `LEGAL_URLS`가 없으면 고지째 렌더되지 않는다 | - |
 | `login.privacy-link` | `app/login.tsx` | 같은 고지의 "개인정보처리방침" | - |
 | `signup.email.input` | `app/signup.tsx` | 가입 이메일 입력 | 사용 |
-| `signup.verify-retry-button` | `app/signup.tsx` | 인증번호 검증 실패 후 "다시 확인" | - |
+| `signup.verify-retry-button` | `app/signup.tsx` | 인증번호 검증이 **서버 판정 없이** 실패했을 때만(응답 없음·타임아웃·408·429·5xx) 보이는 "다시 확인"(입력한 같은 번호로 확인 요청을 다시 보냄). 불일치·만료·5회 초과 같은 400 판정 뒤에는 렌더되지 않고 "인증번호 재전송"만 남는다. 판정은 `utils/accountErrors.ts` `isRetryableVerifyCodeError`(`0d3d7ca`) | - |
 | `signup-profile.nickname.input` | `app/signup-profile.tsx` | 닉네임 입력 | 사용 |
 | `signup-profile.password.input` | `app/signup-profile.tsx` | 비밀번호 입력 | 사용 |
 | `signup-profile.password-confirm.input` | `app/signup-profile.tsx` | 비밀번호 확인 입력 | 사용 |

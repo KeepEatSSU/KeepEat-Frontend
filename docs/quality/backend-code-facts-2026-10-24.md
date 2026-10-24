@@ -2,6 +2,8 @@
 
 작성일: 2026-10-24 · 기준 브랜치(프론트): `release/prelaunch-hardening`
 
+> 같은 날 갱신: 10절에 10-24 요청서 번호 대응표를 넣었다(이 문서의 10절 항목 번호와 요청서의 P0-n 은 뜻이 다르다). 7.1절 OCR 1MB 한도를 로컬 실측 결과로 채웠다. 백엔드 근거 위치를 로컬 절대경로 대신 "백엔드 저장소(로컬 클론)"로 적었다.
+
 ## 1. 목적과 읽는 법
 
 Android 1.0 출시 문서(개인정보 처리방침의 `{{ }}`, Play Console "데이터 보안", 백엔드 요청 목록)에 필요한 서버 쪽 사실을 **백엔드 소스 코드에서 직접 읽어** 정리한 문서다. 2026-09 하드닝 때는 백엔드 저장소를 볼 수 없어 `docs/legal/README.md` 2번 표와 `prelaunch-open-items.md` A절이 "백엔드 확인 필요"로 남았다. 이번에 읽기 전용으로 받은 백엔드 저장소로 그중 상당수를 닫는다.
@@ -14,7 +16,7 @@ Android 1.0 출시 문서(개인정보 처리방침의 `{{ }}`, Play Console "�
 | `origin/chore/deployment-prep` | `92486f3` | 2026-09-24 | dev + 1커밋(관리자 식재료 교체 화면 XSS 수정, `templates/admin/ingredient-replace-form.html`)뿐이다. 배포 단서는 dev 와 같다 |
 | `origin/BE` | `3a11f74` | 2026-07-24 | 운영(EC2) 배포 워크플로(`deploy.yml`)가 이 브랜치 push 로 돈다. **dev 보다 21커밋 뒤**이며 1일 1회 제한(`64644c1`), Retry-After 잔여 시간(`554084a`), 푸시 `notificationId`(`08666be`) 등이 없다 |
 
-- 백엔드 저장소: `/Users/seonyong/KeepEat`(읽기 전용, 수정하지 않았다). `git -C /Users/seonyong/KeepEat show origin/dev:<경로>` 로 같은 내용을 볼 수 있다.
+- 읽은 곳: 백엔드 저장소(로컬 클론) `origin/dev` `abf3e97`(읽기 전용, 수정하지 않았다). 클론에서 `git show origin/dev:<경로>` 로 같은 내용을 볼 수 있다.
 - 근거 표기는 `경로:줄 @커밋` 이다. 줄 번호는 모두 `@abf3e97`(origin/dev) 기준이며, 같은 커밋이면 표에서 커밋을 생략한다. 경로 약어:
   - `domain/…` = `backend/src/main/java/com/keepeat/backend/domain/…`
   - `resources/…` = `backend/src/main/resources/…`
@@ -135,7 +137,7 @@ Android 1.0 출시 문서(개인정보 처리방침의 `{{ }}`, Play Console "�
 | **[코드 확인]** 인증된 `POST /api/users/logout` 은 body 가 없거나 `refreshToken` 이 null 이어도 200 이며, 그 세션과 세션에 묶인 푸시 토큰, body 의 `deviceToken` 을 지운다. `logout-all` 은 access token 이 필요하고 사용자의 푸시 토큰을 전부 지운다 | `domain/user/controller/AppUserController.java:55-72`, `domain/user/service/AppUserService.java:117-151`, `domain/user/dto/LogoutRequest.java:5-10` | 백엔드 요청 "logout refreshToken null 허용", BE-PUSH-1(지운다), BE-PUSH-3(deviceToken 삭제: 한다) | — |
 | **[코드 확인]** 같은 Expo 토큰이 다른 사용자로 등록되면 기존 행의 user_id·session_id 가 새 사용자로 바뀐다(이전 사용자 매핑 제거) | `domain/notification/repository/DeviceTokenRepository.java:17-31` | BE-PUSH-4(제거된다) | — |
 | **[코드 확인]** **AI 추천은 사용자당 KST 하루 1회 "성공" 기준**이다. 생성이 `DONE` 으로 확정된 시도만 `recipe_generation_usage` 에 기록되고, 실패한 시도는 세지 않는다. 같은 날 다시 요청하면 429 `RECIPE_DAILY_LIMIT_EXCEEDED` "AI 레시피 생성은 하루에 한 번만 가능합니다." 이며 **`Retry-After` 헤더는 없다**(헤더는 `RATE_LIMIT_EXCEEDED` 에만 붙는다). 진행 중이면 409 `RECIPE_GENERATING`(10분 넘은 PENDING 은 다시 시작 허용) | `domain/recipe/service/RecipeAiService.java:31`, `:45`, `:111-120`, `domain/recipe/service/AsyncRecipeService.java:109-123`, `domain/common/exception/ErrorCode.java:32-33`, `GlobalExceptionHandler.java:45-49`; 도입 `64644c1` | 백엔드 요청 "(recipes) 1일 1회 제한 초과 응답" — 429 + code `RECIPE_DAILY_LIMIT_EXCEEDED`, Retry-After 없음 | `origin/BE`(운영 배포 브랜치)에는 이 제한이 없다. 운영 서버의 실제 브랜치 확인 |
-| **[코드 확인]** 한도 값은 코드 상수다(설정·환경 변수 없음). **심사용 계정 예외 장치(역할·플래그·화이트리스트)는 없다.** 예외를 주려면 코드 변경이 필요하고, 코드 변경 없이 하려면 운영자가 DB 에서 그 계정의 당일 `recipe_generation_usage` 행을 지워야 한다 | `domain/recipe/service/RecipeAiService.java:117-120`, `domain/recipe/repository/RecipeGenerationUsageRepository.java:8-11` | BE-0-3 / 백엔드 요청 P0-4(예외 처리 가능한가: 현재 코드로는 불가) | 방식 결정(10절) |
+| **[코드 확인]** 한도 값은 코드 상수다(설정·환경 변수 없음). **심사용 계정 예외 장치(역할·플래그·화이트리스트)는 없다.** 예외를 주려면 코드 변경이 필요하고, 코드 변경 없이 하려면 운영자가 DB 에서 그 계정의 당일 `recipe_generation_usage` 행을 지워야 한다 | `domain/recipe/service/RecipeAiService.java:117-120`, `domain/recipe/repository/RecipeGenerationUsageRepository.java:8-11` | BE-0-3 / 09-25 요청서 P0-4(예외 처리 가능한가: 현재 코드로는 불가). 10-24 요청서 P0-8 | 방식 결정(10절) |
 | **[코드 확인]** AI 추천 사전 조건: 소비기한이 지나지 않은 **마스터 식재료 3종 이상(양념/소스 제외) + 양념/소스 3종 이상**. 모자라면 400 `INSUFFICIENT_INGREDIENTS`. 커스텀 식재료는 개수에 들어가지 않는다 | `domain/recipe/service/RecipeAiService.java:66-108`, `ErrorCode.java:27` | 심사용 계정 시드 조건 | — |
 | **[코드 확인]** OCR 에는 요청 제한·일일 한도가 없다(인증만 필요) | `domain/ocr/OcrController.java:36-39`, `rateLimiter.check` 호출은 `AppUserController`·`AdminAuthController` 뿐 | — | 비용 상한 필요 여부(10절) |
 
@@ -159,13 +161,13 @@ Android 1.0 출시 문서(개인정보 처리방침의 `{{ }}`, Play Console "�
 
 | 사실 | 근거 | 닫히는 질문 | 남는 확인 |
 | --- | --- | --- | --- |
-| **[코드상 유력]** **OCR 업로드는 1MB 를 넘으면 OCR 서비스에 도달하지 못한다.** 서비스 코드의 상한은 10MB 지만 Spring Boot 4.0.5 의 `spring.servlet.multipart.max-file-size` 기본값이 1MB 이고 백엔드가 이를 바꾸지 않는다. 초과 시 `MaxUploadSizeExceededException` 은 전용 처리기가 없어 전역 `Exception` 처리기로 가 **500 `INTERNAL_ERROR`** 가 될 가능성이 높다(413 아님) | `domain/ocr/OcrService.java:36`, `:67-69`; `backend/build.gradle:3`; `resources/application*.yml`(multipart 설정 없음); `spring-boot-servlet-4.0.5.jar` 메타데이터(max-file-size 1MB, max-request-size 10MB); `GlobalExceptionHandler.java:107-118` | BE-OCR-2(크기 상한: 사실상 1MB, 초과 시 413 아님) | **로컬 백엔드에 1MB 초과 JPEG 를 올려 실제 status 를 확인할 것.** 앱은 긴 변 2048px·JPEG 0.8 로 보내므로(`app/crop.tsx:110`, `services/ocr.ts:329`) 실사진이 1MB 를 넘을 수 있다 |
+| **[코드상 유력 → 2026-10-24 로컬 실측 확인]** **OCR 업로드는 1MB 를 넘으면 OCR 서비스에 도달하지 못한다.** 서비스 코드의 상한은 10MB 지만 Spring Boot 4.0.5 의 `spring.servlet.multipart.max-file-size` 기본값이 1MB 이고 백엔드가 이를 바꾸지 않는다. 초과 시 `MaxUploadSizeExceededException` 은 전용 처리기가 없어 전역 `Exception` 처리기로 가 **500 `INTERNAL_ERROR`** 가 된다(413 아님) | `domain/ocr/OcrService.java:36`, `:67-69`; `backend/build.gradle:3`; `resources/application*.yml`(multipart 설정 없음); `spring-boot-servlet-4.0.5.jar` 메타데이터(max-file-size 1MB, max-request-size 10MB); `GlobalExceptionHandler.java:107-118` | BE-OCR-2(크기 상한: 사실상 1MB, 초과 시 413 아님) | **2026-10-24 로컬 실측으로 확인**(같은 코드 `abf3e97`): 1.42 MiB(1,487,335 바이트) JPEG 를 `POST /api/v1/ocr/parse` 로 올리면 45 ms 만에 500 `INTERNAL_ERROR` 이고, 로그는 `MaxUploadSizeExceededException`(원인 `FileSizeLimitExceededException`, 한도 1,048,576 바이트)이다. OpenAI 는 호출되지 않았다. 앱은 `aab840b` 부터 업로드 JPEG 를 900 KiB 예산 안으로 다시 인코딩한다(`docs/flows/ocr-flow.md` "업로드 크기 예산"). 서버 쪽 요청은 10-24 요청서 P0-7 |
 | **[코드 확인]** 지원 형식은 `image/jpeg`, `image/png` 뿐(그 밖은 400 `OCR_INVALID_IMAGE`). OpenAI 응답에서 식재료가 없으면 **200 `{candidates: []}`**, 응답 JSON 파싱 실패는 422 `OCR_PARSE_FAILURE`, OpenAI 호출 실패·30초 초과는 502 `OCR_API_FAILURE` | `domain/ocr/OcrService.java:35`, `:57-70`, `domain/ocr/OpenAiClient.java:73`, `:77-118`, `ErrorCode.java:19-21` | BE-OCR-3(후보 0건: 200 빈 배열) | — |
 | **[코드상 유력]** 클라이언트가 연결을 끊어도 서버는 OpenAI 호출(블로킹, 최대 30초)을 끝까지 수행한다. 취소 전파 코드가 없다 | `domain/ocr/OpenAiClient.java:68-74` | BE-OCR-4(끝까지 처리: 그렇다, 비용 중복) | — |
 | **[코드 확인]** 서버는 OCR `unit` 을 정규화하지 않는다. GPT 가 낸 문자열(프롬프트 예시: g, kg, ml, L, 개)을 그대로 돌려준다. `customName` 은 GPT 가 브랜드가 있다고 판단할 때만 채운다(없으면 null) | `domain/ocr/OpenAiClient.java:101-112`, `:121-144`, `OcrService.java:86-105` | 백엔드 요청 "(ocr-camera) kg/L → g/ml 정규화를 서버가 하는가: 안 한다" — 프론트 `normalizeOcrUnit` 의 ×1000 은 이중 변환이 아니다. "customName 의미" | — |
 | **[코드 확인]** `user_ingredient.storage_type` 은 JPA enum 문자열 `실온`/`냉장`/`냉동` 세 값뿐이다(JPA 로는 다른 값이 들어갈 수 없다) | `domain/common/enums/StorageType.java`, `domain/useringredient/UserIngredient.java:45-47` | 백엔드 요청 "(fridge-home) storageType enum 집합" | DB 직접 입력·레거시 행 존재 여부 **[운영 확인 필요]** |
 | **[코드 확인]** 무효·만료·위조 refresh token 은 401 `INVALID_TOKEN` | `domain/user/service/AppUserService.java:153-181`, `ErrorCode.java:39` | BE-AUTH-1(서명 유효·exp 만 지난 경우도 `validateToken` 실패 → 401) | — |
-| **[코드 확인]** 앱 식별자(package)를 바꿔도 백엔드에 바꿀 값이 없다: 푸시는 Expo 토큰만 쓰고 FCM 자격 증명은 서버에 없으며(Expo/EAS 쪽), Google OAuth 는 서버 측 웹 흐름이라 앱 package 와 묶이지 않는다. redirect 스킴은 `OAUTH2_REDIRECT_URI` 값으로만 정해진다 | `domain/notification/service/ExpoPushService.java:34-35`, `resources/application.yml:34-44`, `:68-69` | BE-PUSH-7, 백엔드 요청 P0-5 | redirect 스킴(`keepeat://`, `keepeat-demo://`)을 바꿀 계획이 있으면 env 갱신 필요 |
+| **[코드 확인]** 앱 식별자(package)를 바꿔도 백엔드에 바꿀 값이 없다: 푸시는 Expo 토큰만 쓰고 FCM 자격 증명은 서버에 없으며(Expo/EAS 쪽), Google OAuth 는 서버 측 웹 흐름이라 앱 package 와 묶이지 않는다. redirect 스킴은 `OAUTH2_REDIRECT_URI` 값으로만 정해진다 | `domain/notification/service/ExpoPushService.java:34-35`, `resources/application.yml:34-44`, `:68-69` | BE-PUSH-7, 09-25 요청서 P0-5 | redirect 스킴(`keepeat://`, `keepeat-demo://`)을 바꿀 계획이 있으면 env 갱신 필요 |
 
 ## 8. 법적 문서 플레이스홀더 대응표
 
@@ -226,12 +228,39 @@ Android 1.0 출시 문서(개인정보 처리방침의 `{{ }}`, Play Console "�
 
 코드로 닫히지 않은 것과, 코드를 읽다가 새로 생긴 요청이다. `backend-requests-2026-09-25.md` 의 항목 중 이 문서로 답이 난 것은 2~7절 표의 "닫히는 질문" 열에 적었다.
 
+> **Android 1.0 요청 번호는 [`backend-requests-2026-10-24.md`](./backend-requests-2026-10-24.md)(이하 "10-24 요청서")를 따른다.** 아래 1~22 는 이 문서 안의 항목 번호이며, 10-24 요청서의 P0-n·P1-n·P2-n 과 번호가 같아도 뜻이 다르다(예: 여기 6 = 탈퇴 시 AI 기록 삭제 = 요청 P1-10, 요청 P0-6 = 공용 레시피 방향). 다른 문서에서 백엔드 요청을 가리킬 때는 10-24 요청서 번호를 쓴다. 아래 목록의 번호와 문장은 코드를 읽던 시점의 기록이라 그대로 두고(4번에만 실측 결과를 덧붙였다) 대응표를 둔다.
+
+| 이 절 항목 | 10-24 요청서 | 비고 |
+| --- | --- | --- |
+| 1 운영 서버의 실체 | P0-1(배포 브랜치), P0-2(https·TLS), P0-3(가동 유지), P0-11 (1)(호스팅·DB 업체·리전) | 데모 서버 복구는 P1-1 |
+| 2 Gemini 결제 등급·18세 조항 | P0-9 | |
+| 3 OpenAI ZDR·레지던시·계약 법인 | P0-11 (5) | |
+| 4 OCR 업로드 1MB 한도 | P0-7 | 2026-10-24 로컬 실측으로 500 확인(7.1절) |
+| 5 심사용 계정 AI 1일 1회 예외 | P0-8 (4) | |
+| 6 탈퇴 시 AI 기록 삭제 | P1-10 | |
+| 7 공용 레시피 모더레이션 | P0-4(신고 API), P0-5(관리자 숨김·운영 절차), P0-6(UGC 방향·서버 대조) | |
+| 8 세션 만료 시 푸시 토큰 삭제 | P1-7 | |
+| 9 검증 실패 로그의 거부된 값 | P1-8 | |
+| 10 운영 Swagger | P1-3 | |
+| 11 앞단 프록시·`forward-headers-strategy` | P1-9 | |
+| 12 Expo enhanced push security | P1-4 | |
+| 13 푸시 `channelId`·`priority` | P1-5, P1-6 | |
+| 14 로그 로테이션·로그·백업 보관 기간 | P1-11, P0-11 (2)(3) | |
+| 15 운영 DB 연결 TLS | P1-12 | |
+| 16 `RECIPE_DAILY_LIMIT_EXCEEDED` 의 `Retry-After` | P2-2 | |
+| 17 메일 계정 유형·발송 한도 | P0-11 (6), P2-6 | |
+| 18 OCR 요청 제한·일일 한도 | P1-14 | |
+| 19 `/cook` 미기록 의도 | P2-5 | |
+| 20 JVM 시간대 | P1-15 | |
+| 21 동의 기록·가입일 컬럼 | P2-7 | |
+| 22 관리자 XSS 수정 배포 | P0-1 | |
+
 ### P0 — 출시 전
 
 1. **1.0 이 붙을 운영 서버의 실체**: 어느 브랜치·커밋으로 배포하는가(`origin/BE` 는 dev 보다 21커밋 뒤라 1일 1회 제한·푸시 `notificationId` 가 없다), 호스팅 업체·리전(AWS EC2 라면 리전), DB 업체·리전·백업, TLS 종료 위치와 https 도메인, 가동 시점. 데모 서버(오라클 오사카)는 2026-10-24 현재 다운이다. 데모를 운영으로 쓸 계획이면 그 결정도.
 2. **Gemini API 키의 프로젝트가 결제(유료) 프로젝트인가.** 무료면 프롬프트·응답이 Google 제품 개선과 사람 검토에 쓰인다. Gemini API 추가 약관의 "18세 미만 대상·접근 가능 서비스 금지" 조항을 어떻게 볼지(법률 검토와 함께).
 3. **OpenAI 프로젝트 설정**: ZDR·데이터 레지던시 적용 여부, 계약 법인.
-4. **OCR 업로드 1MB 한도**: `spring.servlet.multipart.max-file-size`(와 request-size)를 서비스 상한(10MB)에 맞추고, `MaxUploadSizeExceededException` 을 413 으로 응답해 달라. 지금은 1MB 초과 사진이 500 으로 끝날 가능성이 높다(로컬 실측으로 확인 예정).
+4. **OCR 업로드 1MB 한도**: `spring.servlet.multipart.max-file-size`(와 request-size)를 서비스 상한(10MB)에 맞추고, `MaxUploadSizeExceededException` 을 413 으로 응답해 달라. 지금은 1MB 초과 사진이 500 으로 끝날 가능성이 높다(로컬 실측으로 확인 예정 → 2026-10-24 확인: 1.42 MiB JPEG 가 500 `INTERNAL_ERROR`, 7.1절).
 5. **심사용 계정의 AI 추천 1일 1회 예외**: 코드에 예외 장치가 없다. (가) 계정 플래그·설정값 화이트리스트 추가, (나) 심사 기간에 운영자가 DB 의 `recipe_generation_usage` 행을 지움, 중 선택. 심사 계정 시드는 기본 식재료 3종 이상 + 양념/소스 3종 이상(소비기한 남은 것)이어야 추천이 동작한다.
 6. **탈퇴 시 `recipe_generation_job`·`recipe_generation_usage` 삭제 추가**(현재 남는다). 처리방침·계정 삭제 안내의 "보관 데이터"를 짧게 만들 수 있다.
 7. **공용 레시피 모더레이션**: 신고 API(또는 최소한 관리자 숨김), 북마크된 레시피도 관리자가 숨길 수 있는 수단, `POST /api/v1/recipes` 내용을 서버의 마지막 AI 결과와 대조하거나 길이 상한을 두는 것. Play AI 생성 콘텐츠·UGC 정책 판단(9절)과 함께 정한다.
@@ -260,6 +289,7 @@ Android 1.0 출시 문서(개인정보 처리방침의 `{{ }}`, Play Console "�
 - 처리방침·계정 삭제 안내 초안: [`../legal/privacy-policy.md`](../legal/privacy-policy.md), [`../legal/account-deletion.md`](../legal/account-deletion.md)
 - 스토어 개인정보 답안: [`../legal/store-privacy-answers.md`](../legal/store-privacy-answers.md)
 - 질문 색인과 결정 대기 항목: [`prelaunch-open-items.md`](./prelaunch-open-items.md) A절, C절(C-1, C-2, C-3, C-4, C-16)
+- **백엔드 요청 목록(Android 1.0, 2026-10-24)**: [`backend-requests-2026-10-24.md`](./backend-requests-2026-10-24.md) — 10절 항목은 이 문서의 P0·P1·P2 번호로 옮겼다(10절 대응표)
 - 백엔드 요청 목록(2026-09-25): [`backend-requests-2026-09-25.md`](./backend-requests-2026-09-25.md)
 - 데모 서버 실측(2026-09-24): [`backend-contract-probe-2026-09-24.md`](./backend-contract-probe-2026-09-24.md)
 - 제출 절차: [`store-submission-checklist.md`](./store-submission-checklist.md)
