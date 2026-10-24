@@ -8,6 +8,7 @@
 | 적용 | 백엔드 저장소 루트에서 `git am 0001-recipe-report-api.patch` (`abf3e97`에 `git apply --check` 통과 확인) |
 | 만든 곳 | 프론트 QA rig의 로컬 clone(브랜치 `feature/recipe-reports`, 커밋 `2397664`). 원격에는 push 하지 않았다 |
 | 상태 | **참고 구현.** 계약은 프론트 제안서와 같고, 제안서에서 열려 있던 항목은 아래 "정한 것"에 적었다. 채택·수정은 백엔드 팀이 정한다 |
+| 적용 (2026-10-24) | 백엔드 저장소 로컬 브랜치 `feature/recipe-reports`(`d644ee9`, `origin/dev` `abf3e97` 위 커밋 1개, **push 안 함**). 커밋 제목은 저장소 관례대로 `[BE] feat: …`. `./gradlew test` 전체 117건 통과(신고 23건 포함, CI 와 같은 Postgres 18 `keepeat_test`). 원격 반영(push·PR)은 백엔드 팀 결정 |
 
 ## 1. 왜 필요한가
 

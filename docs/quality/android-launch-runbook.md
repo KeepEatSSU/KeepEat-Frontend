@@ -29,7 +29,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 | `ec6e5db` | 법적 문서를 백엔드 사실로 갱신(Android 단독), Data safety 답안 재작성, GitHub Pages 배포 workflow(`{{` 가 남으면 실패) | [`../legal/README.md`](../legal/README.md), [`../legal/store-privacy-answers.md`](../legal/store-privacy-answers.md) |
 | `8e3a665` | 백엔드 요청 목록(Android 1.0, P0 11건) | [`backend-requests-2026-10-24.md`](./backend-requests-2026-10-24.md) |
 | `bea5991` | Maestro 2.10 호환(스크린샷 경로), ko-KR 키보드 함정 문서화 | [`../../e2e/maestro/README.md`](../../e2e/maestro/README.md) |
-| `8f118a1` | 레시피 신고 API 백엔드 참고 구현 패치(`git am`, 테스트 23개) | [`backend-patches/2026-10-24-recipe-report-api/`](./backend-patches/2026-10-24-recipe-report-api/README.md) |
+| `8f118a1` | 레시피 신고 API 백엔드 참고 구현 패치(`git am`, 테스트 23개). 같은 날 백엔드 저장소 로컬 브랜치 `feature/recipe-reports`(`d644ee9`, `origin/dev` `abf3e97` 위 커밋 1개, **push 안 함**)에 적용, 백엔드 전체 테스트 117건 통과 | [`backend-patches/2026-10-24-recipe-report-api/`](./backend-patches/2026-10-24-recipe-report-api/README.md) |
 | `0d3d7ca` | 2026-10-24 실기 QA 버그 수정(wave 3): 3버튼 내비게이션에 가리던 레시피 상세 하단 보조 버튼(M-2), 인증 화면 5곳의 키보드 빈 띠와 스크롤 하단 inset(M-3), 탭 라벨·소비기한 카드·토스트 글꼴 1.3 상한(M-4·L-5·L-3), 틀린 현재 비밀번호 문구(L-1, `utils/accountErrors.ts`), 만료 인증번호의 '다시 확인'(L-2), 신고 시트 글자 수 카운터(B2) | [`prelaunch-qa-checklist.md`](./prelaunch-qa-checklist.md) "발견한 문제와 상태", "wave 3 재확인" |
 | `007af01` | 권한 없이 `exported="true"` 로 들어오던 라이브러리 activity 두 개 정리(Compose `PreviewActivity` 제거, canhub `CropImageActivity` `exported="false"`) | `plugins/withAndroidPlayCompat.js`, 환경 문서 "라이브러리 exported activity 정리" |
 | `b7fee82` | 앱 식별자 일괄 치환 스크립트 `scripts/set-app-identifier.mjs`(기본 dry-run, `--write` 는 `google-services.json` client 가드)와 테스트 | 3절 |
