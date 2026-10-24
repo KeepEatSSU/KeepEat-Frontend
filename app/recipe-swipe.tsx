@@ -30,13 +30,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
-  Dimensions,
   type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -53,15 +53,17 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.3;
+// 스와이프 임계값과 카드 높이는 창 크기 비율이다. 크기는 useWindowDimensions 로
+// 읽는다 — 모듈 스코프 Dimensions 는 부팅 시 크기에 고정돼 폴더블 펼침·대화면
+// 회전·멀티윈도우 뒤에도 옛 크기로 계산했다. 휴대폰 세로 고정에서는 값이 같다.
+const SWIPE_THRESHOLD_RATIO = 0.3;
 
 // Card height bounds. Front face usually fits in the min; back face (cooking
 // steps) grows naturally up to the max and then scrolls internally. The
 // wrapper's animated height interpolates between the two measured faces so
 // the flip transition doesn't pop.
-const CARD_MIN_HEIGHT = SCREEN_HEIGHT * 0.5;
-const CARD_MAX_HEIGHT = SCREEN_HEIGHT * 0.8;
+const CARD_MIN_HEIGHT_RATIO = 0.5;
+const CARD_MAX_HEIGHT_RATIO = 0.8;
 // 0.8H 는 화면 크롬(헤더·제목 줄·하단 버튼 ≈ 230dp)이 20% 를 넘는 대부분의 기기에서
 // swipeArea 보다 커 뒷면이 제목 줄과 버튼 밑으로 넘쳤다. 실제 상한은 swipeArea
 // 실측 높이 − 여백으로 다시 자르고(아래 RecipeSwipeScreen), 너무 작아지지 않게
@@ -83,6 +85,8 @@ function SwipeCard({
   onSwipeLeft: () => void;
   onSwipeRight: () => void;
 }) {
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const swipeThreshold = windowWidth * SWIPE_THRESHOLD_RATIO;
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const flipProgress = useSharedValue(0); // 0 = front, 1 = back
@@ -95,7 +99,7 @@ function SwipeCard({
 
   // 높이 범위. 뒷면 측정(onBackLayout)이 새 maxHeight prop 보다 먼저 도착할 수
   // 있어 측정값은 그대로 두고 클램프는 worklet 안에서 shared value 로 한다.
-  const minHeight = Math.min(CARD_MIN_HEIGHT, maxHeight);
+  const minHeight = Math.min(windowHeight * CARD_MIN_HEIGHT_RATIO, maxHeight);
   const maxHeightSv = useSharedValue(maxHeight);
   const minHeightSv = useSharedValue(minHeight);
   useEffect(() => {
@@ -145,11 +149,11 @@ function SwipeCard({
       translateY.value = e.translationY * 0.3;
     })
     .onEnd((e) => {
-      if (e.translationX > SWIPE_THRESHOLD) {
-        translateX.value = withTiming(SCREEN_WIDTH + 100, { duration: 250 });
+      if (e.translationX > swipeThreshold) {
+        translateX.value = withTiming(windowWidth + 100, { duration: 250 });
         runOnJS(processSwipe)("right");
-      } else if (e.translationX < -SWIPE_THRESHOLD) {
-        translateX.value = withTiming(-SCREEN_WIDTH - 100, { duration: 250 });
+      } else if (e.translationX < -swipeThreshold) {
+        translateX.value = withTiming(-windowWidth - 100, { duration: 250 });
         runOnJS(processSwipe)("left");
       } else {
         translateX.value = withSpring(0);
@@ -168,7 +172,7 @@ function SwipeCard({
   const cardStyle = useAnimatedStyle(() => {
     const rotate = interpolate(
       translateX.value,
-      [-SCREEN_WIDTH, 0, SCREEN_WIDTH],
+      [-windowWidth, 0, windowWidth],
       [-15, 0, 15],
       Extrapolation.CLAMP,
     );
@@ -194,12 +198,12 @@ function SwipeCard({
       return {};
     }
     const progress = Math.min(
-      Math.abs(translateX.value) / SWIPE_THRESHOLD,
+      Math.abs(translateX.value) / swipeThreshold,
       1,
     );
     const shadowColor = interpolateColor(
       translateX.value,
-      [-SWIPE_THRESHOLD, 0, SWIPE_THRESHOLD],
+      [-swipeThreshold, 0, swipeThreshold],
       ["rgb(239, 68, 68)", "rgb(0, 0, 0)", "rgb(34, 197, 94)"],
     );
 
@@ -222,7 +226,7 @@ function SwipeCard({
       shadowOffset: { width: 0, height: 0 },
       elevation: interpolate(
         Math.abs(translateX.value),
-        [0, SWIPE_THRESHOLD],
+        [0, swipeThreshold],
         [1, 24],
         Extrapolation.CLAMP,
       ),
@@ -720,7 +724,9 @@ export default function RecipeSwipeScreen() {
   // 안내가 비치는 것도 함께 막는다. ref는 연타 가드 — state는 다음 렌더에야
   // 반영되므로 같은 틱의 두 번째 탭을 막지 못한다 (`leavingRef`, flushSaves 위).
   const [leaving, setLeaving] = useState(false);
-  // swipeArea 실측 높이 → 카드 상한. 첫 onLayout 전에는 모듈 상수가 쓰인다.
+  // swipeArea 실측 높이 → 카드 상한. 첫 onLayout 전에는 창 높이 비율 상한이 쓰인다.
+  const { height: windowHeight } = useWindowDimensions();
+  const cardMaxHeightCap = windowHeight * CARD_MAX_HEIGHT_RATIO;
   const [swipeAreaHeight, setSwipeAreaHeight] = useState(0);
   const onSwipeAreaLayout = useCallback((e: LayoutChangeEvent) => {
     const h = Math.round(e.nativeEvent.layout.height);
@@ -732,9 +738,9 @@ export default function RecipeSwipeScreen() {
     swipeAreaHeight > 0
       ? Math.max(
           CARD_FLOOR_HEIGHT,
-          Math.min(CARD_MAX_HEIGHT, swipeAreaHeight - CARD_AREA_GAP),
+          Math.min(cardMaxHeightCap, swipeAreaHeight - CARD_AREA_GAP),
         )
-      : CARD_MAX_HEIGHT;
+      : cardMaxHeightCap;
   // 콜드스타트 복원 grace 경과 플래그. 경과 전 빈 덱은 로딩으로 취급(깜빡임 방지),
   // 경과 후에도 비어 있으면 "결과 없음"으로 확정.
   const [settleElapsed, setSettleElapsed] = useState(false);

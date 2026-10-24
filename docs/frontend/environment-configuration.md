@@ -28,6 +28,9 @@ EXPO_PUBLIC_API_URL_DEMO=<demo-api-url>
 `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL`(https)도 넣는다. 선택
 값이며 동작은 아래 "약관·개인정보처리방침 URL"을 따른다.
 
+레시피 신고 시트의 메일 안내를 확인하려면 `EXPO_PUBLIC_SUPPORT_EMAIL`도 넣는다(선택,
+아래 "문의 이메일").
+
 iOS 에서 Apple 로그인 버튼을 보려면 `EXPO_PUBLIC_APPLE_SIGN_IN=1`도 넣는다(아래
 "기능 플래그"). 기본은 미설정(off)이다.
 
@@ -70,6 +73,9 @@ EAS 클라우드 빌드는 Git에서 제외된 `.env`를 읽지 않는다. 원�
 | `preview` | `APP_ENV=demo`, `EXPO_PUBLIC_API_URL=<demo-api-url>` | profile `demo`, channel `demo` |
 | `production` | `APP_ENV=prod`, `EXPO_PUBLIC_API_URL=<production-api-url>`, `EXPO_PUBLIC_PRIVACY_POLICY_URL=<https-url>`, `EXPO_PUBLIC_TERMS_URL=<https-url>` | profile `production`, channel `production` |
 
+두 Environment 모두 선택 값 `EXPO_PUBLIC_SUPPORT_EMAIL`(아래 "문의 이메일")도 등록한다.
+빠져도 빌드와 update는 실패하지 않고 신고 시트의 메일 안내만 숨는다.
+
 여기서 `preview`는 Expo가 제공하는 원격 환경변수 저장소 이름이다. 앱의 Build
 profile과 Update channel 이름은 `demo`다. Android Demo 빌드에서 푸시를 사용하려면
 `google-services.json`에 `.demo` package(`com.anonymous.keepeat_front.demo`)
@@ -111,10 +117,21 @@ npm run update:prod -- --message "변경 요약"
 | `submit.production.android.releaseStatus` | `draft` | 한 번도 게시되지 않은 앱에는 Google Play API로 draft 출시만 만들 수 있다. 업로드 뒤 Play Console에서 출시를 검토하고 발행한다. 값을 빼면 EAS 기본값 `completed`가 적용된다 |
 
 - Google 서비스 계정 키(JSON)는 저장소에 두지 않고 `serviceAccountKeyPath`도 쓰지 않는다.
-  `eas credentials --platform android` → production profile → Google Service Account 항목으로
   EAS에 올리면 EAS가 Android application id별로 보관하고 `eas submit`이 그 키를 쓴다. 키 파일이
   Git이나 EAS 업로드 묶음에 섞이지 않게 하려는 것이다. Android package를 바꾸면 새 id에 키를 다시
   연결한다. 키 생성과 Play Console 권한 부여는 사람이 한다(Expo 문서 "Submit to the Google Play Store").
+- 키를 넣는 자리: `eas credentials --platform android` → "Which build profile do you want to
+  configure?"에서 `production` → `Google Service Account` →
+  `Manage your Google Service Account Key for Play Store Submissions` →
+  `Set up a Google Service Account Key for Play Store Submissions`(새 JSON 업로드) 또는
+  `Select an existing Google Service Account Key for Play Store Submissions`(이미 올린 키 선택).
+  메뉴 문구는 eas-cli 25.3.0 `build/credentials/manager/AndroidActions.js:13`, `:118-140` 기준이다.
+- 같은 `Google Service Account` 메뉴의 `Manage your Google Service Account Key for Push Notifications
+  (FCM V1)`은 **다른 자리**다. 백엔드는 Expo Push API로 푸시를 보내므로
+  (`docs/quality/backend-code-facts-2026-10-24.md` 2절) Expo가 FCM에 전달할 때 그 FCM V1 키를 쓴다.
+  한쪽에 올려도 다른 쪽은 채워지지 않는다. 같은 JSON 키를 두 자리에 각각 지정해도 되지만 권한(Play
+  Console 출시 권한, FCM 발송 권한)이 둘 다 맞아야 한다. prod package
+  `com.anonymous.keepeat_front`에 두 자리가 모두 연결됐는지는 확인 필요(아래 "출시 전 확인").
 - 키 이름과 허용값은 Expo eas.json 레퍼런스(<https://docs.expo.dev/eas/json/>)와 `@expo/eas-json`
   25.3.0 스키마(`track` 기본 `internal`, `releaseStatus` 기본 `completed`)로 확인했다.
 - 첫 게시가 끝난 뒤 내부 테스트를 콘솔 조작 없이 배포하려면 `releaseStatus`를 `completed`로 바꿀 수
@@ -201,6 +218,29 @@ npm run update:prod -- --message "변경 요약"
   실패한다. `eas update`는 `eas.json`의 profile `env`를 읽지 않으므로 `APP_ENV`가 빠지면
   prod로 해석되어 https 검사와 prod runtimeVersion이 적용된다(확인 필요). `npm run update:*`
   스크립트는 셸에서 `APP_ENV`를 직접 지정한다.
+- [ ] `production`과 `preview` 목록에 `EXPO_PUBLIC_SUPPORT_EMAIL`이 등록되어 있고, 값이
+  개인정보처리방침·계정 삭제 안내의 `{{문의 이메일}}`(`docs/legal/README.md`)과 같은 주소다(확인
+  필요). 빠져도 가드는 실패시키지 않으므로 직접 확인한다.
+- [ ] `eas credentials --platform android`(production)에서 `com.anonymous.keepeat_front`에 Play
+  제출용 키(`...for Play Store Submissions`)와 FCM V1 키(`...for Push Notifications (FCM V1)`)가
+  각각 연결되어 있다(확인 필요). 위 "Android 스토어 산출물과 제출 프로필".
+
+## 문의 이메일
+
+| 변수 | 쓰는 곳 |
+| --- | --- |
+| `EXPO_PUBLIC_SUPPORT_EMAIL` | 레시피 신고 시트(`components/RecipeReportSheet.tsx`)가 신고 API에 닿지 못했을 때(미배포·네트워크·서버 오류)만 "메일로 알려 주세요: {email}" 안내와 "메일 보내기"(mailto) 버튼을 띄운다. 동작은 `docs/product/recipe.md`와 `docs/decisions/2026-10-24-recipe-content-report.md` |
+
+- 선택 값이다. `constants/config.ts`의 `SUPPORT_EMAIL`(`parseSupportEmail`)은 미설정이거나 이메일
+  형식이 아니면 `null`을 주고, 그러면 메일 안내 UI가 숨고 오류 문구만 남는다. `app.config.ts`
+  가드는 이 값을 검사하지 않는다.
+- 개인정보처리방침과 계정 삭제 안내의 `{{문의 이메일}}`과 **같은 받은편지함**을 쓴다. 이용자가 앱과
+  방침에서 서로 다른 주소를 보지 않게 하고, 신고 메일을 실제로 확인하는 사람이 있게 하려는 것이다.
+  Play Console 스토어 등록정보의 연락처 이메일(`docs/store/play-store-listing.md`)도 같은 주소로
+  맞출지 함께 정한다.
+- `EXPO_PUBLIC_` 값이라 번들에 그대로 들어가는 공개 값이다. EAS Build는 `.env`를 읽지 않으므로
+  `production`·`preview` Environment에 각각 등록한다. 로컬 확인은 `.env`(`.env.example` 참고).
+- 번들 인라인 값이라 주소를 바꾸면 OTA(`npm run update:*`)로 반영된다.
 
 ## 기능 플래그
 
@@ -231,7 +271,83 @@ npm run update:prod -- --message "변경 요약"
 | `android.allowBackup` | `false` | OS 자동 백업(Android Auto Backup)에서 앱 데이터를 뺀다. 네이티브 변경이라 새 빌드가 필요하다 |
 | `android.blockedPermissions` | `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW`, `USE_BIOMETRIC`, `USE_FINGERPRINT`, `BIND_GET_INSTALL_REFERRER_SERVICE`, ShortcutBadger 런처 배지 권한 16개 | 쓰지 않는 템플릿/라이브러리 권한을 release manifest에서 뺀다. `SYSTEM_ALERT_WINDOW`는 디버그 빌드의 Performance Monitor에만 쓰인다. `READ/WRITE_EXTERNAL_STORAGE`는 유지한다. 권한별 출처와 판단은 아래 "Android 권한 목록" |
 | `expo-notifications` plugin `icon`, `color` | `./assets/images/notification-icon.png`, `#006D37` | Android 상태바 small icon은 알파 마스크로 그려진다. 아이콘은 `android-icon-foreground.png`의 리프 실루엣을 정사각으로 잘라낸 96x96 흰색+투명 PNG이고, color는 theme primary와 같다 |
+| 로컬 plugin `./plugins/withAndroidPlayCompat` | `<application>`에 `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY=true`, `uses-feature` `android.hardware.camera`·`android.hardware.camera.autofocus` `required="false"` | 대화면 세로 고정 임시 유지와 카메라 없는 기기 노출. **API 37 타깃부터 대화면 opt-out은 무효**. 아래 "대화면 호환과 카메라 기능 선언" |
 | `android.adaptiveIcon.monochromeImage` | `./assets/images/android-icon-monochrome.png` | Android 13+ 테마 아이콘(런처가 배경화면 색으로 단색 칠함). `android-icon-foreground.png`의 알파를 그대로 옮긴 1024x1024 회색(125)+투명 PNG로, 시스템은 알파만 마스크로 쓴다. 글리프 bbox 320~704/289~735 로 안전영역 안이라 잘리지 않는다. 다시 만들 때는 foreground 의 알파에서 생성한다(PIL: `putalpha`). 이전 파일은 Expo 템플릿 React 로고였다 |
+
+### 대화면 호환과 카메라 기능 선언
+
+`plugins/withAndroidPlayCompat.js`(로컬 config plugin, CommonJS)가 `withAndroidManifest`로
+아래 두 가지를 넣는다. `expo/config-plugins`(= `@expo/config-plugins` 54.0.5)를 require한다.
+`app.json` `plugins`의 문자열 항목이라 `app.config.ts`의 plugin map을 그대로 통과해
+local/demo/prod 모두 적용된다. 이름이 같은 항목을 지우고 다시 넣으므로 prebuild를 반복해도
+결과가 같다.
+
+```xml
+<uses-feature android:name="android.hardware.camera" android:required="false"/>
+<uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+<application ...>
+  <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true"/>
+</application>
+```
+
+확인(2026-10-24): 저장소 사본에서 `APP_ENV=prod`(API/약관 URL은 `https://...invalid` 더미)와
+`APP_ENV=demo`로 `npx expo prebuild --platform android --no-install --clean`을 돌려 생성된
+`android/app/src/main/AndroidManifest.xml`에 위 항목이 들어가고, `blockedPermissions` 21개가
+`tools:node="remove"`, prod `usesCleartextTraffic="false"`(demo `"true"`), `screenOrientation="portrait"`가
+유지됨을 봤다. `--clean` 없이 한 번 더 돌린 결과도 같았다. **Gradle 빌드와 병합 manifest, 기기
+동작은 아직 확인 전이다**(확인 필요).
+
+회귀 테스트: `scripts/test/android-play-compat-plugin.test.mjs`가 `npm run verify`에서 plugin 함수에
+최소 manifest를 넣어 property 이름·값, 두 기능의 `required="false"`, `uses-feature`가 `<application>`
+바로 앞에 오는지(`XML.format` 직렬화 포함), 두 번 적용해도 같은지, 같은 이름 항목 교체와
+`app.json` 등록을 고정한다. 병합 manifest(라이브러리가 `required="true"`를 선언하는 경우)는 이
+테스트가 보지 못한다.
+
+**대화면 opt-out**
+
+- Android 16(API 36)을 타깃하면 가장 짧은 폭 600dp 이상 화면(태블릿, 펼친 폴더블 안쪽 화면)에서
+  `screenOrientation`, `resizeableActivity`, `minAspectRatio`, `maxAspectRatio`,
+  `setRequestedOrientation()`이 무시되고 앱이 창 전체를 채운다. 예외는 게임(`appCategory`), 사용자가
+  기기 화면비 설정에서 앱 기본 동작을 고른 경우, sw600dp 미만 화면이다. KeepEat는 targetSdk 36
+  (`node_modules/react-native/gradle/libs.versions.toml:4`)이고 화면이 폰 세로 폭 기준이라 opt-out이
+  없으면 대화면에서 회전·가로로 늘어난 레이아웃이 된다(실기 미확인).
+- 공식 임시 opt-out인 위 property를 넣으면 이전처럼 호환 모드(레터박스)로 뜬다. activity와
+  application 둘 다 가능한데 `<application>`에 둔다. MainActivity 밖의 라이브러리 activity
+  (`expo.modules.imagepicker.ExpoCropImageActivity`, `com.canhub.cropper.CropImageActivity`)까지 한 번에
+  덮기 위해서다. sw600dp 미만 휴대폰은 원래 영향이 없다.
+- **시한**: API 37을 타깃하면 이 property는 적용되지 않는다. Play는 2027-08부터 새 앱·업데이트에 API
+  37 타깃을 요구할 예정이다. 그 전에(늦어도 targetSdk 37이 되는 Expo SDK로 올리기 전에) 대화면
+  레이아웃을 지원하고 plugin에서 property를 지운다. targetSdk가 37로 올라가면 경고 없이 무효가 되므로
+  SDK 업그레이드 때 이 항목을 확인한다.
+- 레터박스여도 폴더블 접기·펼치기와 멀티윈도우에서는 창 크기가 바뀔 수 있다. 그래서 부팅 시 크기에
+  고정되는 모듈 스코프 `Dimensions.get("window")`를 `useWindowDimensions`로 바꿨다
+  (`app/recipe-swipe.tsx` 스와이프 임계값·카드 높이, `components/AppHeaderLogo.tsx`,
+  `hooks/useSheetGesture.ts` 시트 슬라이드 거리. `app/(tabs)/index.tsx`는 이미 적용). 휴대폰 세로
+  고정에서는 값이 같다. `app/cooking-complete.tsx:516`은 렌더 중에 `Dimensions.get`을 읽는
+  confetti 시작점이라 그대로 둔다. 시트 슬라이드 거리는 JS thread에서만 읽으므로 shared value가
+  아닌 ref에 둔다(JS에서 shared value를 읽으면 UI runtime 동기 호출이 된다 — Reanimated 4.1.7
+  `src/mutables.ts` `makeMutableNative`).
+- 출처: developer.android.com "Behavior changes: Apps targeting Android 16 or higher" → "Ignore
+  orientation, resizability, and aspect ratio restrictions"(2026-10-23 갱신,
+  <https://developer.android.com/about/versions/16/behavior-changes-16>), Android 17 대비 글
+  <https://developer.android.com/blog/posts/prepare-your-app-for-the-resizability-and-orientation-changes-in-android-17>.
+- 확인 필요: 이 변경이 들어간 폰 빌드에서 AI 추천 스와이프(임계값, 카드가 날아가는 거리, 카드
+  높이)와 바텀시트 열기·닫기·드래그 닫기가 이전과 같은지(현재 QA APK는 `09254ae` 빌드라 이 변경과
+  plugin이 없다), Android 16 Pixel Tablet·Pixel Fold 에뮬레이터에서 레터박스로 뜨는지, Play
+  Console의 대화면 관련 경고가 출시를 막는지.
+
+**카메라 uses-feature**
+
+- `CAMERA` 권한(expo-image-picker)은 `android.hardware.camera`와 `android.hardware.camera.autofocus`를
+  `required="true"`로 암시하고, Play는 이 기능이 없는 기기에서 앱을 숨긴다. 두 기능을
+  `required="false"`로 선언하면 필터링이 풀린다(<https://developer.android.com/guide/topics/manifest/uses-feature-element>
+  "Permissions that imply feature requirements").
+- 카메라 없는 기기에서도 갤러리 선택(`PickVisualMedia`)과 직접 입력은 된다. 촬영 실행이 실패하면
+  `app/(tabs)/_layout.tsx`의 catch가 "카메라를 열 수 없어요" Alert를 띄운다.
+- 매니페스트 병합은 `android:required`를 OR로 합친다. 어떤 라이브러리가 `required="true"`로
+  선언하면 그 값이 이긴다. 지금은 그런 라이브러리가 없다(`node_modules/**/AndroidManifest.xml` 검색 0건,
+  2026-09-25 demo release 병합 manifest에 `uses-feature` 없음). 빌드 산출물에서
+  `aapt2 dump badging <apk>`의 `uses-feature-not-required` 줄로 확인한다(확인 필요).
 
 ### Android 권한 목록
 
@@ -299,6 +415,51 @@ importance HIGH)을 만들어 쓴다. 이 채널은 "있으면 그대로 쓰고 
   `expo-device`, `expo-symbols`를 제거했다. 날짜 선택은 `react-native-calendars` 기반
   `components/ExpandableDatePicker.tsx`가 담당한다.
 
+### production 빌드의 expo-dev-client(조사 결과, 미적용)
+
+2026-10-24 조사. 결론: Expo SDK 54에는 production profile에서만 `expo-dev-client`/
+`expo-dev-launcher`/`expo-dev-menu`를 빼는 공식 방법이 없다. 그대로 둔다.
+
+- Android에는 debug 전용 표시가 없다. `expo-dev-launcher`·`expo-dev-menu`의 `expo-module.config.json`은
+  `apple`에만 `"debugOnly": true`가 있고, `expo-modules-autolinking` 3.0.27도 apple 설정에서만 이 값을
+  읽는다(`build/ExpoModuleConfig.js:113`). release 변형은 `android/src/release`의 스텁 클래스로 런처를
+  끄지만, `expo-dev-launcher/android/build.gradle:105-112`의 `implementation` 의존성(Compose
+  `ui-tooling` 1.9.0, `play-services-code-scanner` 16.1.0, `mlkit:barcode-scanning` 17.3.0)은 release에도
+  들어간다. 생성된 `android/app/build.gradle`은 `android.enableMinifyInReleaseBuilds`가 없으면
+  minify를 끈다(기본 false).
+- 2026-09-25 demo release 병합 manifest에 들어온 것: `com.google.mlkit.vision.DEPENDENCIES=barcode_ui`
+  meta-data(dev-launcher `src/main/AndroidManifest.xml`), `GmsBarcodeScanningDelegateActivity`,
+  `MlKitComponentDiscoveryService`, `MlKitInitProvider`(모두 `exported="false"`),
+  `androidx.compose.ui.tooling.PreviewActivity`(`exported="true"`). `@expo/prebuild-config`가 설치된
+  `expo-dev-client`의 plugin을 자동 적용하므로(`build/plugins/withDefaultPlugins.js:227`)
+  `withGeneratedAndroidScheme`이 prod MainActivity에도 `exp+keepeatfront` scheme을 넣는다(2026-10-24
+  prod prebuild에서 확인).
+
+검토한 방법:
+
+| 방법 | 공식 여부 | production만 분기 | 판단 |
+| --- | --- | --- | --- |
+| `package.json` `expo.autolinking.android.exclude` | 공식(<https://docs.expo.dev/modules/autolinking/>, 2026-08-27 수정) | 불가. 정적 파일이라 development profile의 dev client도 빠진다 | 미적용 |
+| `settings.gradle`의 `useExpoModules`/`expoAutolinking.exclude` | 설정 위치는 같은 문서에 있고 `exclude` 속성은 소스에만 있다(`expo-autolinking-settings-plugin/.../ExpoAutolinkingSettingsExtension.kt:51`) | prebuild가 파일을 다시 만들므로 config plugin의 문자열 치환(dangerous mod)이 필요하다 | 미적용 |
+| `react-native.config.js`에서 env 조건으로 `platforms.android: null` | React Native 모듈 제외용으로는 공식(같은 문서). dev client에 env 조건을 거는 예시는 커뮤니티뿐 | 가능 | **효과 없음.** 저장소 사본에서 이 파일을 두고 `npx expo-modules-autolinking resolve --platform android --json`을 돌려도 dev-client·dev-launcher·dev-menu·dev-menu-interface가 그대로 나왔다. Expo 모듈은 이 파일을 보지 않는다. `--exclude` CLI 인자를 주면 빠졌다 |
+| EAS npm hook(`eas-build-pre-install`)에서 `package.json` 수정 | hook은 공식, 이 용도는 아님 | 가능(`EAS_BUILD_PROFILE`) | 빌드 중 소스 변경이라 로컬 검증이 안 된다. 미적용 |
+
+Data safety 영향:
+
+- 앱 코드는 ML Kit·바코드 API를 부르지 않고(`app`, `components`, `hooks`, `services`, `utils` 검색 0건),
+  dev-launcher의 release 스텁에도 스캐너 참조가 없다(스캐너는 `src/debug`의 `HomeViewModel.kt`만).
+  그래서 현재 판단은 "SDK가 들어 있지만 쓰지 않음"이다.
+- ML Kit Android 데이터 공시(<https://developers.google.com/ml-kit/android-data-disclosure>)는 기기
+  정보·앱 정보·성능 지표 등을 진단·사용 분석 목적으로 HTTPS로 보낸다고 쓰지만, API를 호출할 때만
+  보내는지는 적혀 있지 않다. `MlKitInitProvider`는 앱 시작 때 OS가 만드는 content provider라 코드만으로
+  "전송 없음"을 확정할 수 없다(확인 필요: production 빌드에서 네트워크 관찰).
+- `barcode_ui` meta-data는 Play 스토어 설치 때 Google Play 서비스가 스캐너 모듈을 자동으로 내려받게
+  하는 선언이다(<https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner>, 2026-10-21
+  갱신). 앱이 아니라 Play 서비스가 받는다.
+- Data safety 답안 반영은 `docs/legal/store-privacy-answers.md` 담당이 정한다. 첫 production AAB는 Play
+  Console App bundle explorer나 `bundletool dump manifest`로 위 구성요소가 들어갔는지 다시 본다.
+- 다시 볼 때: Android `debugOnly`나 profile별 autolinking 제외가 Expo에 생기면 그때 적용한다.
+
 ## 설정 책임 파일
 
 | 파일 | 책임 |
@@ -310,6 +471,7 @@ importance HIGH)을 만들어 쓴다. 이 채널은 "있으면 그대로 쓰고 
 | `package.json` `update:demo`, `update:prod` | EAS Update의 `APP_ENV`/channel/environment 조합 고정 |
 | `.easignore` | EAS Build 업로드 제외 목록(`.gitignore`를 대체) |
 | `.env.example` | 로컬 `.env` 작성 예시 |
+| `plugins/withAndroidPlayCompat.js` | AndroidManifest 보정: 대화면 세로 고정 임시 opt-out(API 37 타깃부터 무효), 카메라 `uses-feature` `required="false"` |
 
 설정 변경 후에는 local/demo/prod 각각의 `npx expo config` 결과와
 `npm run verify`를 확인한다. 실제 EAS Build와 배포는 별도 승인 없이 실행하지 않는다.
@@ -318,6 +480,11 @@ importance HIGH)을 만들어 쓴다. 이 채널은 "있으면 그대로 쓰고 
   `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL` 중 하나라도 없거나 http이면
   실패하고, 셋 모두 `https://...`를 주면 통과해야 한다. `APP_ENV=demo`에서는 API URL만
   있으면 통과한다.
+- 매니페스트 plugin 확인: 작업 트리의 `android/`를 덮지 않도록 저장소 사본(`node_modules`·`android`·
+  `ios`·`.git` 제외 rsync 뒤 `cp -cR node_modules`)에서 `APP_ENV=prod EXPO_PUBLIC_API_URL=https://...
+  EXPO_PUBLIC_PRIVACY_POLICY_URL=https://... EXPO_PUBLIC_TERMS_URL=https://... npx expo prebuild
+  --platform android --no-install --clean`을 돌리고 `android/app/src/main/AndroidManifest.xml`을 본다.
+  끝나면 사본을 지운다.
 - 네이티브 결과 확인: `APP_ENV=prod npx expo config --type introspect --json`의
   `_internal.modResults`에서 AndroidManifest 권한과 Info.plist 값을 볼 수 있다. 로컬
   `ios/`, `android/`가 있으면 그 파일을 기준으로 읽고, 없으면 Expo의 내장 fallback을

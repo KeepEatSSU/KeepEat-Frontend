@@ -111,6 +111,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // Face ID를 쓰지 않아 NSFaceIDUsageDescription 기본 영문 문구를 뺀 것이다.
   // SecureStore에 requireAuthentication을 도입하면 iOS에서 크래시하므로 그때는
   // 한국어 목적 문구로 되돌려야 한다.
+  // 로컬 plugin "./plugins/withAndroidPlayCompat"은 문자열 plugin 이라 아래 map 을
+  // 그대로 통과해 local/demo/prod 모두에 적용된다. 대화면 세로 고정 임시 opt-out
+  // (API 37 타깃부터 무효)과 카메라 uses-feature required=false — 이유는 그 파일 주석.
   const plugins = (config.plugins ?? []).map((plugin) => {
     if (!Array.isArray(plugin) || plugin[0] !== "expo-build-properties") {
       return plugin;
