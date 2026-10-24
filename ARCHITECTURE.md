@@ -20,16 +20,17 @@
 | --- | --- |
 | `app/` | Expo Router 라우트. 루트 스택과 탭 화면, 상세/모달 화면이 위치한다. |
 | `app/(tabs)/` | 하단 탭 그룹. 냉장고, 공용 레시피, 추가 FAB, 내 레시피, 마이페이지를 포함한다. |
-| `components/` | 공용 UI 컴포넌트. 헤더, 모달, 바텀시트, 카드, 토스트, 입력 컴포넌트가 있다. |
+| `components/` | 공용 UI 컴포넌트. 헤더, 모달, 바텀시트, 카드, 토스트, 입력 컴포넌트가 있다. 레시피 신고 시트(`RecipeReportSheet.tsx`)는 레시피 상세와 AI 추천 스와이프가 함께 쓴다. |
 | `context/` | 앱 전역 상태. 인증, 알림, 식재료 마스터, AI 레시피 추천 컨텍스트가 있다. |
 | `services/` | API 클라이언트와 도메인별 서비스 래퍼. DTO 매핑도 대부분 여기서 처리한다. |
-| `constants/` | 런타임 설정(`config.ts`: API URL, `LEGAL_URLS`), 도메인 타입, 디자인 토큰, 필터, 식재료 마스터 seed, OCR 로딩 팁(`ocrTips.ts`). |
-| `utils/` | 날짜 유틸, 알림 라우팅, 레시피 인분 계산, AI 결과 poller, 등록 검증 규칙, 비밀번호 정책, 제출 가드, 외부 링크 열기(`openExternalUrl.ts`), 계정 provider 판정/표시(`authProvider.ts`) 등 헬퍼. |
+| `constants/` | 런타임 설정(`config.ts`: API URL, `LEGAL_URLS`, `SUPPORT_EMAIL`), 도메인 타입, 디자인 토큰, 필터, 식재료 마스터 seed, OCR 로딩 팁(`ocrTips.ts`). |
+| `utils/` | 날짜 유틸, 알림 라우팅, 레시피 인분 계산, AI 결과 poller, AI 추천 접수 실패 분류(`recipeGenerationRequest.ts`), 레시피 신고 사유·검증·실패 문구(`recipeReport.ts`), 크롭 좌표 환산(`cropGeometry.ts`), OCR 업로드 크기 예산(`ocrUploadBudget.ts`), 계정 화면 실패 분류(`accountErrors.ts`: 현재 비밀번호 불일치 문구, 가입 인증번호 "다시 확인" 표시 여부), 등록 검증 규칙, 비밀번호 정책, 제출 가드, 외부 링크 열기(`openExternalUrl.ts`), 계정 provider 판정/표시(`authProvider.ts`) 등 헬퍼. |
 | `hooks/` | 공용 커스텀 훅. 현재 `useSheetGesture.ts`가 있다. |
 | `mocks/` | `mocks/devAuth.ts`만 남아 있다. dev 전용 인증 우회 fixture이며 `__DEV__ && DEV_BYPASS_AUTH` 이중 게이트로만 쓰인다. |
-| `scripts/` | `start-variant.mjs`(Metro variant 실행), `verify.sh`, `test/`(`node:test` 회귀 테스트 하네스). |
+| `plugins/` | 로컬 Expo config plugin. `withAndroidPlayCompat.js`는 Play 출시용 AndroidManifest 보정(Android 16 대화면 세로 letterbox 유지 property, 카메라 `uses-feature` `required=false`, 권한 없이 exported 로 들어오는 라이브러리 activity 정리 — Compose `PreviewActivity` 제거·canhub `CropImageActivity` `exported=false` 등)이다. `app.json` `plugins`에 등록돼 prebuild 때 적용된다. 항목별 이유는 파일 주석과 `docs/frontend/environment-configuration.md`. |
+| `scripts/` | `start-variant.mjs`(Metro variant 실행), `verify.sh`, `set-app-identifier.mjs`(앱 식별자 일괄 치환. 기본 dry-run, `--write` 는 `google-services.json` 에 새 패키지와 `.demo` client 가 있어야 실행 — 절차는 `docs/quality/android-launch-runbook.md` 3절), `test/`(`node:test` 회귀 테스트 하네스), `store-assets/`(Play 그래픽·스크린샷 합성). |
 | `e2e/` | `e2e/maestro/`(Android demo 번들 UI 회귀 suite), `e2e/api-smoke/smoke.sh`(API 스모크). |
-| `.github/workflows/` | `verify.yml`. PR과 `main` push에서 `npm run verify`를 실행한다. |
+| `.github/workflows/` | `verify.yml`(PR과 `main`·`release/**` push에서 `npm run verify`), `legal-pages.yml`(`main` 의 `docs/legal/site/` 를 GitHub Pages 로 배포, `{{` 가 남아 있으면 실패). |
 | `assets/` | 이미지와 식재료 아이콘. |
 | `ios/`, `android/` | Expo prebuild/native 프로젝트 산출물. |
 
@@ -102,8 +103,9 @@ Redux, Zustand, React Query 같은 외부 상태 관리 도구는 현재 사용�
 
 공용 설정:
 
-- `constants/config.ts`: `API_BASE_URL`, `API_TIMEOUT_MS`, 인증 엔드포인트, `DEV_BYPASS_AUTH`, `LEGAL_URLS`(약관/개인정보처리방침 URL, https가 아니면 `null`), `FEATURE_FLAGS`(`EXPO_PUBLIC_*` 기반 기능 플래그 — 현재 `appleSignIn`, 기본 off).
+- `constants/config.ts`: `API_BASE_URL`, `API_TIMEOUT_MS`, 인증 엔드포인트, `DEV_BYPASS_AUTH`, `LEGAL_URLS`(약관/개인정보처리방침 URL, https가 아니면 `null`), `SUPPORT_EMAIL`(`EXPO_PUBLIC_SUPPORT_EMAIL`, 신고가 서버에 닿지 않을 때 보여 줄 문의 메일. 형식이 맞지 않거나 미설정이면 `null`이고 메일 안내가 숨는다), `FEATURE_FLAGS`(`EXPO_PUBLIC_*` 기반 기능 플래그 — 현재 `appleSignIn`, 기본 off).
 - `app.config.ts`: `APP_ENV=local|demo|prod`에 따라 demo/production 앱 식별자, scheme, EAS Update runtime을 구성한다. 릴리스 번들에서 `EXPO_PUBLIC_API_URL`과 prod의 약관 URL이 없으면 config 평가 단계에서 실패시킨다.
+- `plugins/withAndroidPlayCompat.js`: Android prebuild 때 merged manifest 를 Play 출시 조건에 맞게 보정하는 로컬 plugin(위 디렉터리 표). 네이티브 설정이라 바꾸면 새 빌드가 필요하다.
 - 환경별 실행 명령과 API/OAuth/EAS 매핑은 `docs/frontend/environment-configuration.md`를 따른다.
 - `services/tokenStorage.ts`: access/refresh token을 `expo-secure-store`에 저장.
 - `services/api.ts`: axios 인스턴스, Bearer 토큰 자동 첨부, 401 refresh/retry, 로그아웃 이벤트(`expired`/`silent`), 인증 helper, 공용 에러 문구 `getErrorMessage()`.
@@ -113,8 +115,9 @@ Redux, Zustand, React Query 같은 외부 상태 관리 도구는 현재 사용�
 
 - `services/userIngredients.ts`: 냉장고 식재료 CRUD, 검색, 레시피별 보유 재료 조회.
 - `services/ingredientMaster.ts`: 식재료 마스터 조회, ETag, AsyncStorage 캐시, seed fallback.
-- `services/ocr.ts`: 이미지 전처리와 OCR 업로드. 공용 axios 인스턴스로 multipart를 보내며 전용 timeout(120초)과 `AbortSignal` 취소를 쓴다.
+- `services/ocr.ts`: 이미지 전처리와 OCR 업로드. 업로드 전에 JPEG 크기를 재고 서버 multipart 한도보다 낮은 예산을 넘으면 크기·품질을 낮춰 다시 인코딩한다(`utils/ocrUploadBudget.ts`). 공용 axios 인스턴스로 multipart를 보내며 전용 timeout(120초)과 `AbortSignal` 취소를 쓴다.
 - `services/recipes.ts`: AI 생성 접수/결과 조회, 레시피 저장/검색/상세/반응/조리 완료/내 레시피.
+- `services/recipeReports.ts`: 레시피 신고(공용 레시피 상세, 저장 전 AI 추천 카드). 실패 해석은 `utils/recipeReport.ts`. 백엔드 계약은 제안 상태(`docs/decisions/2026-10-24-recipe-content-report.md`)이고 운영 서버에는 아직 없다.
 - `services/notifications.ts`: 알림 목록, 읽음, 삭제, push token 등록/삭제, unread count.
 - `services/pushNotifications.ts`: Expo push token 발급과 서버 동기화 래퍼.
 - `services/googleAuth.ts`: 백엔드 Google OAuth 세션 시작, deep link의 일회용 `code` 추출, `exchangeOAuthCode()`로 토큰 교환.
@@ -139,8 +142,8 @@ Redux, Zustand, React Query 같은 외부 상태 관리 도구는 현재 사용�
 - `package.json`에 확인된 실행 스크립트: `npm start`, `npm run start:local`, `npm run start:demo`, `npm run ios`, `npm run android`, `npm run web`, `npm run update:demo`, `npm run update:prod`.
 - 검증 스크립트: `npm run verify` (`scripts/verify.sh`: `npm run lint` → `npm run typecheck` → `npm run test`).
 - 타입 체크는 `tsconfig.verify.json`을 사용해 본 앱 소스와 Expo 타입을 검사한다.
-- 회귀 테스트: `npm test`(`npm run test:auth`는 같은 명령의 별칭). `scripts/test/*.test.mjs`를 `node:test`로 실행하며 Node의 TS type stripping에 의존한다(`package.json` engines: Node >= 22.18). 인증/세션, 비밀번호 정책·재설정, push token 등록, 알림 설정/라우팅, AI 결과 poller, 인분 계산, 날짜 유틸, 식재료 등록 규칙, 식재료 DTO 매핑을 덮는다.
-- CI: `.github/workflows/verify.yml`이 PR과 `main` push에서 Node 24로 `npm run verify`를 실행한다. `.env`와 시크릿 없이 돈다.
+- 회귀 테스트: `npm test`(`npm run test:auth`는 같은 명령의 별칭). `scripts/test/*.test.mjs`를 `node:test`로 실행하며 Node의 TS type stripping에 의존한다(`package.json` engines: Node >= 22.18). 인증/세션, 비밀번호 정책·재설정, push token 등록, 알림 설정/라우팅, AI 결과 poller, AI 추천 접수 실패, 레시피 신고, 크롭 좌표, OCR 업로드 예산, 인분 계산, 날짜 유틸, 식재료 등록 규칙, 식재료 DTO 매핑, Android Play compat plugin, 계정 화면 실패 분류(`account-errors.test.mjs`), 식별자 치환 스크립트(`set-app-identifier.test.mjs`)를 덮는다.
+- CI: `.github/workflows/verify.yml`이 PR과 `main`·`release/**` push에서 Node 24로 `npm run verify`를 실행한다. `.env`와 시크릿 없이 돈다.
 - E2E 자산: `e2e/maestro/`(Maestro flow, `run.sh`), `e2e/api-smoke/smoke.sh`. 실행법은 각 디렉터리의 `README.md`와 `docs/quality/verification.md`를 확인한다.
 - Maestro flow는 `testID`를 우선 셀렉터로 쓴다. `testID`를 바꾸거나 지우기 전에 `docs/quality/test-ids.md`와 `e2e/maestro/`를 확인한다.
 - 접근성 라벨과 역할은 일부 컴포넌트/화면에 존재한다.
