@@ -54,6 +54,25 @@ export const LEGAL_URLS = {
   termsOfService: optionalHttpsUrl(process.env.EXPO_PUBLIC_TERMS_URL),
 } as const;
 
+// ─── Support contact ─────────────────────────────────────────────────────────
+// 앱 안 신고(레시피 신고 시트)가 서버에 닿지 않을 때 보여 줄 문의 이메일.
+// 선택 값이며 공개 값이다(EXPO_PUBLIC_* 는 번들에 인라인된다). 형식이 이메일이
+// 아니거나 미설정이면 null — 메일 안내 UI 가 숨는다.
+/**
+ * 형식 게이트. 통과한 값은 인코딩 없이 `mailto:${email}?subject=…` 에 들어가므로
+ * 공백·`?`·`#`·`&`·두 번째 `@` 를 막고, `@` 뒤 도메인에 점을 요구한다. 앞뒤 공백은 걷어낸다.
+ * 케이스: scripts/test/recipe-report.test.mjs.
+ */
+export function parseSupportEmail(raw: string | undefined): string | null {
+  const value = raw?.trim() ?? "";
+  return /^[^\s@?#&]+@[^\s@?#&]+\.[^\s@?#&]+$/.test(value) ? value : null;
+}
+
+// process.env.EXPO_PUBLIC_* 는 정적으로 참조해야 번들에 인라인된다.
+export const SUPPORT_EMAIL: string | null = parseSupportEmail(
+  process.env.EXPO_PUBLIC_SUPPORT_EMAIL,
+);
+
 // ─── Feature flags ───────────────────────────────────────────────────────────
 // EXPO_PUBLIC_* 값은 번들 시점에 인라인된다. 미설정이면 전부 off — 플래그가
 // 꺼진 빌드는 해당 기능의 UI 와 동작이 도입 전과 동일해야 한다.

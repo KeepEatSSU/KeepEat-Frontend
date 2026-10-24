@@ -99,7 +99,7 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 왼쪽 swipe는 `discardRecipe(recipe)`를 호출하고 다음 카드로 이동한다.
 - deck이 끝나거나 화면을 벗어나기 전 `flushSaves()`가 `saveRecipes(dtos)`를 한 번 호출한다.
 - 완료/나가기/재시도는 명시적으로 `router.dismissTo("/(tabs)/recipe")`로 나간다(POP_TO: 루트 스택의 기존 `(tabs)`로 pop 하고 params `{screen:"recipe"}`로 탭만 바꾼다). 이전의 `replace("/(tabs)/recipe")`는 루트 스택의 현재 자리를 새 `(tabs)`로 바꿔 `[(tabs), (tabs)]`로 겹쳤다 — 탭이 다시 마운트·재요청되고 뒤로가기가 4번 필요했다. 뒤 스택에 `(tabs)`가 없으면(딥링크) POP_TO가 현재 화면을 `(tabs)`로 교체해 replace와 같다. pop이라 `beforeRemove` 안전망도 발화하고 `leavingRef`가 이중 flush를 막는다.
-- 아이콘 전용 버튼에는 `accessibilityRole="button"`과 한국어 label을 단다: 헤더 X "닫기", 하단 X "넘기기", 하트 "레시피 저장".
+- 아이콘 전용 버튼에는 `accessibilityRole="button"`과 한국어 label을 단다: 헤더 X "닫기", 헤더 깃발 "이 레시피 신고하기"(아래 "추천 레시피 신고"), 하단 X "넘기기", 하트 "레시피 저장".
 - 제목 줄은 "당기는 레시피를 골라보세요!"다("땡기는"은 속어).
 
 스와이프 카드 표시:
@@ -143,6 +143,17 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 나가는 중(`leaving`, 저장 대기 포함)에는 닫기/뒤로가기를 무시한다.
 - 종료 모달은 `ConfirmModal`의 `onRequestClose`로 Android 뒤로가기에 닫힌다.
 
+## 추천 레시피 신고
+
+AI 가 만든 카드를 앱 안에서 신고할 수 있어야 한다(Google Play AI 생성 콘텐츠 정책). 공통 시트·결과 처리는 `docs/product/recipe.md` "신고", 결정과 백엔드 제안은 `docs/decisions/2026-10-24-recipe-content-report.md`.
+
+- 진입점: 헤더 오른쪽 깃발 아이콘(`recipe-swipe.report-button`, 라벨 "이 레시피 신고하기"). 닫기 X 와 대칭 자리이며, `viewState === "deck"`이고 현재 index 의 `Recipe`와 원본 `GeneratedRecipeDto`가 모두 있을 때만 보인다. 그 밖의 상태에서는 기존 44dp spacer 다. 카드 안에 두지 않은 이유: 카드 전체가 탭(뒤집기)·팬(스와이프) 제스처다.
+- 대상: 아이콘을 누른 순간의 카드(`reportTarget` state 에 `Recipe` + DTO 고정). 시트가 떠 있는 동안 덱은 움직이지 않는다(Modal 이 덮는다).
+- 저장 전 추천에는 서버 recipeId 가 없고, `/result`에 생성 작업 id 도 없다(백엔드 `GeneratedRecipesResponseDto`는 `{ recipes }`뿐). "저장 후 신고"로 미루면 문제 콘텐츠를 공용 레시피로 올려야 신고가 되므로(저장 = 공개, BE-RCP-1), 원본 DTO 를 스냅샷으로 `POST /api/v1/recipes/result/reports`에 보낸다(제안·미배포). 서버는 토큰 기준으로 사용자의 생성 작업(사용자당 1행)에 연결하는 안이다.
+- 신고는 카드를 넘기거나 저장하지 않는다. `savedDtosRef`·`likedCount`·덱 index 는 그대로다.
+- Android 뒤로가기: 시트가 떠 있으면 시트 Modal 의 `onRequestClose`가 받아 시트만 닫는다(제출 중에는 무시). 이 화면의 `hardwareBackPress` 핸들러(종료 확인)까지 가지 않는다.
+- 저장한 추천은 공용 레시피가 되므로 이후에는 레시피 상세의 "이 레시피 신고하기"로 신고한다.
+
 ## 빈 결과/복원 가드
 
 `recipe-swipe`는 콜드스타트에서 AsyncStorage 복원을 기다리기 위해 짧은 grace 시간을 둔다. 복원 후에도 추천 결과가 없으면 `no-results` 상태로 본다.
@@ -156,4 +167,5 @@ background 체류 시간이 polling 예산을 소진하지 않는다. deck이 �
 - 백엔드 요청: `POST /api/v1/recipes`에 멱등 키(예: 생성 배치 id) 또는 201 body에 생성 `recipeId`. 실측(2026-09-24)으로 멱등 아님·201 빈 body·공용 레시피 삭제 API 없음이 확인됐고, 프론트의 재전송 전 확인 조회는 우회일 뿐 timeout 직후 재시도 경합은 막지 못한다("저장 결과 처리" 참고).
 - 확인 필요: 내 레시피 `createdAt`(`YYYY-MM-DD`)의 시간대. 기기 로컬 날짜와 어긋나면 확인 조회가 걸러내지 못한다. demo 실측은 KST 낮 시간대라 구분되지 않았다.
 - `discardRecipe()`가 현재 no-op인 것이 의도된 최종 동작인지.
+- 백엔드 요청: 저장 전 추천 신고 `POST /api/v1/recipes/result/reports`(제안). 경로·`recipe` 스냅샷 검증 수준·크기 상한·409 정책 회신 필요. 배포 전에는 없는 경로 → 500 이라 시트에 "서버에 일시적인 문제" 문구(+ 지원 이메일 안내)가 보인다.
 - `/result`의 `requiredIngredients[]`에는 `isOwned`가 없다(실측 2026-09-24). 스와이프 카드는 보유 수 대신 "재료 N개"만 보여준다. 안내 모달의 "한두 가지만 더 사면 만들 수 있는 레시피"를 카드에서 구분해 보여주려면 BE에 `/result` `isOwned` 추가를 요청하거나 클라이언트에서 마스터·냉장고 대조로 계산해야 한다.

@@ -1,4 +1,5 @@
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { RecipeReportSheet } from "@/components/RecipeReportSheet";
 import { useToast } from "@/components/Toast";
 import { type Recipe } from "@/constants/domain";
 import {
@@ -20,7 +21,9 @@ import {
   type GeneratedRecipeDto,
 } from "@/services/recipes";
 import { getErrorMessage, getErrorStatus } from "@/services/api";
+import { reportGeneratedRecipe } from "@/services/recipeReports";
 import { toISODate } from "@/utils/dateUtils";
+import { buildGeneratedRecipeReportPayload } from "@/utils/recipeReport";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -704,6 +707,14 @@ export default function RecipeSwipeScreen() {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [exitModalVisible, setExitModalVisible] = useState(false);
+  // 신고 시트 대상 — 연 순간의 카드(표시 이름 + 원본 DTO)를 고정한다. 저장 전
+  // 추천에는 서버 recipeId 도 생성 작업 id 도 없어(GET /result 는 { recipes }
+  // 뿐) 원본 DTO 를 스냅샷으로 보낸다. 시트가 떠 있는 동안 Android 뒤로가기는
+  // 시트의 Modal onRequestClose 가 받는다(아래 BackHandler 까지 가지 않는다).
+  const [reportTarget, setReportTarget] = useState<{
+    recipe: Recipe;
+    dto: GeneratedRecipeDto;
+  } | null>(null);
   // 나가기가 확정된 뒤(저장 대기 포함)에는 덱 조작을 막고 로딩만 보여준다.
   // finishSwiping()이 덱을 비운 뒤 replace가 반영되기 전 프레임에 "결과 없음"
   // 안내가 비치는 것도 함께 막는다. ref는 연타 가드 — state는 다음 렌더에야
@@ -951,6 +962,13 @@ export default function RecipeSwipeScreen() {
     closeRequestRef.current = handleCloseRequest;
   });
 
+  // 덱의 현재 카드만 신고할 수 있다(완료·저장 실패·로딩 화면에는 대상이 없다).
+  const deckRecipe =
+    viewState === "deck" ? recommendedRecipes[currentIndex] : undefined;
+  const deckDto = viewState === "deck" ? rawRecipes[currentIndex] : undefined;
+  const currentReportable =
+    deckRecipe && deckDto ? { recipe: deckRecipe, dto: deckDto } : null;
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* Header */}
@@ -967,7 +985,29 @@ export default function RecipeSwipeScreen() {
           <Ionicons name="close" size={24} color={Colors.onSurface} />
         </Pressable>
         <Text style={styles.logo}>KeepEat</Text>
-        <View style={{ width: 44 }} />
+        {/* AI 생성 콘텐츠 신고(Play 정책). 카드 안에 두면 탭·팬 제스처와 겹쳐
+            헤더 오른쪽 자리(닫기 버튼과 대칭)에 둔다. 신고는 카드를 넘기거나
+            저장하지 않는다 — 다음 동작은 사용자가 고른다. */}
+        {currentReportable ? (
+          <Pressable
+            testID="recipe-swipe.report-button"
+            onPress={() => setReportTarget(currentReportable)}
+            accessibilityRole="button"
+            accessibilityLabel="이 레시피 신고하기"
+            style={({ pressed }) => [
+              styles.headerBtn,
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <Ionicons
+              name="flag-outline"
+              size={22}
+              color={Colors.onSurfaceVariant}
+            />
+          </Pressable>
+        ) : (
+          <View style={{ width: 44 }} />
+        )}
       </View>
 
       {viewState === "loading" ? (
@@ -1074,6 +1114,20 @@ export default function RecipeSwipeScreen() {
         onConfirm={handleExit}
         onCancel={() => setExitModalVisible(false)}
         onRequestClose={() => setExitModalVisible(false)}
+      />
+
+      <RecipeReportSheet
+        visible={reportTarget !== null}
+        recipeName={reportTarget?.recipe.title ?? ""}
+        recipeId={null}
+        onSubmit={(payload) =>
+          reportTarget
+            ? reportGeneratedRecipe(
+                buildGeneratedRecipeReportPayload(payload, reportTarget.dto),
+              )
+            : Promise.resolve()
+        }
+        onClose={() => setReportTarget(null)}
       />
     </View>
   );

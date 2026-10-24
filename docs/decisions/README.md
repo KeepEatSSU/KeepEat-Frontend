@@ -7,6 +7,7 @@
 | 문서 | 상태 | 요약 |
 | --- | --- | --- |
 | [2026-09-21-sign-in-with-apple.md](./2026-09-21-sign-in-with-apple.md) | 구현됨(플래그 off, 백엔드 대기) | iOS Sign in with Apple 을 네이티브(identityToken) 방식으로 도입. 백엔드 계약은 제안 상태이며 `EXPO_PUBLIC_APPLE_SIGN_IN`으로 노출을 제어한다 |
+| [2026-10-24-recipe-content-report.md](./2026-10-24-recipe-content-report.md) | 제안됨(프론트 구현, 백엔드 미배포) | Google Play AI 생성 콘텐츠·UGC 정책의 앱 안 신고. 레시피 상세와 AI 추천 스와이프에서 신고 시트를 연다. 저장 전 추천은 DTO 스냅샷으로 별도 경로에 보낸다. 플래그 없음, 배포 전에는 retryable + 지원 이메일 안내 |
 
 ## 언제 작성하나
 

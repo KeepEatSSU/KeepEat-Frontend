@@ -134,6 +134,8 @@ transport 단계 문구가 호출부 fallback보다 우선한다. 5xx에 전용 
 | `addToMyRecipes` | `POST /api/v1/my-recipes` | body `{ recipeIds }` |
 | `getMyRecipes` | `GET /api/v1/my-recipes` | 배열 또는 `{ myRecipes }` 방어. 실측: `createdAt` 은 시간 없는 `YYYY-MM-DD` |
 | `deleteMyRecipes` | `DELETE /api/v1/my-recipes?recipeIds=1,2` | comma-separated query. 실측: 204, **내 레시피 등록 해제만** 한다 — 공용 목록에는 남고 상세 `isRegisteredMyRecipe` 만 false 로 바뀐다 |
+| `reportRecipe` (`services/recipeReports.ts`) | `POST /api/v1/recipes/{recipeId}/reports` | **제안(미배포)** — `docs/decisions/2026-10-24-recipe-content-report.md` A. body `{ reason: "OFFENSIVE" \| "DANGEROUS" \| "INACCURATE" \| "SPAM" \| "OTHER", detail?: string(≤500, trim 후 비면 키 생략) }`. 기대 응답 201/204(body 미사용), 400 `INVALID_INPUT`, 404 `RECIPE_NOT_FOUND`, 409 `DUPLICATE_REPORT`(같은 사용자 재신고 — 이 code 만 성공 취급. 그 밖의 409, 특히 공용 핸들러의 `DATA_CONFLICT`는 저장 실패로 보고 재시도 안내), 429(선택). 상태 코드별 화면 동작은 `utils/recipeReport.ts` `resolveRecipeReportFailure`. origin/dev(`abf3e97`)에는 엔드포인트가 없어 지금은 없는 경로 → 500 `INTERNAL_ERROR`(아래 "에러 body 형식")로 떨어진다 |
+| `reportGeneratedRecipe` (`services/recipeReports.ts`) | `POST /api/v1/recipes/result/reports` | **제안(미배포)** — 같은 문서 B. 저장 전 AI 추천 카드용. body 는 위 `reason`/`detail` + `recipe`(`/result`에서 받은 `GeneratedRecipeDto` 원본 스냅샷). `/result`에 recipeId·생성 작업 id 가 없어서다. 서버는 토큰 기준으로 사용자의 생성 작업(사용자당 1행)에 연결하는 안. 404 는 쓰지 않는다 |
 
 ## 알림 API
 
@@ -174,3 +176,4 @@ Push를 탭했을 때 `markNotificationRead`만 호출한다. ID가 없는 구�
 - Sign in with Apple 계약 전체(`loginWithApple` 행): 경로, 요청 필드(특히 `nonce` 방식과 `email` 필드 유지 여부), 에러 code(`INVALID_APPLE_TOKEN` 등), 같은 이메일 계정 병합 정책(409), revoke 방식(R1/R2). 백엔드 회신 후 이 표와 `services/api.ts`·`services/appleAuth.ts`를 함께 고친다.
 - DTO nullable 최신화: user-ingredient 는 실측 반영(위 표). 레시피·알림 DTO 의 nullable 은 표본 범위에서만 확인.
 - 서버가 발송하는 푸시 payload(`channelId`, 발송 조건·중복 방지)는 REST 로 관찰 불가 — 실기기 수신 확인 또는 백엔드 회신 필요.
+- 레시피 신고 계약 전체(`reportRecipe`/`reportGeneratedRecipe` 행): 경로, 409 code(`DUPLICATE_REPORT` 제안), 201/204, `recipe` 스냅샷 크기 상한. 그리고 없는 경로·메서드를 404/405 로 매핑하는지 — 매핑되면 신고 미배포 상태가 "서버 오류"가 아니라 "아직 신고를 받을 수 없어요"로 보인다. 회신 후 이 표와 `services/recipeReports.ts`·`utils/recipeReport.ts`를 함께 고친다.

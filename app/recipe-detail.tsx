@@ -40,6 +40,7 @@ import {
   type RecipeIngredientDto,
 } from "@/services/recipes";
 import { getErrorMessage, getErrorStatus } from "@/services/api";
+import { reportRecipe } from "@/services/recipeReports";
 import { formatAmount } from "@/utils/recipeServings";
 import {
   createIngredients,
@@ -49,6 +50,7 @@ import {
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import { IngredientEditCard } from "@/components/IngredientEditCard";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { RecipeReportSheet } from "@/components/RecipeReportSheet";
 import { BottomGlassActions } from "@/components/BottomGlassActions";
 import { useToast } from "@/components/Toast";
 import { ErrorScreen } from "@/components/ErrorScreen";
@@ -413,6 +415,9 @@ export default function RecipeDetailScreen() {
   // Unregister (내 레시피에서 해제) flow — confirm modal + in-flight gate.
   const [unregisterModalVisible, setUnregisterModalVisible] = useState(false);
   const [unregistering, setUnregistering] = useState(false);
+  // 레시피 신고 시트 — 공용 레시피는 AI 생성 + 사용자 저장으로 공유되는
+  // 콘텐츠라 Play 정책상 앱 안 신고 경로가 필요하다(docs/product/recipe.md "신고").
+  const [reportVisible, setReportVisible] = useState(false);
 
   // ── Add-to-fridge modal ──
   const [addModalVisible, setAddModalVisible] = useState(false);
@@ -894,6 +899,22 @@ export default function RecipeDetailScreen() {
             />
           ))}
         </View>
+
+        {/* ── Report ── 강조는 낮추되 본문 끝에서 찾을 수 있는 텍스트 버튼. */}
+        <Pressable
+          testID="recipe-detail.report-button"
+          onPress={() => setReportVisible(true)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="이 레시피 신고하기"
+          style={({ pressed }) => [
+            styles.reportLink,
+            pressed && { opacity: 0.6 },
+          ]}
+        >
+          <Ionicons name="flag-outline" size={14} color={Colors.outline} />
+          <Text style={styles.reportLinkText}>이 레시피 신고하기</Text>
+        </Pressable>
       </ScrollView>
 
       {/* ── Bottom CTA ──
@@ -984,6 +1005,15 @@ export default function RecipeDetailScreen() {
         }
         onRequestClose={() => setUnregisterModalVisible(false)}
         confirmLoading={unregistering}
+      />
+
+      {/* ── Report Sheet ── 결과 토스트·실패 inline·뒤로가기는 시트가 맡는다. */}
+      <RecipeReportSheet
+        visible={reportVisible}
+        recipeName={recipe.name}
+        recipeId={recipe.recipeId}
+        onSubmit={(payload) => reportRecipe(recipe.recipeId, payload)}
+        onClose={() => setReportVisible(false)}
       />
 
       {/* ── Add to Fridge Modal ── */}
@@ -1399,6 +1429,22 @@ const styles = StyleSheet.create({
     fontSize: FontSize.labelSm,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
+  },
+
+  // Report link — 조리 순서 아래, 하단 CTA(glass overlay) 보호 여백 안쪽.
+  reportLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: Spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+  },
+  reportLinkText: {
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.medium,
+    color: Colors.outline,
+    textDecorationLine: "underline",
   },
 
   // Bottom CTA

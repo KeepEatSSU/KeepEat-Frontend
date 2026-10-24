@@ -14,6 +14,7 @@
 - API/DTO: `services/recipes.ts`
 - 추천 전역 상태: `context/RecipeRecommendationContext.tsx`
 - 인분 계산: `utils/recipeServings.ts`
+- 레시피 신고: `components/RecipeReportSheet.tsx`, `utils/recipeReport.ts`, `services/recipeReports.ts`(아래 "신고")
 
 ## API와 DTO
 
@@ -29,6 +30,11 @@
 - `POST /api/v1/my-recipes`
 - `GET /api/v1/my-recipes`
 - `DELETE /api/v1/my-recipes?recipeIds=...`
+
+신고 API(`services/recipeReports.ts`, 제안·미배포 — 아래 "신고"):
+
+- `POST /api/v1/recipes/{recipeId}/reports`
+- `POST /api/v1/recipes/result/reports`
 
 확인된 DTO:
 
@@ -102,6 +108,7 @@
 - 부족 재료 행의 "구매"는 `Linking.openURL`로 외부 쇼핑 검색 페이지를 연다. 열기에 실패하면(열 수 있는 브라우저 없음 등) error TopToast "구매 페이지를 열지 못했어요. 잠시 후 다시 시도해주세요"를 띄운다.
 - 초기 로드 실패는 `ErrorScreen` 하나로만 알린다(Toast 없음). "다시 시도하기"는 같은 `id`로 상세를 다시 받고, "이전으로 돌아가기"와 헤더 뒤로가기는 `router.canGoBack()`이 false면(딥링크 직접 진입 등) `/(tabs)`로 replace한다.
 - "내 레시피에서 제거" `ConfirmModal`은 Android 뒤로가기로 닫을 수 있고, 제거 요청 중에는 `confirmLoading`으로 버튼과 뒤로가기를 막는다.
+- 조리 순서 아래에 "이 레시피 신고하기" 텍스트 버튼이 있다(아래 "신고").
 
 조리 흐름:
 
@@ -139,6 +146,41 @@
 - 일괄 삭제는 all-or-nothing이다(실측 BE-RCP-5, `docs/quality/backend-contract-probe-2026-09-24.md`). 선택한 id 중 이미 지워진 것이 하나라도 있으면 404 + code `USER_INGREDIENT_NOT_FOUND`로 전체가 실패하고, 같은 목록을 다시 보내면 영원히 실패한다. 이 응답(`getErrorStatus` 404 + `getErrorCode`)만 `getOwnedIngredientsByRecipe`로 현재 존재하는 id를 다시 받아 목록과 선택을 좁히고 남은 id를 한 번 더 보낸다. 남은 id가 없으면 삭제 없이 완료 처리한다. 복구되면 info TopToast "이미 없는 재료는 제외했어요" 뒤에 정상 완료 흐름(컨페티/성공 토스트/탭 리셋)이 이어진다. 재조회 실패, 좁혀지지 않음(서버가 여전히 전부 있다고 응답), 재전송 실패는 기존 실패 토스트로 떨어지고 화면에 머문다. 그 밖의 실패(네트워크·5xx 등)는 기존대로 같은 선택으로 재시도한다.
 - 재료 삭제가 계속 실패하면 선택을 풀고 "비울 재료 없이 식사하러 가기"로 완료하거나 헤더 X로 나갈 수 있다. 헤더 X는 제출 중과 성공 후 전환 대기 중에만 비활성이다.
 - 중복 제출은 `utils/submitGuard.ts` ref 가드와 `submitting` state로 막는다. 성공 후 홈 전환을 기다리는 동안에는 `submitting`을 유지한다.
+
+## 신고
+
+Google Play AI 생성 콘텐츠 정책(https://support.google.com/googleplay/android-developer/answer/13985936)은 AI 로 콘텐츠를 만드는 앱에 앱을 벗어나지 않는 신고 기능을 요구하고, 사용자 제작 콘텐츠 정책(https://support.google.com/googleplay/android-developer/answer/9876937)도 앱 안 신고를 요구한다. KeepEat 레시피는 AI 가 생성하고, 저장하면 공용 레시피로 다른 사용자에게 보인다(실측 BE-RCP-1). 결정 기록: `docs/decisions/2026-10-24-recipe-content-report.md`.
+
+진입점:
+
+| 화면 | 위치 | 보내는 곳 |
+| --- | --- | --- |
+| 레시피 상세(`app/recipe-detail.tsx`) | 조리 순서 아래 텍스트 버튼 "이 레시피 신고하기"(`recipe-detail.report-button`). 공용·내 레시피 모두 | `POST /api/v1/recipes/{recipeId}/reports` |
+| AI 추천 스와이프(`app/recipe-swipe.tsx`) | 헤더 오른쪽 깃발 아이콘(`recipe-swipe.report-button`, 라벨 "이 레시피 신고하기"). 덱이 보일 때만, 현재 카드 대상 | `POST /api/v1/recipes/result/reports`(원본 DTO 스냅샷 포함) — `docs/flows/recipe-recommendation.md` "추천 레시피 신고" |
+
+신고 시트(`components/RecipeReportSheet.tsx`):
+
+- 사유 라디오(필수): 불쾌하거나 부적절한 내용(`OFFENSIVE`) / 위험한 조리법·안전 문제(`DANGEROUS`) / 잘못된 정보(`INACCURATE`) / 스팸·광고(`SPAM`) / 기타(`OTHER`). 고르기 전에는 "신고하기"가 비활성이다.
+- 자세한 내용(선택): 최대 500자, `N/500` 카운터. 보낼 때 trim 하고 비면 보내지 않는다.
+- 키보드는 `react-native-keyboard-controller`의 `KeyboardAvoidingView`(`behavior="padding"`)로 피한다(부족 재료 추가 시트와 같은 전제). 확인 필요: Android 12 미만 실기.
+- 취소·배경 탭·핸들 드래그·Android 뒤로가기로 닫힌다. 제출 중에는 모두 막고, 제출 버튼은 스피너 + `utils/submitGuard.ts` 가드로 중복 전송을 막는다. 열 때마다 입력이 비워진다.
+
+결과(`utils/recipeReport.ts` `resolveRecipeReportFailure`, 케이스는 `scripts/test/recipe-report.test.mjs`):
+
+| 응답 | 동작 | 문구 |
+| --- | --- | --- |
+| 성공 | 시트를 닫고 success TopToast | 신고가 접수됐어요. 검토 후 조치할게요. |
+| 409 + `DUPLICATE_REPORT` | 성공처럼 닫고 info TopToast | 이미 신고한 레시피예요. 검토 후 조치할게요. |
+| 그 밖의 409(`DATA_CONFLICT` 등) | 시트 유지, 입력 유지, 다시 보낼 수 있음. 공용 핸들러는 DB 제약 위반(길이 초과·FK 포함)을 전부 409 `DATA_CONFLICT`로 내려 저장됐다는 보장이 없다 | 신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요 |
+| 404 + `RECIPE_NOT_FOUND` | 닫고 info TopToast | 이미 삭제됐거나 찾을 수 없는 레시피예요 |
+| 401 | 안내 없이 닫는다(세션 만료 흐름) | - |
+| 그 밖의 404·405·501(미배포) | 시트 유지, 입력 유지 | 아직 앱에서 신고를 받을 수 없어요. |
+| 그 밖의 4xx | 시트 유지, 입력 유지 | 서버 `message` |
+| 응답 없음·타임아웃·5xx | 시트 유지, 입력 유지, 다시 보낼 수 있음 | 공용 네트워크/지연/서버 문구 |
+
+- 시트가 떠 있는 동안 TopToast 는 Modal 스크림 뒤에 가려지므로, 시트에 머무는 결과는 시트 안 inline 으로 보인다. inline 오류·메일 안내는 스크롤 내용 맨 끝이라, 실패 뒤 내용 높이가 바뀌면 끝까지 스크롤해 작은 화면에서도 보이게 한다.
+- `EXPO_PUBLIC_SUPPORT_EMAIL`(`constants/config.ts` `SUPPORT_EMAIL`, 선택)이 설정돼 있으면 미배포·재시도 가능 실패에 "메일로 알려 주세요: {email}"(재시도 가능 실패는 "계속 안 되면 메일로 알려 주세요: {email}")와 "메일 보내기"(mailto: 레시피 이름·ID·사유·내용)를 함께 보인다. 주소는 길게 눌러 복사할 수 있다(`selectable`, 클립보드 패키지는 없다). 메일은 앱을 벗어나는 보조 수단일 뿐이다.
+- **현재 백엔드(origin/dev)에는 신고 API 가 없고**, 없는 경로는 404 가 아니라 500 으로 온다. 그래서 지금 신고하면 "서버에 일시적인 문제가 생겼어요…"(+ 메일 안내)가 보인다. 정책 충족에는 백엔드 배포가 필요하다.
 
 ## 인분 계산
 
@@ -185,3 +227,5 @@ AI 추천 상세 흐름은 `docs/flows/recipe-recommendation.md`에 따로 정�
 - `getOwnedIngredientsByRecipe`의 매칭 기준이 이름인지 master id인지. 커스텀("내 재료")으로 등록한 재료도 보유로 매칭되는지. 매칭되지 않으면 `recipe-detail`에서 추가한 재료는 "추가됨" 표시만 남고 '있는 재료'로는 옮겨지지 않는다.
 - `POST /api/v1/user-ingredients`가 같은 재료의 중복 등록을 막는지. `recipe-detail`의 "추가됨" 표시는 화면을 다시 열면 초기화되므로 서버 매칭이 안 되는 재료는 재진입 후 다시 추가할 수 있다.
 - 공용 레시피 필터/정렬이 향후 서버 기반으로 이동할지 여부.
+- 레시피 신고 백엔드 계약과 배포 일정(제안: `docs/decisions/2026-10-24-recipe-content-report.md`). 출시 전 필요. 운영 쪽 접수 알림·관리자 숨김 절차도 미정이다(현재 관리자 삭제는 내 레시피 등록이 있으면 `RECIPE_HAS_BOOKMARK`로 막힌다).
+- 숨김 처리된 레시피를 상세·목록에서 어떻게 응답할지(404 `RECIPE_NOT_FOUND` 권장 — 상세 오류 화면과 신고 시트의 "찾을 수 없는 레시피" 분기가 그대로 맞는다).
