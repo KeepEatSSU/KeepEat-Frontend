@@ -598,6 +598,9 @@ const styles = StyleSheet.create({
   // Sub actions
   subActions: {
     flexDirection: "row",
+    // 360dp·글꼴 2.0 에서 한 줄이 화면 양끝을 넘어 글자가 잘렸다(QA 2026-10-24) —
+    // 넘치면 줄을 바꾼다. 들어가는 크기에서는 지금과 같다.
+    flexWrap: "wrap",
     justifyContent: "center",
     alignItems: "center",
     marginTop: Spacing.xl,
