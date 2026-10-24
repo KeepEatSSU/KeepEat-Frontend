@@ -6,6 +6,7 @@
 - 추천 상태: `context/RecipeRecommendationContext.tsx`
 - 스와이프 화면: `app/recipe-swipe.tsx`
 - 레시피 API: `services/recipes.ts`
+- 생성 접수 실패 매핑: `utils/recipeGenerationRequest.ts` — 하네스 `scripts/test/recipe-generation-request.test.mjs`
 - 알림 라우팅: `utils/notificationRouting.ts`, `context/NotificationContext.tsx`
 
 ## 추천 요청
@@ -22,9 +23,16 @@
 - `requestAiRecipeGeneration()`을 호출한다. 접수만 하며 응답에 결과는 없다.
 - 409는 이미 생성이 진행 중이라는 뜻으로 보고 실패 처리 없이 결과 polling에 합류한다.
 - 접수(또는 409 합류)가 확정된 뒤에야 안내 toast "레시피 생성에 최대 2분 정도 걸려요. 완료되면 내 레시피 탭에서 확인할 수 있어요"를 띄운다. POST 전에 띄우면 즉시 실패(빈 냉장고 400 등)에도 "알려드릴게요" 안내가 3초 먼저 보이고 오류가 뒤따랐다. 문구가 "알려드릴게요"라고 약속하지 않는 이유: 완료는 OS 푸시(권한 미부여·미등록이면 오지 않음)와 내 레시피 탭 버튼 문구("눌러서 레시피 확인하기")로만 드러나고, `handleCompletion`은 인앱 toast를 띄우지 않는다(푸시 배너와 겹치는 이중 안내를 피하려는 선택 — 아래 TODO).
-- 그 외 실패 시 400은 식재료 부족 메시지 fallback, 나머지는 일반 생성 오류 fallback을 사용한다. 401(세션 만료)은 안내를 생략한다(결과 polling 실패 toast도 같다).
-- 1일 1회 제한: 내 레시피 탭의 안내 모달("AI 레시피 추천이란?")에 "추천은 하루에 한 번 받을 수 있어요"를 적는다. 제한 초과 응답의 status/code는 미실측이라 전용 분기는 없다 — 서버가 한국어 `message`를 실으면 `getErrorMessage`가 그대로 보여 주고, 아니면 400 fallback("식재료가 부족해요…") 또는 일반 fallback이 보인다(아래 TODO).
-- 실패 로그는 `[Recipe Gen Error] status: <HTTP status|network|unknown>` 한 줄만 남긴다. AxiosError 객체를 통째로 찍으면 `config.headers.Authorization`이 release 기기 로그에 남으므로 금지한다.
+- 접수 실패는 `resolveRecipeGenerationRequestFailure(error)`(`utils/recipeGenerationRequest.ts`)가 화면 동작으로 바꾼다. 409가 아니면 상태를 `error`로 두고(버튼은 `idle`과 같은 "레시피 추천"이라 다시 누를 수 있다) 아래 toast를 띄운다. 분기 순서가 우선순위다.
+  | 응답 | kind | toast |
+  | --- | --- | --- |
+  | 409 | `join-in-flight` | 없음. 실패가 아니라 polling 합류(위) |
+  | 429 + code `RECIPE_DAILY_LIMIT_EXCEEDED` | `daily-limit` | info "오늘의 AI 레시피 추천을 이미 사용했어요. 한국 시간 자정이 지나면 다시 받을 수 있어요" |
+  | 400 | `rejected` | warning, 서버 `message` 우선(식재료 부족 `INSUFFICIENT_INGREDIENTS`는 "레시피 생성을 위해 최소 세 종류 이상의 식재료와 세 종류 이상의 조미료가 필요합니다."), 없으면 "식재료가 부족해요. 냉장고를 더 채워주세요!" |
+  | 401 | `session-expired` | 없음(세션 만료 → 강제 로그아웃). 결과 polling 실패 toast도 같다 |
+  | 그 밖(다른 429, 5xx, 응답 없음 등) | `failed` | error, `getErrorMessage(error, "레시피 생성을 요청하지 못했어요.")` |
+- 1일 1회 제한(백엔드 origin/dev `abf3e97` 코드 확인, 미실측 — `docs/quality/backend-code-facts-2026-10-24.md` 6절): 사용자당 **KST 달력 날짜 하루 1회**이고, 생성이 `DONE`으로 확정된 시도만 센다(실패한 시도는 세지 않는다). 검사 순서는 식재료 부족 400 → 진행 중 409 → 1일 1회 429다. 초과 응답은 429 `{ status: "error", code: "RECIPE_DAILY_LIMIT_EXCEEDED", message: "AI 레시피 생성은 하루에 한 번만 가능합니다." }`이며 `Retry-After` 헤더는 없다. 앱은 status와 code를 함께 보고 전용 문구를 띄운다 — 서버 `message`는 언제 다시 되는지 말하지 않아 쓰지 않고, 사용자가 잘못한 것이 아니라 `info`다. 문구는 "받았어요"가 아니라 "사용했어요"다: 서버가 DONE으로 셌어도 앱이 결과를 보여 주지 못했을 수 있다(아래 TODO). "한국 시간"을 붙이는 이유는 기기 시간대가 한국이 아니어도 맞게 하려는 것이다. 같은 429라도 code가 다르면(요청 제한 `RATE_LIMIT_EXCEEDED` 등, 이 경로에는 현재 없음) 기존처럼 서버 `message`를 error toast로 보인다. 내 레시피 탭 안내 모달("AI 레시피 추천이란?")에는 "추천은 하루에 한 번 받을 수 있어요"가 있다.
+- 실패 로그는 `[Recipe Gen Error] status: <HTTP status|network|unknown>` 한 줄만 남긴다(`kind`는 붙이지 않는다 — `docs/quality/prelaunch-qa-checklist.md`의 logcat 확인 항목이 이 형식을 그대로 본다). AxiosError 객체를 통째로 찍으면 `config.headers.Authorization`이 release 기기 로그에 남으므로 금지한다.
 
 API (`services/recipes.ts`):
 
@@ -163,7 +171,8 @@ AI 가 만든 카드를 앱 안에서 신고할 수 있어야 한다(Google Play
 - 서버의 "마지막 추천 결과 조회 GET" 도입 여부. 코드 주석에는 R2로 언급되어 있다.
 - AI 추천 완료 push가 백엔드에서 어떤 시점에 발송되는지.
 - foreground 안내와 remote push 중복 방지의 최종 정책. 지금은 `handleCompletion`이 인앱 toast를 띄우지 않는다(푸시 배너가 feedback을 인터럽트하고 다시 큐에 넣어 두 번 보이는 것을 피함). 푸시를 거부/미등록한 사용자에게 인앱 신호를 주려면 `Notifications.getPermissionsAsync()`로 미부여일 때만 toast를 띄우는 안이 남아 있다.
-- 백엔드 요청: `POST /api/v1/recipes/generate`의 1일 1회 제한 초과 시 status/code/message(429 `RATE_LIMIT_EXCEEDED`인지, 400 + code인지). 확인되면 `requestRecommendation`의 400 분기 앞에 전용 문구("오늘은 이미 추천을 받았어요. 내일 다시 요청해 주세요")를 붙인다.
+- 1일 1회 제한 응답은 코드로 확인했고(429 `RECIPE_DAILY_LIMIT_EXCEEDED`, 위 "추천 요청") 전용 분기를 넣었다. 남은 것: (1) 실기 확인 — 비용 때문에 실제 백엔드로 두 번째 생성을 보내 보지 않았다. (2) 운영 배포 브랜치 `origin/BE`(`3a11f74`)에는 이 제한이 없다(facts 문서 1절) — 운영 서버의 실제 브랜치 확인 필요. (3) 백엔드 요청: 이 429에 `Retry-After`(다음 KST 자정까지 초)를 붙일지(facts 문서 10절 16번). 붙여도 지금 분기는 그대로 맞다. (4) 안내 모달 문구에 "한국 시간 자정에 다시 받을 수 있어요"를 더할지(`app/(tabs)/recipe.tsx`, 문구 결정).
+- 확인 필요: 1일 1회로 막힌 사용자에게 오늘 결과(서버 `/result`에 DONE 작업이 남아 있다 — 429는 `prepareGeneration`의 트랜잭션 안에서 던져져 `tryStartGeneration`이 롤백된다, 백엔드 `RecipeAiService.java:111-120`)를 다시 보여 줄지. 의미가 있는 경우: 다른 기기에서 받았을 때, 로컬 캐시가 지워졌을 때, 그리고 **앱이 결과를 한 번도 보여 주지 못했을 때** — 앱 polling이 2분 deadline으로 포기("레시피 생성 시간이 초과됐어요. 다시 요청해 주세요.")한 뒤 서버가 늦게 끝나 사용량을 기록했거나(백엔드 코드·설정에 Gemini 호출 timeout 지정이 없다 — `abf3e97`에서 `git grep -i timeout`은 메일 SMTP와 stale PENDING 10분뿐. 사용량은 DONE 확정과 같은 트랜잭션에서 기록한다, `AsyncRecipeService.java:109-123`), 대기 중 Android가 앱을 종료하고 푸시가 거부·미도착이라 `recoverResultFromPush`가 불리지 않은 경우다. 이때 "다시 요청해 주세요"를 따른 사용자는 429를 받는다. 그래서 문구는 "받았어요"가 아니라 "사용했어요"로 두었다. 더 나은 처리(미구현): `daily-limit`이고 로컬 덱이 없으며 "오늘(KST) 이미 소비함" 표시가 없으면 `recoverResultFromPush()`로 poller를 다시 돌려 `/result`의 DONE 작업을 보여 주고, 복구할 수 없을 때만 toast를 띄운다. 막는 것: 그런 표시가 지금은 없어, 이미 저장한 결과를 다시 띄우면 재저장으로 공용 레시피가 중복된다(`POST /api/v1/recipes` 비멱등). 지금은 안내만 한다.
 - 백엔드 요청: `POST /api/v1/recipes`에 멱등 키(예: 생성 배치 id) 또는 201 body에 생성 `recipeId`. 실측(2026-09-24)으로 멱등 아님·201 빈 body·공용 레시피 삭제 API 없음이 확인됐고, 프론트의 재전송 전 확인 조회는 우회일 뿐 timeout 직후 재시도 경합은 막지 못한다("저장 결과 처리" 참고).
 - 확인 필요: 내 레시피 `createdAt`(`YYYY-MM-DD`)의 시간대. 기기 로컬 날짜와 어긋나면 확인 조회가 걸러내지 못한다. demo 실측은 KST 낮 시간대라 구분되지 않았다.
 - `discardRecipe()`가 현재 no-op인 것이 의도된 최종 동작인지.

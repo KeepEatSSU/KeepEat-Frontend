@@ -35,6 +35,11 @@ import {
   OcrParseError,
 } from "@/services/ocr";
 import { useToast } from "@/components/Toast";
+import {
+  getOcrResize,
+  OCR_MAX_UPLOAD_EDGE_PX,
+} from "@/utils/ocrUploadBudget";
+import { computeCropRect } from "@/utils/cropGeometry";
 
 // ─── Corner Handle ────────────────────────────────────────────────────────────
 
@@ -103,16 +108,77 @@ function ProcessingOverlay({
 // Longer than a double-tap interval (~300ms), short enough not to be felt.
 const TAP_THROUGH_GUARD_MS = 500;
 
-// 업로드 전 긴 변 상한(px). 12MP 촬영의 크롭(≈3200×1800)이 그대로 올라가면 수 MB라
-// 저속망에서 120초 타임아웃을 잠식하고 서버 크기 상한(미확인, BE-OCR-2)에도 걸릴
-// 수 있다. 영수증 글자가 OCR 한계 아래로 작아지지 않게 2048 에서 시작하고, 실기
-// 영수증으로 인식률을 비교한 뒤에 낮춘다(1600 이면 긴 영수증 글자가 10px 안팎).
-const OCR_MAX_UPLOAD_EDGE_PX = 2048;
+// 업로드 전 긴 변 상한은 utils/ocrUploadBudget.ts 의 OCR_MAX_UPLOAD_EDGE_PX(2048).
+// 12MP 촬영의 크롭(창이 정사각형이라 세로 사진 기준 ≈2420×2420)이 그대로 올라가면 수 MB라 저속망에서 120초
+// 타임아웃을 잠식하고 서버 multipart 한도(1 MiB)에 걸린다. 여기서 긴 변을 먼저
+// 줄이고, 파일 크기 예산(900 KiB)은 services/ocr.ts 가 업로드 직전에 재서 맞춘다.
 
 const IMAGE_LOAD_FAILED_MESSAGE =
   "사진을 불러오지 못했어요. 취소 후 다른 사진을 선택해주세요";
 const NO_CANDIDATES_MESSAGE =
   "인식된 식재료가 없어요. 영역을 다시 맞춰 시도하거나, 취소 후 직접 추가해주세요";
+
+/**
+ * 크롭 창 영역을 잘라 업로드 원본(JPEG compress 1.0)을 만든다. 원본은 한 번만
+ * 디코드하고, 크롭 좌표는 그 비트맵의 실제 크기로 환산해 같은 비트맵에서 자른다
+ * — Android `Image.getSize` 는 큰 사진을 다운샘플한 크기를 주기 때문이다
+ * (utils/cropGeometry.ts). 디코드 사이에 취소됐으면 null.
+ */
+async function cropImageForOcr(
+  uri: string,
+  geometry: Omit<Parameters<typeof computeCropRect>[0], "pixel">,
+  isStale: () => boolean,
+): Promise<ImageManipulator.ImageResult | null> {
+  const sourceContext = ImageManipulator.ImageManipulator.manipulate(uri);
+  let source: ImageManipulator.ImageRef | null = null;
+  let cropContext: ImageManipulator.ImageManipulatorContext | null = null;
+  let cropped: ImageManipulator.ImageRef | null = null;
+  try {
+    source = await sourceContext.renderAsync();
+    if (isStale()) return null;
+
+    const {
+      originX,
+      originY,
+      width,
+      height,
+      source: rectSource,
+    } = computeCropRect({
+      ...geometry,
+      pixel: { width: source.width, height: source.height },
+    });
+    if (__DEV__) {
+      console.log(
+        `[crop] display ${geometry.display.width}x${geometry.display.height} pixel ${source.width}x${source.height} → ${width}x${height}@${originX},${originY} (${rectSource})`,
+      );
+    }
+    if (width <= 0 || height <= 0) {
+      // OcrParseError so the caller's catch toasts this message as-is.
+      throw new OcrParseError("사진이 영역 안에 들어오도록 다시 맞춰주세요");
+    }
+
+    // crop 뒤에 한 축만 지정한 resize 로 비율을 유지하며 긴 변을
+    // OCR_MAX_UPLOAD_EDGE_PX 로 줄인다. 작으면 업스케일하지 않는다.
+    cropContext = ImageManipulator.ImageManipulator.manipulate(source).crop({
+      originX,
+      originY,
+      width,
+      height,
+    });
+    const resize = getOcrResize({ width, height }, OCR_MAX_UPLOAD_EDGE_PX);
+    if (resize) cropContext.resize(resize);
+    cropped = await cropContext.renderAsync();
+    return await cropped.saveAsync({
+      format: ImageManipulator.SaveFormat.JPEG,
+      compress: 1.0,
+    });
+  } finally {
+    cropped?.release();
+    cropContext?.release();
+    source?.release();
+    sourceContext.release();
+  }
+}
 
 export default function CropScreen() {
   const router = useRouter();
@@ -137,7 +203,9 @@ export default function CropScreen() {
   const startedAtRef = useRef(0);
   const cancelledAtRef = useRef(0);
 
-  // Original image pixel dimensions
+  // 화면 배치용 이미지 크기(Image.getSize). Android 는 Fresco 다운샘플 때문에 긴 변
+  // 2048px 를 넘는 사진이면 실제보다 2·4배 작게 온다 — 크롭 좌표는 CTA 를 누른
+  // 뒤 디코드한 실제 크기로 환산한다(cropImageForOcr).
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
   // Image.getSize 실패. imageSize 가 {0,0} 인 채로 남아 "불러오는 중" 안내만
   // 반복되지 않게 실패를 따로 기억하고 CTA 를 잠근다. 성공하면 반드시 되돌린다.
@@ -321,89 +389,31 @@ export default function CropScreen() {
       setTipIndex((i) => (i + 1) % OCR_LOADING_TIPS.length);
     }, 3000);
 
+    // 화면 변환은 첫 await 전에 읽어 둔다(디코드 중 값이 바뀌어도 누른 시점 기준).
+    const cropGeometry = {
+      layout,
+      display: imageSize,
+      transform: {
+        translateX: translateX.value,
+        translateY: translateY.value,
+        scale: scale.value,
+      },
+    };
+
     try {
-      // 1. Calculate Crop Box
-      const cw = layout.width;
-      const ch = layout.height;
-      const W = imageSize.width;
-      const H = imageSize.height;
-
-      const coverRatio = Math.max(cw / W, ch / H);
-      const imageRenderWidth = W * coverRatio;
-      const imageRenderHeight = H * coverRatio;
-      const imageContentLeft = (cw - imageRenderWidth) / 2;
-      const imageContentTop = (ch - imageRenderHeight) / 2;
-
-      // Crop Window layout defined by styles (top 20%, left 10%, width 80%, height 60%)
-      const CROP_LEFT = cw * 0.1;
-      const CROP_TOP = ch * 0.2;
-      const CROP_WIDTH = cw * 0.8;
-      const CROP_HEIGHT = ch * 0.6;
-
-      const tx = translateX.value;
-      const ty = translateY.value;
-      const s = scale.value;
-
-      const getPixelX = (viewX: number) => {
-        const px = viewX - cw / 2;
-        const ix = (px - tx) / s + cw / 2;
-        return (ix - imageContentLeft) / coverRatio;
-      };
-
-      const getPixelY = (viewY: number) => {
-        const py = viewY - ch / 2;
-        const iy = (py - ty) / s + ch / 2;
-        return (iy - imageContentTop) / coverRatio;
-      };
-
-      let pixelX = getPixelX(CROP_LEFT);
-      let pixelY = getPixelY(CROP_TOP);
-      let pixelX_br = getPixelX(CROP_LEFT + CROP_WIDTH);
-      let pixelY_br = getPixelY(CROP_TOP + CROP_HEIGHT);
-
-      // Math.round to make it pixel-perfect integer
-      const originX = Math.round(Math.max(0, Math.min(W, pixelX)));
-      const originY = Math.round(Math.max(0, Math.min(H, pixelY)));
-      const endX = Math.round(Math.max(0, Math.min(W, pixelX_br)));
-      const endY = Math.round(Math.max(0, Math.min(H, pixelY_br)));
-
-      const cropWidth = endX - originX;
-      const cropHeight = endY - originY;
-
-      if (cropWidth <= 0 || cropHeight <= 0) {
-        // OcrParseError so the catch below toasts this message as-is.
-        throw new OcrParseError(
-          "사진이 영역 안에 들어오도록 다시 맞춰주세요",
-        );
-      }
-
-      // 2. Manipulate Image — crop 뒤에(액션 순서) 한 축만 지정한 resize 로 비율을
-      //    유지하며 긴 변을 OCR_MAX_UPLOAD_EDGE_PX 로 줄인다. 작으면 업스케일하지
-      //    않는다. compress 1.0 → toJpegUri 0.8 의 이중 인코딩은 포맷 정규화를
-      //    겸하므로 그대로 둔다.
-      const actions: ImageManipulator.Action[] = [
-        { crop: { originX, originY, width: cropWidth, height: cropHeight } },
-      ];
-      if (Math.max(cropWidth, cropHeight) > OCR_MAX_UPLOAD_EDGE_PX) {
-        actions.push({
-          resize:
-            cropWidth >= cropHeight
-              ? { width: OCR_MAX_UPLOAD_EDGE_PX }
-              : { height: OCR_MAX_UPLOAD_EDGE_PX },
-        });
-      }
-      const manipResult = await ImageManipulator.manipulateAsync(
-        uri,
-        actions,
-        { format: ImageManipulator.SaveFormat.JPEG, compress: 1.0 }
-      );
+      // 1–2. Crop — 화면 크롭 창(styles.cropWindow)을 원본 픽셀 사각형으로 바꿔
+      //      자르고 긴 변을 줄인다. 여기서는 compress 1.0 으로 저장하고, 업로드용
+      //      JPEG(0.8부터 예산 사다리)는 parseReceiptImage 가 이 결과에서 매번 새로
+      //      만든다. 디코드 실패는 아래 catch 의 "사진을 처리하지 못했어요"다.
+      const manipResult = await cropImageForOcr(uri, cropGeometry, isStale);
 
       // Cancelled while cropping — don't start the upload.
-      if (isStale()) return;
+      if (manipResult === null || isStale()) return;
 
-      // 3. Upload to OCR
+      // 3. Upload to OCR — 크기(width/height)도 넘겨 예산 사다리의 축소 단계를
+      //    계산하게 한다.
       const candidates = await parseReceiptImage(
-        manipResult.uri,
+        manipResult,
         controller.signal,
       );
 

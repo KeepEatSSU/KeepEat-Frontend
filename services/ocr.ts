@@ -14,7 +14,8 @@
  * 응답의 형태는 미관찰.
  *
  * Usage:
- *   const candidates = await parseReceiptImage(localUri, signal);
+ *   // image = crop 결과 { uri, width, height } (ImageManipulator ImageResult)
+ *   const candidates = await parseReceiptImage(image, signal);
  *   ocrPending.set(candidates);                       // stash
  *   router.replace("/add-confirm");                   // navigate
  *   // …in add-confirm:
@@ -34,6 +35,14 @@ import {
   resolveInitialStorageAndExpiry,
   startOfDay,
 } from "@/utils/ingredientEntryRules";
+import {
+  encodeOcrUploadWithinBudget,
+  isLikelyOcrUploadTooLarge,
+  normalizeMeasuredBytes,
+  planOcrEncodeAttempts,
+  type OcrEncodeAttempt,
+  type OcrEncodeResult,
+} from "@/utils/ocrUploadBudget";
 
 // ─── Backend DTOs ────────────────────────────────────────────────────────────
 
@@ -276,15 +285,23 @@ export class OcrParseError extends Error {
   }
 }
 
-function messageForStatus(status: number | undefined): string {
+// 서버 multipart 상한(1 MiB, 백엔드 설정 없음) 초과. 재시도해도 같으므로 재시도
+// 유도 문구 대신 원인을 말한다. 업로드 전 예산 사다리(utils/ocrUploadBudget.ts)가
+// 900 KiB 아래로 맞추므로 실제로는 드물어야 한다.
+const TOO_LARGE_MESSAGE =
+  "사진 용량이 너무 커요. 영역을 더 좁게 잘라 다시 시도해주세요";
+
+function messageForStatus(
+  status: number | undefined,
+  uploadedBytes: number | null,
+): string {
+  // 413, 또는 1 MiB 를 넘는다고 잰 업로드의 500(현재 백엔드의 용량 초과 응답).
+  if (isLikelyOcrUploadTooLarge(status, uploadedBytes)) {
+    return TOO_LARGE_MESSAGE;
+  }
   switch (status) {
     case 400:
       return "사진을 다시 촬영해주세요";
-    case 413:
-      // 서버 multipart 상한(미확인, BE-OCR-2) 초과. 재시도해도 같으므로 재시도
-      // 유도 문구 대신 원인을 말한다. crop 이 긴 변 2048px 로 줄여 보내므로
-      // 실제로는 드물어야 한다.
-      return "사진 용량이 너무 커요. 영역을 더 좁게 잘라 다시 시도해주세요";
     case 422:
       return "식재료를 인식할 수 없어요. 직접 추가해보세요";
     case 502:
@@ -311,54 +328,116 @@ const OCR_UPLOAD_TIMEOUT_MS = 120_000;
 
 // ─── Service ─────────────────────────────────────────────────────────────────
 
-/**
- * Uploads a local image URI to the OCR endpoint and returns the parsed
- * candidate list. Throws `OcrParseError` with a user-friendly message
- * on failure.
- */
-/**
- * Normalize whatever the picker / camera gave us (PNG on simulator, HEIC on
- * iOS device, etc.) to a JPEG so the backend's OCR pipeline doesn't need to
- * understand exotic codecs. compress 0.8 keeps OCR-quality text readable
- * while halving typical upload size.
- */
-async function toJpegUri(sourceUri: string): Promise<string> {
-  const result = await ImageManipulator.manipulateAsync(
-    sourceUri,
-    [],
-    { format: ImageManipulator.SaveFormat.JPEG, compress: 0.8 },
-  );
-  return result.uri;
+/** 업로드할 원본. crop 의 `ImageManipulator` 결과(`ImageResult`)를 그대로 넘긴다. */
+export interface OcrSourceImage {
+  uri: string;
+  /** 픽셀 크기. 사다리의 축소 단계 계산에 쓴다. 모르면 0(축소 단계 생략). */
+  width: number;
+  height: number;
 }
 
+interface EncodedUploadFile {
+  uri: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * 사다리 한 단계로 JPEG 를 만든다. 매번 같은 원본에서 인코딩한다(앞 시도의
+ * 결과를 다시 압축하면 화질 손실이 쌓인다). 포맷 정규화(HEIC/PNG → JPEG)도
+ * 겸한다.
+ */
+async function encodeUploadJpeg(
+  source: OcrSourceImage,
+  attempt: OcrEncodeAttempt,
+): Promise<EncodedUploadFile> {
+  const result = await ImageManipulator.manipulateAsync(
+    source.uri,
+    attempt.resize ? [{ resize: attempt.resize }] : [],
+    {
+      format: ImageManipulator.SaveFormat.JPEG,
+      compress: attempt.step.quality,
+    },
+  );
+  return { uri: result.uri, width: result.width, height: result.height };
+}
+
+/**
+ * 로컬 파일의 바이트 수. 새 의존성 없이 RN `fetch` 로 `file://` 를 blob 으로
+ * 읽는다(Android `BlobModule` 의 networking URI handler, iOS file request
+ * handler). 내용은 네이티브 blob 저장소에 남고 JS 로는 크기만 온다. 읽지
+ * 못하면 null — 호출부는 크기를 모르는 채로 올린다(예전 동작).
+ */
+async function measureFileBytes(
+  uri: string,
+  signal?: AbortSignal,
+): Promise<number | null> {
+  let blob: Blob | null = null;
+  try {
+    const response = await fetch(uri, { signal });
+    blob = await response.blob();
+    return normalizeMeasuredBytes(blob.size);
+  } catch {
+    return null;
+  } finally {
+    // RN Blob 은 close() 로 네이티브 버퍼를 놓는다(웹 Blob 에는 없다).
+    (blob as { close?: () => void } | null)?.close?.();
+  }
+}
+
+/**
+ * crop 결과 이미지를 OCR 엔드포인트로 올리고 후보 목록을 돌려준다. 실패는
+ * 사용자 문구를 담은 `OcrParseError` 로 던진다.
+ *
+ * 업로드 전에 `utils/ocrUploadBudget.ts` 사다리(2048·q0.8 → q0.7 → q0.6 →
+ * 1600·q0.7 → 1280·q0.6)로 JPEG 를 만들고, 파일이 900 KiB 이하가 되는 첫
+ * 단계에서 멈춘다. 다 써도 넘거나 크기를 재지 못하면 그대로 올리고 서버 응답은
+ * 아래 오류 매핑이 처리한다.
+ */
 export async function parseReceiptImage(
-  imageUri: string,
+  image: OcrSourceImage,
   /** Aborting rejects with `OcrParseError.cancelled === true`. */
   signal?: AbortSignal,
 ): Promise<OcrIngredientCandidate[]> {
-  // Step 1: convert to JPEG. Failure here is a client-side issue distinct
-  // from server errors, so surface a different toast.
-  let uploadUri: string;
+  // Step 1: 서버 multipart 한도(1 MiB) 아래 예산(900 KiB)에 들 때까지 정해진
+  // 사다리로 JPEG 를 만든다. 첫 인코딩 실패는 서버 오류와 다른 클라이언트
+  // 문제라 별도 문구를 띄운다.
+  const attempts = planOcrEncodeAttempts(image);
+  let encoded: OcrEncodeResult<EncodedUploadFile> | null;
   try {
-    uploadUri = await toJpegUri(imageUri);
+    encoded = await encodeOcrUploadWithinBudget({
+      attempts,
+      encode: (attempt) => encodeUploadJpeg(image, attempt),
+      measureBytes: (file) => measureFileBytes(file.uri, signal),
+      isCancelled: () => signal?.aborted === true,
+    });
   } catch {
     if (__DEV__) console.log("[OCR] image preprocessing failed");
     throw new OcrParseError(PREPROCESS_FAILED_MESSAGE);
   }
 
-  // Preprocessing can't be aborted — skip the upload if the caller cancelled
-  // while it ran.
-  if (signal?.aborted) {
+  // Preprocessing can't be aborted mid-encode — skip the upload if the caller
+  // cancelled while it ran.
+  if (encoded === null || signal?.aborted) {
     throw new OcrParseError(CANCELLED_MESSAGE, undefined, true);
   }
 
+  // release 에도 남기는 한 줄 관측 로그(토큰·이미지 내용 없음). 실사진 업로드
+  // 크기와 사다리가 몇 단계까지 내려가는지를 쌓아 예산·사다리 조정 근거로 쓴다.
+  console.log(
+    `[ocr] upload ${encoded.file.width}x${encoded.file.height} q${encoded.attempt.step.quality} ` +
+      `${encoded.bytes ?? "?"}B attempt ${encoded.attemptNumber}/${encoded.totalAttempts} ` +
+      `(${encoded.attemptsMade} encoded) ${encoded.outcome}`,
+  );
+
+  const uploadedBytes = encoded.bytes;
   const form = new FormData();
   // RN's FormData accepts the {uri,name,type} shape — TS DOM lib doesn't model
   // it, so cast through unknown to silence the structural mismatch.
   form.append(
     "image",
     {
-      uri: uploadUri,
+      uri: encoded.file.uri,
       name: "ocr_image.jpg",
       type: "image/jpeg",
     } as unknown as Blob,
@@ -394,6 +473,6 @@ export async function parseReceiptImage(
       throw new OcrParseError(timedOut ? TIMEOUT_MESSAGE : NETWORK_MESSAGE);
     }
     const status = isAxiosError(error) ? error.response?.status : undefined;
-    throw new OcrParseError(messageForStatus(status), status);
+    throw new OcrParseError(messageForStatus(status, uploadedBytes), status);
   }
 }

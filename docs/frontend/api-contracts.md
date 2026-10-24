@@ -51,6 +51,7 @@ transport 단계 문구가 호출부 fallback보다 우선한다. 5xx에 전용 
 | 404 | `{ status: "error", code: "RECIPE_NOT_FOUND" \| "USER_INGREDIENT_NOT_FOUND" \| "INGREDIENT_NOT_FOUND", message }` | 실제 라우트의 미존재 id |
 | 409 | `{ status: "error", code: "DATA_CONFLICT", message: "이미 처리되었거나 충돌하는 요청입니다." }` | 관찰된 유일한 발생처는 `PATCH /user-ingredients/{id}` 의 customName 100자 초과(길이 검증인데 400 이 아니다) |
 | 429 | `{ status: "error", code: "RATE_LIMIT_EXCEEDED", message }` + 헤더 `Retry-After`(초) | `getRetryAfterSeconds` 로 읽는다. 관찰: 가입 API 이메일당 5회/60분 |
+| 429 (AI 추천 1일 1회) | `{ status: "error", code: "RECIPE_DAILY_LIMIT_EXCEEDED", message: "AI 레시피 생성은 하루에 한 번만 가능합니다." }`, **`Retry-After` 없음** | 코드 확인(origin/dev `abf3e97` `ErrorCode.java:33`, `GlobalExceptionHandler.java:45-49`), 미실측. `POST /api/v1/recipes/generate` 전용. 앱은 status + code 로 전용 문구를 고른다(`utils/recipeGenerationRequest.ts`). 같은 429 라도 code 가 다르면 위 행 |
 | 500 | `{ status: "error", code: "INTERNAL_ERROR", message: "서버 내부 오류가 발생했습니다" }` | 예외 원문 없음. 공용 문구로 덮어도 잃는 정보 없음 |
 
 - `status` 는 HTTP 숫자가 아니라 문자열 `"error"` 다. 프론트는 이 필드를 쓰지 않는다.
@@ -113,8 +114,9 @@ transport 단계 문구가 호출부 fallback보다 우선한다. 5xx에 전용 
 - 업로드 파일명: `ocr_image.jpg`
 - 타입: `image/jpeg`
 - 공용 axios 인스턴스(`api.post`)로 보내므로 Bearer 첨부와 401 refresh/retry는 공용 인터셉터를 그대로 탄다.
-- 클라이언트 timeout은 공용 `API_TIMEOUT_MS`(15초)가 아니라 `services/ocr.ts`의 `OCR_UPLOAD_TIMEOUT_MS`(120초)다. `parseReceiptImage(uri, signal)`의 `AbortSignal`로 취소할 수 있다. 백엔드 OCR 최대 처리 시간은 미확인(120초는 잠정값). 실측 표본 1건: 20KB 합성 이미지 1회 6.35초(업로드 포함) — 실사진은 더 길 수 있고 p95 는 측정하지 않았다.
-- 실측: multipart 필드명 `image` + `image/jpeg` 로 200. 파일 크기 상한·서버 리사이즈 여부는 시도하지 않아 미확인.
+- 클라이언트 timeout은 공용 `API_TIMEOUT_MS`(15초)가 아니라 `services/ocr.ts`의 `OCR_UPLOAD_TIMEOUT_MS`(120초)다. `parseReceiptImage({ uri, width, height }, signal)`의 `AbortSignal`로 취소할 수 있다. 백엔드 OCR 최대 처리 시간은 미확인(120초는 잠정값). 실측 표본 1건: 20KB 합성 이미지 1회 6.35초(업로드 포함) — 실사진은 더 길 수 있고 p95 는 측정하지 않았다.
+- 실측: multipart 필드명 `image` + `image/jpeg` 로 200. 서버 리사이즈는 없다(바이트를 그대로 OpenAI 에 base64 로 보낸다, `OpenAiClient.java:51-53`).
+- 파일 크기 상한(코드상 유력, `docs/quality/backend-code-facts-2026-10-24.md` 7.1): Spring Boot 기본 `max-file-size` 1MB(1,048,576 바이트)이고 백엔드가 바꾸지 않는다. 넘으면 OCR 서비스에 닿기 전에 500 `INTERNAL_ERROR`(413 아님)로 끝날 가능성이 높다 — 실제 status 는 백엔드 실측 확인 필요. 앱은 업로드 직전에 파일 크기를 재서 **900 KiB 이하**가 될 때까지 정해진 사다리(2048·q0.8 → q0.7 → q0.6 → 1600·q0.7 → 1280·q0.6)로 다시 인코딩한다(`utils/ocrUploadBudget.ts`, 상세 `docs/flows/ocr-flow.md` "업로드 크기 예산"). 413, 또는 1 MiB 를 넘는다고 잰 업로드의 500 은 "사진 용량이 너무 커요…"로 안내한다. 크기를 모르거나 한도 이하인 500 은 일반 실패 문구다.
 - 실측 응답 `{ candidates: [...] }`, candidate 필드: `rawName: string`, `customName: string \| null`(3건 모두 null), `quantity: number`, `unit: string`, `matchStatus`, `ingredientId: number \| null`, `ingredientName: string \| null`, `storageOptions: [{ storageType, minDays, maxDays }]`. `UNMATCHED` 는 실제로 내려온다(마스터에 "달걀"만 있어 "계란 10개"는 미매칭 — 동의어 미지원). UNMATCHED 후보는 `ingredientId`/`ingredientName` null, `storageOptions` 는 null 이 아니라 `[]`. 후보 0개 응답 형태는 미관찰.
 - 실패는 `OcrParseError`로 변환한다(취소/타임아웃/네트워크/status별 문구). 상세는 `docs/flows/ocr-flow.md`.
 
@@ -124,7 +126,7 @@ transport 단계 문구가 호출부 fallback보다 우선한다. 5xx에 전용 
 
 | 함수 | Method/Path | 메모 |
 | --- | --- | --- |
-| `requestAiRecipeGeneration` | `POST /api/v1/recipes/generate` | 생성 작업 접수만 한다. 결과는 아래 result로 받는다. 미실측(AI 비용·1일 1회 제한) |
+| `requestAiRecipeGeneration` | `POST /api/v1/recipes/generate` | 생성 작업 접수만 한다(202, body 없음). 결과는 아래 result로 받는다. 미실측(AI 비용). 코드 확인(origin/dev `abf3e97` `RecipeAiService.java:44-120`, facts 문서 6절) 실패 순서: 식재료 부족 400 `INSUFFICIENT_INGREDIENTS` → 진행 중 409 `RECIPE_GENERATING`(10분 넘은 PENDING 은 재시작 허용) → 1일 1회 초과 429 `RECIPE_DAILY_LIMIT_EXCEEDED`(KST 날짜 기준, 성공한 생성만 셈, `Retry-After` 없음). 화면 동작은 `utils/recipeGenerationRequest.ts` `resolveRecipeGenerationRequestFailure`. 운영 배포 브랜치 `origin/BE` 에는 1일 1회 제한이 없다(확인 필요) |
 | `getAiRecipeResult` | `GET /api/v1/recipes/result` | `utils/recipeResultPoller.ts`가 3초 간격, 요청당 15초, 전체 deadline 2분으로 polling한다. 실측: `{ recipes: [...] }`, 각 항목 `recipeName`, `difficulty`("상"/"중"/"하"), `cookingMethod`, `cookingTime: string`("N분"), `calories: number`, `requiredIngredients: [{ name, amount }]`, `instructions: string[]`. **`requiredIngredients[].isOwned` 키 자체가 없다**(31개 항목 전부) → 스와이프 카드의 보유 수는 서버 값으로 복원 불가. 표본 5건에서 null 최상위 필드 없음 |
 | `saveRecipes` | `POST /api/v1/recipes` | body `{ recipes }`. 실측: **201 + 빈 body**(생성 id 를 알 수 없음). "공용 레시피 생성 + 내 레시피 등록"을 함께 수행한다. **멱등 아님** — 같은 body 2회 → 공용·내 레시피에 같은 이름 2건. 공용 레시피를 지우는 API 는 없다(`DELETE /api/v1/recipes/{id}` → 500). `requiredIngredients`/`instructions` 가 null 인 항목이 섞이면 400 `INVALID_INPUT` "조리방법이 누락되었습니다." 로 묶음 전체 거절 |
 | `searchRecipes` | `GET /api/v1/recipes` | `keyword`, `cursor`, `size`. 실측: 서버 필터/정렬 없음 — `difficulty`, `sort`, 알 수 없는 파라미터는 400 없이 조용히 무시되고 결과도 같다. `page` 도 무시(커서 페이징). `nextCursor` 형식은 `"YYYY-MM-DD_id"`(예 `2026-09-08_13`), `size` 는 동작. `calories` 는 number |
@@ -171,7 +173,7 @@ Push를 탭했을 때 `markNotificationRead`만 호출한다. ID가 없는 구�
 - 백엔드 확인 질문 전체 목록은 `docs/quality/prelaunch-open-items.md`의 A절, 실측 기록은 `docs/quality/backend-contract-probe-2026-09-24.md`.
 - pagination cursor: 레시피는 `"YYYY-MM-DD_id"` 문자열로 확인. 알림 cursor(number 사용 중)는 미실측.
 - `updateNotificationSetting`이 현재 UI에서 직접 사용되지 않는 이유와 향후 정책.
-- OCR 이미지 크기 제한·서버 리사이즈·최대 처리 시간(표본 1건 6.35초뿐).
+- OCR 업로드 한도 초과 시 실제 응답(500 예상, 큰 본문이면 연결 끊김 가능)과 최대 처리 시간(표본 1건 6.35초뿐). 백엔드가 한도를 올리고 413 을 내게 바꾸면(facts 문서 10절 P0-4) `utils/ocrUploadBudget.ts` 의 서버 한도·예산을 다시 정한다.
 - 가입 중복 이메일의 status/code(이메일 인증 뒤에야 검사되어 미관찰), Google/Apple 계정의 `provider` 표기.
 - Sign in with Apple 계약 전체(`loginWithApple` 행): 경로, 요청 필드(특히 `nonce` 방식과 `email` 필드 유지 여부), 에러 code(`INVALID_APPLE_TOKEN` 등), 같은 이메일 계정 병합 정책(409), revoke 방식(R1/R2). 백엔드 회신 후 이 표와 `services/api.ts`·`services/appleAuth.ts`를 함께 고친다.
 - DTO nullable 최신화: user-ingredient 는 실측 반영(위 표). 레시피·알림 DTO 의 nullable 은 표본 범위에서만 확인.

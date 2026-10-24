@@ -31,6 +31,7 @@ import {
   type RecipeResultErrorDisposition,
   type RecipeResultTerminalFailure,
 } from "@/utils/recipeResultPoller";
+import { resolveRecipeGenerationRequestFailure } from "@/utils/recipeGenerationRequest";
 
 // ─── Persistence (B) ──────────────────────────────────────────────────────────
 // AsyncStorage cache of the latest completed AI recommendation. Survives
@@ -559,34 +560,23 @@ export function RecipeRecommendationProvider({
           return;
         }
 
-        // 409 means the server already has this user's generation in flight.
-        // Join it through /result instead of issuing another POST or failing.
-        if (!isAxiosError(error) || error.response?.status !== 409) {
+        // 409 means the server already has this user's generation in flight
+        // ("join-in-flight"). Join it through /result instead of issuing
+        // another POST or failing. 나머지 분기(1일 1회 429, 식재료 부족 400,
+        // 401 안내 생략, 일반 실패)는 utils/recipeGenerationRequest.ts.
+        const failure = resolveRecipeGenerationRequestFailure(error);
+        if (failure.kind !== "join-in-flight") {
           // 에러 객체를 통째로 찍지 않는다 — AxiosError.config.headers의
           // Authorization(Bearer)이 release 기기 로그에 남는다. status만 기록.
+          // 형식은 docs/quality/prelaunch-qa-checklist.md 의 logcat 확인 항목과
+          // 같아야 해 kind 는 붙이지 않는다(429 만 code 로 갈리고, 이 경로의
+          // 429 는 현재 1일 1회 제한뿐이다).
           console.warn(
             `[Recipe Gen Error] status: ${isAxiosError(error) ? (error.response?.status ?? "network") : "unknown"}`,
           );
           statusRef.current = "error";
           setState((prev) => ({ ...prev, status: "error" }));
-          if (isAxiosError(error) && error.response?.status === 400) {
-            showTopToast({
-              message: getErrorMessage(
-                error,
-                "식재료가 부족해요. 냉장고를 더 채워주세요!",
-              ),
-              variant: "warning",
-            });
-          } else if (getErrorStatus(error) !== 401) {
-            // 401(세션 만료 → 강제 로그아웃)은 곧 /login 으로 교체 — 안내 생략.
-            showTopToast({
-              message: getErrorMessage(
-                error,
-                "레시피 생성을 요청하지 못했어요.",
-              ),
-              variant: "error",
-            });
-          }
+          if (failure.toast) showTopToast(failure.toast);
           return;
         }
       }
