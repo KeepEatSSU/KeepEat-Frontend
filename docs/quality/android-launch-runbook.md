@@ -89,6 +89,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 
 - 심사 기간: 새 계정은 최대 7일, 예외적으로 더([9859751](https://support.google.com/googleplay/android-developer/answer/9859751)). 프로덕션 액세스 검토는 "보통 7일 이내"([14151465](https://support.google.com/googleplay/android-developer/answer/14151465)).
 - **추정(보장 아님, 각 심사의 상한을 넣은 값)**: ④·⑤ 가 끝난 날을 X 라 하면 공개는 대략 **X + 5주**입니다. ④·⑤ 가 1~2주 걸리면(11월 초) 공개는 **12월 초~중순**, 오늘 바로 끝난다고 가정해도 11월 말입니다(정책 조사의 상한 추정과 같음). 조직 계정이고 14일 테스트가 면제라면 ⑩·⑪ 이 빠집니다(면제 여부는 확인 필요 — 2절).
+- 조직 계정이면(1.2 사용자 회신, 2.1 에서 확인) ⑩·⑪ 이 빠져 **X + 2~3주** 정도입니다(보장 아님).
 - 일정을 줄이는 방법: ①·② 와 Play Console 등록정보·앱 콘텐츠 작성(7절), 테스터 모집(6절)을 ④·⑤ 를 기다리는 동안 **동시에** 합니다.
 - 1.9 의 결정 가운데 앱 코드가 바뀔 수 있는 것(C-4 첫 사용 안내 화면, C-16 알림 채널, C-2·C-3 동의)은 ⑦ 첫 AAB 전에 정해야 비공개 테스트 빌드를 다시 만들지 않습니다.
 
@@ -111,6 +112,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 
 - **권장**: (가), 도메인이 없으면 (나). scheme(`keepeat`, `keepeat-demo`)은 바꾸지 않습니다(Google 로그인 redirect 와 묶임).
 - **결과**: 3절 작업이 시작됩니다. 백엔드에는 바꿀 값이 없습니다(`backend-code-facts-2026-10-24.md` 7.1). 테스터 기기에 깔린 옛 demo 앱과는 다른 앱이 됩니다. iOS bundle ID 는 iOS 출시 때 정합니다.
+- **결정(2026-10-25)**: **`com.kp.app`**(demo `com.kp.app.demo`). `scripts/set-app-identifier.mjs --android com.kp.app` dry-run 검증 통과, Play 에 같은 id 의 앱 없음(2026-10-25 조회). `kp.com` 은 팀 소유 도메인이 아니지만 Play 는 소유 증명을 요구하지 않습니다(고유·영구 요건만). 값이 정해졌으니 **Play Console 에서 앱을 만들어 이 패키지 이름을 먼저 확보**하는 것이 좋습니다(7절 — 다른 계정이 먼저 등록하면 쓸 수 없음). 다음은 3절(Firebase 등록 → `google-services.json` 교체 → `--write`).
 
 ### 1.2 Play 개발자 계정 유형 — [사용자]
 
@@ -119,6 +121,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 | (가) 개인 계정(지금 계정이 개인이면 그대로) | 2023-11-13 이후 만든 개인 계정은 프로덕션 공개 전에 **테스터 12명 이상이 연속 14일 opt-in** 한 비공개 테스트와 "프로덕션 액세스 신청"이 필요하다([14151465](https://support.google.com/googleplay/android-developer/answer/14151465)). 법적 이름·국가·개발자 이메일이 공개되고, 한국 개인 개발자는 전화번호도 공개된다([13628312](https://support.google.com/googleplay/android-developer/answer/13628312), [6223646](https://support.google.com/googleplay/android-developer/answer/6223646)) |
 | (나) 조직 계정 | D-U-N-S 번호가 필수이고 발급에 최대 30일이 걸릴 수 있다([13628312](https://support.google.com/googleplay/android-developer/answer/13628312)). 공식 페이지의 테스트 요건 대상은 "개인 계정"뿐이지만 조직 계정 면제를 명시한 문장은 없다(판단, 확인 필요) |
 
+- **사용자 회신(2026-10-25)**: 사업자등록증으로 등록한 계정 → 조직 계정으로 보입니다. 2.1 에서 확인되면 0.4 의 ⑩(테스터 12명 × 14일)·⑪(프로덕션 액세스 신청)을 건너뛰어 공개 추정이 **X + 2~3주** 정도로 줄어듭니다(내부 테스트 스모크 → 프로덕션 심사 ≤7일 + 여유, 보장 아님). 조직 계정은 스토어에 Google 이 확인한 조직 이름·주소가 표시됩니다(1.3).
 - **권장**: 이미 받은 계정의 유형을 먼저 확인하고(2.1), 개인 계정이면 **그대로 두고 비공개 테스트를 바로 준비**합니다. 조직 계정으로 바꾸는 것은 D-U-N-S 대기와 면제 불확실성 때문에 일정을 줄인다는 보장이 없습니다. 계정 유형 변경 절차는 확인 필요.
 
 ### 1.3 개발자 이름(운영자명)과 연락처 이메일 — [사용자]
@@ -126,6 +129,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 - 처리방침·약관·계정 삭제 안내의 `{{운영자명}}` 은 **스토어에 표시되는 개발자 이름과 같아야** 합니다(`docs/legal/README.md` 4번, 계정 삭제 웹 리소스 요건 [13327111](https://support.google.com/googleplay/android-developer/answer/13327111)). 개인 계정이면 스토어에 법적 이름이 함께 표시됩니다([13628312](https://support.google.com/googleplay/android-developer/answer/13628312)). Play 의 "개발자 이름"(표시 이름)을 법적 이름과 다르게 둘 수 있는지는 확인 필요.
 - 이메일 하나를 정해 아래 네 곳에 같은 주소를 씁니다: `{{문의 이메일}}`(법적 문서), `EXPO_PUBLIC_SUPPORT_EMAIL`(앱 신고 시트의 메일 안내, 4절), 스토어 등록정보 연락처 이메일(필수·공개), 테스터 피드백 수신.
 - **권장**: 개인 메일이 아닌 KeepEat 전용 수신함. 계정 삭제 안내의 "10일 이내 회신"을 지킬 수 있어야 합니다(`docs/store/play-store-listing.md` 6절).
+- **권장안(2026-10-25, 사용자가 고민 중)**: 개발자 이름 = **사업자등록증상 상호**. 조직 계정은 Google 이 확인한 조직 이름이 표시되므로 다른 이름을 쓰기 어렵습니다(표시 이름을 따로 둘 수 있는지는 확인 필요). 처리방침 `{{운영자명}}` 도 같은 값. 문의 이메일 = 소유 도메인의 KeepEat 전용 주소(예시 형식 `keepeat@<도메인>`, 그 도메인으로 메일을 받을 수 있을 때) 또는 KeepEat 전용 Gmail. 스토어 연락처 이메일은 공개되고 인증 메일로 확인하므로 실제로 받는 주소여야 합니다. 운영 Google OAuth 동의 화면의 "사용자 지원 이메일"은 Google 계정(또는 Google 그룹)만 고를 수 있어(확인 필요) 도메인 메일이 Google 호스팅이 아니면 거기만 다른 주소가 될 수 있습니다(7.4).
 - **결과**: 법적 페이지 빈칸 일부가 채워지고(⑤), EAS 변수 값이 정해집니다.
 
 ### 1.4 운영 서버 — [사용자] + [백엔드]
@@ -302,7 +306,8 @@ EAS 클라우드 빌드는 로컬 `.env` 를 읽지 않습니다. **Environment 
 eas env:list --environment production
 eas env:list --environment preview
 
-# production (스토어 빌드)
+# production (스토어 빌드). 법적 URL 은 docs/legal/README.md 3번에서 확정한 주소로 바꿔 넣는다
+# (방법 A-1 커스텀 도메인이면 https://<서브도메인>/privacy.html 형태 — 경로에 저장소 이름이 없다).
 eas env:create --environment production --name APP_ENV --value prod --visibility plaintext
 eas env:create --environment production --name EXPO_PUBLIC_API_URL --value "https://<운영 도메인>" --visibility plaintext
 eas env:create --environment production --name EXPO_PUBLIC_PRIVACY_POLICY_URL --value "https://keepeatssu.github.io/KeepEat-Frontend/privacy.html" --visibility plaintext
@@ -556,7 +561,7 @@ Play Console 이 아니라 운영 OAuth 클라이언트가 있는 **Google Cloud
 
 - [ ] [백엔드] 운영 OAuth 클라이언트가 어느 Google Cloud 프로젝트에 있고 누가 관리하는지 정했다(확인 필요).
 - [ ] [백엔드] 동의 화면의 앱 이름 `KeepEat`, 사용자 지원 이메일(1.3 의 이메일), 앱 홈페이지 `https://keepeatssu.github.io/KeepEat-Frontend/`, 개인정보처리방침 `…/privacy.html`, 서비스 약관 `…/terms.html` 을 넣었다. 법적 페이지가 실제로 열린 뒤(8.2)에 넣는다.
-- [ ] [백엔드] 승인된 도메인에 `keepeatssu.github.io` 와 운영 API 도메인을 넣었다. `github.io` 하위 도메인의 소유 확인(Search Console)이 필요한지와 그 방법은 확인 필요.
+- [ ] [백엔드] 승인된 도메인에 법적 페이지 도메인(`keepeatssu.github.io`, 또는 방법 A-1 의 커스텀 도메인)과 운영 API 도메인을 넣었다. `github.io` 하위 도메인의 소유 확인(Search Console)이 필요한지와 그 방법은 확인 필요.
 - [ ] [백엔드] 게시 상태가 "프로덕션"이다(테스트 상태면 등록한 테스트 사용자만 로그인된다 — P0-10 (3)).
 - [ ] [백엔드] 요청 범위(scope)가 기본 프로필·이메일뿐인지 확인했다(확인 필요). 기본 범위만이면 민감 범위 검증은 필요 없을 것으로 보지만, 로고를 올리거나 동의 화면에 앱 이름·로고를 보이게 하려면 브랜드 인증이 필요할 수 있다(확인 필요). 인증이 필요하면 걸리는 기간을 모르므로(확인 필요) 비공개 테스트 전에 신청한다.
 - [ ] [QA] 테스트 사용자 목록에 없는 Google 계정으로 production 빌드에서 로그인해 동의 화면의 앱 이름·링크를 본다(8.3).
