@@ -96,7 +96,7 @@ grep -rhoE '\{\{[^}]+\}\}' docs/legal/privacy-policy.md docs/legal/terms-of-serv
 | `{{AI 처리 데이터 보유 기간}}` | 보내는 것은 기본 식재료 이름·남은 일수·양념 이름·레시피 재료 이름이며 계정 정보는 없다 | **`GEMINI_API_KEY` 의 Cloud 프로젝트에 결제 계정이 연결(유료 등급)돼 있는가** | 유료: "Google 은 정책 위반 탐지를 위하여 제한된 기간 동안만 보관하며 모델 학습에 사용하지 않음". **무료 등급이면 이 문구를 쓸 수 없다**(Google 이 제품 개선에 쓰고 사람이 검토할 수 있음) — 유료 전환을 권하며, 무료로 간다면 4·5번 구성(위탁 vs 제3자 제공)과 Data safety "공유"를 다시 본다 |
 | `{{서버 로그 보유 기간}}` | 로그는 콘솔(stdout) → Docker 기본 json-file 드라이버, 로테이션 없음, 배포로 컨테이너를 다시 만들면 사라진다(즉 "다음 배포까지, 크기 제한 없이"). 내용은 회원 식별번호·요청 경로·오류이며, IP 는 데모 프로필의 Swagger 인증 차단 경고에만 남고 검색어는 없다(3.2절) | 로테이션과 보관 기간을 정해 달라. 앞단 프록시·로드밸런서가 접근 로그(IP, 쿼리 문자열)를 남기는가, 외부 로그 수집이 있는가 | "최대 30일 보관 후 삭제". 앞단이 IP 를 남기면 처리방침 3번·계정 삭제 안내 4번의 로그 행 이름에 "IP 주소"를 더한다 |
 | `{{백업 보관 기간}}`(새로 생김) | 백엔드 저장소에 DB 백업 설정이 없다 | DB 백업을 하는가, 주기·보관 기간·암호화 | "백업에 포함된 정보는 백업 생성 후 7일이 지나면 자동으로 삭제됩니다." **백업을 하지 않으면** 처리방침 3번 아래 목록과 계정 삭제 안내 4번의 "데이터베이스 백업" 줄 전체를 지운다 |
-| `{{신고 기록 보유 기간}}`(새로 생김) | 서버에 신고 API 가 아직 없다(백엔드 요청 P0-4, 참고 구현 패치 `8f118a1`). 제안 계약은 `recipe_report`(사유, 자세한 내용, 대상, 신고자 id, 처리 상태)를 저장한다 | 신고 API 배포 일정, 실제 저장 항목, 보관 기간, 탈퇴 시 신고 기록을 지우는지 | "신고 처리가 끝난 날부터 1년". 저장 항목이 제안과 다르면 처리방침 2번 "레시피 신고" 행을 최종 DTO 에 맞춰 고친다(`store-privacy-answers.md` C6). **계정 삭제 안내 4번의 "레시피 신고 기록" 줄도 함께 확정한다** — 탈퇴 시 신고 기록을 지우면 그 줄을 지우고 3번 "삭제되는 데이터"에 더한다 |
+| `{{신고 기록 보유 기간}}`(새로 생김) | 서버에 신고 API 가 아직 없다(백엔드 요청 P0-4, 참고 구현 패치 `e1088bf`). 제안 계약은 `recipe_report`(사유, 자세한 내용, 대상, 신고자 id, 처리 상태)를 저장한다 | 신고 API 배포 일정, 실제 저장 항목, 보관 기간, 탈퇴 시 신고 기록을 지우는지 | "신고 처리가 끝난 날부터 1년". 저장 항목이 제안과 다르면 처리방침 2번 "레시피 신고" 행을 최종 DTO 에 맞춰 고친다(`store-privacy-answers.md` C6). **계정 삭제 안내 4번의 "레시피 신고 기록" 줄도 함께 확정한다** — 탈퇴 시 신고 기록을 지우면 그 줄을 지우고 3번 "삭제되는 데이터"에 더한다 |
 
 ### 각 회사 사이트에서 찾아 적는 값
 
@@ -120,11 +120,11 @@ grep -rhoE '\{\{[^}]+\}\}' docs/legal/privacy-policy.md docs/legal/terms-of-serv
 
 ### iOS 출시 때 되살릴 내용
 
-2026-10-24 Android 전용 정리 직전의 문서는 `42808bb` 에 있습니다. `git show 42808bb:docs/legal/privacy-policy.md`(파일 이름만 바꿔 다른 문서도 같은 방법)로 보고 다음을 되살립니다.
+2026-10-24 Android 전용 정리 직전의 문서는 `be02139` 에 있습니다. `git show be02139:docs/legal/privacy-policy.md`(파일 이름만 바꿔 다른 문서도 같은 방법)로 보고 다음을 되살립니다.
 
 - 처리방침: 2번 가.의 Apple 로그인 행과 "푸시 전달 및 앱 업데이트" 행의 APNs 기기 토큰, 5번 Apple Inc.(APNs) 행, 6번 Apple 행·거부 방법의 Apple·참고 사항의 Apple 로그인 줄과 Apple 처리방침 링크, 8·11번의 "iOS 키체인".
 - 약관 제4조 제2항, 계정 삭제 안내 1번 4단계와 2번의 Apple 로그인 줄.
-- html 의 같은 위치(`git show 42808bb:docs/legal/site/privacy.html` 등).
+- html 의 같은 위치(`git show be02139:docs/legal/site/privacy.html` 등).
 - 플레이스홀더 `{{Apple 로그인 도입 시 유지}}`, `{{Apple 로그인 수집 항목}}`(예: "이메일 주소(또는 Apple 비공개 릴레이 이메일), Apple 계정 식별자"), `{{Apple 연락처}}`(https://www.apple.com/legal/privacy/)와 이 README 의 설명 행.
 - Apple 은 탈퇴 시 Apple 로그인 토큰을 폐기(revoke)하도록 요구합니다. 백엔드에는 Apple 로그인 코드가 아직 없으므로(사실 문서 2절) 구현을 확인한 뒤 계정 삭제 안내를 공개하세요. 배경은 `docs/decisions/2026-09-21-sign-in-with-apple.md` 에 있습니다. 앱의 Apple 로그인은 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 꺼짐) 뒤에 그대로 있습니다.
 - App Store "앱이 수집하는 개인정보" 답안: `store-privacy-answers.md` 7절.
@@ -181,7 +181,7 @@ grep -rhoE '\{\{[^}]+\}\}' docs/legal/privacy-policy.md docs/legal/terms-of-serv
 - **Gmail 발송**: Gmail SMTP 로 보낸 메일은 발송 계정의 "보낸편지함"에 사본이 남는 것으로 알려져 있습니다(확인 필요). 남는다면 이메일 주소와 인증번호가 그 계정에 쌓이므로 정기 삭제 규칙을 정하거나 처리방침 3번에 적으세요. 개인 Gmail 인지 Google Workspace 인지, 하루 발송 한도도 확인하세요(백엔드 요청 P0-11 (6)·P2-6). Workspace 계정이면 5·6번의 "Google LLC(Gmail)"와 6번 Gmail 행의 이전 국가("미국 등 Google 데이터센터 소재 국가", FCM 행과 같은 표현으로 채움)가 Workspace 계약 법인·데이터 처리 지역과 맞는지 다시 확인하세요(확인 필요). 같은 성격의 Gemini 행 국가는 처리 지역 공개 여부가 확인 전이라 `{{AI 처리 국가}}` 로 남겨 두었습니다.
 - **OpenAI 법인명**: 5·6번은 `{{OpenAI 계약 법인명}}(OpenAI API)` 빈칸입니다. 계약 상대 법인명을 확인해 채우세요. 채우기 전에는 배포 workflow 의 `{{` 검사가 공개를 막습니다.
 - 처리방침 6번 표에서 Expo, Google 의 "보유·이용 기간"은 각 사 처리방침을 따른다고만 적었습니다. 각 사 처리방침에서 구체적인 기간을 확인할 수 있으면 그 내용으로 바꾸세요.
-- 처리방침 2번 "나. 앱 접근 권한"은 `docs/frontend/environment-configuration.md` "Android 권한 목록"을 따랐습니다. 2026-10-24 로컬 production AAB(앱 코드 = `8f118a1`)에서 권한 11개를 확인했고(`aapt2 dump permissions`·`bundletool dump manifest`, `docs/quality/android-launch-runbook.md` 0.2·5.4), 이용자에게 허용을 묻는 권한은 카메라·저장공간 쓰기(Android 9 이하 촬영 때만)·알림뿐입니다. `READ_EXTERNAL_STORAGE`(`maxSdkVersion` 32)는 선언만 있고 앱이 요청하지 않습니다. EAS 로 만든 production AAB 를 올린 뒤 Play Console 앱 번들 탐색기에서 같은 목록인지 다시 확인하세요.
+- 처리방침 2번 "나. 앱 접근 권한"은 `docs/frontend/environment-configuration.md` "Android 권한 목록"을 따랐습니다. 2026-10-24 로컬 production AAB(앱 코드 = `e1088bf`)에서 권한 11개를 확인했고(`aapt2 dump permissions`·`bundletool dump manifest`, `docs/quality/android-launch-runbook.md` 0.2·5.4), 이용자에게 허용을 묻는 권한은 카메라·저장공간 쓰기(Android 9 이하 촬영 때만)·알림뿐입니다. `READ_EXTERNAL_STORAGE`(`maxSdkVersion` 32)는 선언만 있고 앱이 요청하지 않습니다. EAS 로 만든 production AAB 를 올린 뒤 Play Console 앱 번들 탐색기에서 같은 목록인지 다시 확인하세요.
 - 처리방침 8번은 "최근 선택한 식재료 목록"이 로그아웃·회원 탈퇴·로그인 만료 시 삭제된다고 적었습니다. 2026-09-21 기준 코드(`context/AuthContext.tsx` 의 `clearLocalSession`)가 그렇게 동작하기 때문입니다. 이 변경이 출시 빌드에 포함되지 않으면 해당 행을 "회원 탈퇴 시"로 되돌리세요.
 - 처리방침 11번의 "HTTPS 로만 통신"은 정식(production) 빌드 기준입니다(`app.config.ts:49-51`). 스토어에 올리는 빌드가 production 프로필인지 확인하세요.
 - 업로드 사진의 EXIF(촬영 위치 등): 서버는 제거하지 않습니다(사실 문서 2절). 앱의 JPEG 재인코딩(`app/crop.tsx`, `services/ocr.ts`)이 EXIF 를 지우는지는 확인 필요라 문서에 적지 않았습니다. Android 라이브러리 코드상으로는 지워질 가능성이 높지만 실기 확인 전이며, Data safety "위치: 수집 안 함"이 이 가정에 기댑니다(`store-privacy-answers.md` C8). 지운다는 것이 확인되면 처리방침 2번 사진 안내에 보완하세요. (Android 자동 백업은 `app.json` 의 `android.allowBackup=false` 로 꺼 두었습니다.)
@@ -209,7 +209,7 @@ Google Play 는 로그인 없이 누구나 볼 수 있는 웹 주소(URL)를 요
 
 문서를 고칠 때는 md 와 html 을 함께 고쳐 `main` 에 병합하면 다시 배포되며 주소는 그대로입니다. 이 저장소는 공개 저장소라 `docs/legal` 의 초안 자체는 이미 누구나 볼 수 있습니다. Pages 는 빈칸을 채운 페이지만 스토어용 주소로 내보내는 장치입니다.
 
-2026-09 초안의 방법(별도 공개 저장소에 html 4개를 올리고 `Deploy from a branch`)도 쓸 수 있습니다. 절차는 `git show 42808bb:docs/legal/README.md` 3번에 있습니다. 그 경우 위 workflow 는 쓰지 않습니다.
+2026-09 초안의 방법(별도 공개 저장소에 html 4개를 올리고 `Deploy from a branch`)도 쓸 수 있습니다. 절차는 `git show be02139:docs/legal/README.md` 3번에 있습니다. 그 경우 위 workflow 는 쓰지 않습니다.
 
 ### 방법 A-1. 방법 A + 소유 도메인의 서브도메인 (커스텀 도메인)
 

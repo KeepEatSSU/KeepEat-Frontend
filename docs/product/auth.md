@@ -144,7 +144,7 @@
 
 - 이메일 형식 검증 후 `sendEmailCode(email)` 호출. 검증과 전송 모두 `email.trim()` 기준이다.
 - 6자리 인증번호 입력 완료 시 `verifyEmailCode(email, code)`를 자동 호출한다. 실패하면 "다시 확인" 버튼(`signup.verify-retry-button`)으로 같은 검증을 다시 돌릴 수 있다. 네트워크/타임아웃/5xx는 `getErrorMessage` 공용 문구로 나와 "인증번호 불일치"와 구분된다.
-  - `0d3d7ca`(QA L-2)부터 "다시 확인"은 서버 판정을 받지 못한 실패(응답 없음, 408, 429, 5xx)에만 보인다(`utils/accountErrors.ts` `isRetryableVerifyCodeError`). 서버의 `/verify` 실패는 불일치·만료·5회 초과·인증 요청 없음이 모두 400 `BAD_REQUEST` + message 이고(`backend-code-facts-2026-10-24.md` §6), 같은 번호를 다시 보내도 성공할 수 없어 "인증번호 재전송"만 남긴다. 2026-10-24 실기에서는 만료 코드 뒤에도 버튼이 보였고(수정 전), 같은 날 wave 3 재확인에서 틀린·만료 코드 뒤에는 버튼이 없고, 오프라인 실패 뒤에는 보이며, 네트워크 복구 후 서버 판정을 받으면 사라지는 것을 확인했다(에뮬레이터).
+  - `432603c`(QA L-2)부터 "다시 확인"은 서버 판정을 받지 못한 실패(응답 없음, 408, 429, 5xx)에만 보인다(`utils/accountErrors.ts` `isRetryableVerifyCodeError`). 서버의 `/verify` 실패는 불일치·만료·5회 초과·인증 요청 없음이 모두 400 `BAD_REQUEST` + message 이고(`backend-code-facts-2026-10-24.md` §6), 같은 번호를 다시 보내도 성공할 수 없어 "인증번호 재전송"만 남긴다. 2026-10-24 실기에서는 만료 코드 뒤에도 버튼이 보였고(수정 전), 같은 날 wave 3 재확인에서 틀린·만료 코드 뒤에는 버튼이 없고, 오프라인 실패 뒤에는 보이며, 네트워크 복구 후 서버 판정을 받으면 사라지는 것을 확인했다(에뮬레이터).
 - 전송/재전송이 429로 거절되고 `Retry-After` 헤더(초)가 있을 때만 그 초만큼 버튼을 잠그고 남은 시간을 보여준다. 헤더가 없으면 잠그지 않는다. 이메일을 바꾸면 잠금을 풀고, 여전히 제한이면 서버가 다시 429를 준다.
 - 성공하면 `/signup-profile?email=...`(trim된 값)로 이동한다.
 
@@ -235,7 +235,7 @@ iOS 전용. 클라이언트는 구현돼 있으나 **기능 플래그 기본 off
 - 화면을 벗어나면 resetToken이 사라지므로 Android 하드웨어 뒤로가기는 2·3단계에서만 가로챈다.
 - iOS 스와이프백은 1단계에서만 허용한다(`navigation.setOptions({ gestureEnabled: step === "email" })`).
 
-키보드(로그인·가입 1·2단계·비밀번호 찾기·비밀번호 변경 공통): 2026-10-24 Android 실기에서 RN 코어 `KeyboardAvoidingView`(`behavior="height"`)가 edge-to-edge 에서 키보드를 닫은 뒤에도 높이를 다 돌려놓지 않아 화면 아래에 약 50dp 빈 띠가 남았다(QA M-3). `0d3d7ca` 에서 이 화면들(`app/login.tsx`, `app/signup.tsx`, `app/signup-profile.tsx`, `app/find-password.tsx`, `app/change-password.tsx`)을 `react-native-keyboard-controller` 의 `KeyboardAvoidingView`(`behavior="padding"`, recipe-detail·add-confirm·신고 시트와 같은 방식)로 바꿨다. 같은 커밋에서 다섯 화면의 스크롤 하단 패딩을 40 + `insets.bottom` 으로 바꿨다 — 360dp·글꼴 1.3·3버튼 내비게이션에서 로그인 화면 맨 아래 'Google로 계속하기'가 내비게이션 바 밑으로 들어가던 문제(wave 3 재확인 때 발견) 때문이다. 키보드 쪽은 wave 3 재확인(에뮬레이터 2대, 360dp·1.3 포함)에서 빈 띠가 없음을 확인했다. 하단 inset 은 그 APK 뒤의 변경이라 기기 재확인 전이고, 에뮬레이터는 하드웨어 키보드가 켜진 상태라 실기기에서도 본다(`docs/quality/android-launch-runbook.md` 8.4). 비밀번호 재설정 성공 토스트는 문장 경계에서 두 줄('비밀번호를 변경했어요' / '새 비밀번호로 로그인하세요')로 나눈다(QA L-3). 큰 글꼴(2.0)에서 둘째 줄이 잘려 토스트 문구에 글꼴 배율 1.3 상한을 뒀다(`components/Toast.tsx`, 기기 재확인 전).
+키보드(로그인·가입 1·2단계·비밀번호 찾기·비밀번호 변경 공통): 2026-10-24 Android 실기에서 RN 코어 `KeyboardAvoidingView`(`behavior="height"`)가 edge-to-edge 에서 키보드를 닫은 뒤에도 높이를 다 돌려놓지 않아 화면 아래에 약 50dp 빈 띠가 남았다(QA M-3). `432603c` 에서 이 화면들(`app/login.tsx`, `app/signup.tsx`, `app/signup-profile.tsx`, `app/find-password.tsx`, `app/change-password.tsx`)을 `react-native-keyboard-controller` 의 `KeyboardAvoidingView`(`behavior="padding"`, recipe-detail·add-confirm·신고 시트와 같은 방식)로 바꿨다. 같은 커밋에서 다섯 화면의 스크롤 하단 패딩을 40 + `insets.bottom` 으로 바꿨다 — 360dp·글꼴 1.3·3버튼 내비게이션에서 로그인 화면 맨 아래 'Google로 계속하기'가 내비게이션 바 밑으로 들어가던 문제(wave 3 재확인 때 발견) 때문이다. 키보드 쪽은 wave 3 재확인(에뮬레이터 2대, 360dp·1.3 포함)에서 빈 띠가 없음을 확인했다. 하단 inset 은 그 APK 뒤의 변경이라 기기 재확인 전이고, 에뮬레이터는 하드웨어 키보드가 켜진 상태라 실기기에서도 본다(`docs/quality/android-launch-runbook.md` 8.4). 비밀번호 재설정 성공 토스트는 문장 경계에서 두 줄('비밀번호를 변경했어요' / '새 비밀번호로 로그인하세요')로 나눈다(QA L-3). 큰 글꼴(2.0)에서 둘째 줄이 잘려 토스트 문구에 글꼴 배율 1.3 상한을 뒀다(`components/Toast.tsx`, 기기 재확인 전).
 
 ## 계정 관리
 
@@ -246,11 +246,11 @@ iOS 전용. 클라이언트는 구현돼 있으나 **기능 플래그 기본 off
 - provider 표시는 `getAuthProviderKind()` 3분기 + 중립 표기: `local` → "이메일 가입", `google` → "Google 계정", `apple` → "Apple 계정", 그 밖의 값/빈 값 → "소셜 계정". 소셜 여부(`isSocialProvider`)는 부정형("local 이 아니면 소셜")을 유지한다.
 - 알림 행은 서버 설정이 아니라 OS 권한 상태를 반영한다.
 - 설정 카드의 "이용약관" / "개인정보처리방침" 행은 `utils/openExternalUrl.ts`의 `openExternalUrl(LEGAL_URLS.*)`로 인앱 브라우저를 연다. `constants/config.ts`의 `LEGAL_URLS` 값이 null(미설정 또는 https 아님)이면 해당 행을 숨긴다. 열지 못하면 error TopToast를 띄운다. 연타는 submit guard로 막는다.
-- 로그아웃은 `AuthContext.logout()`을 호출한다. 서버 응답을 기다리는 동안 버튼에 스피너를 보여주고, 로그아웃/모든 기기 로그아웃/회원 탈퇴 버튼을 함께 잠근다(중복 호출 자체는 `AuthContext`가 in-flight promise로 합친다). 2026-10-24 demo 빌드 실기에서는 3~5초 걸렸다(QA L-6): 로그아웃 전 Expo push token 조회를 최대 5초 기다린다(`getExpoPushTokenForLogout`). `google-services.json` 에는 `.demo` client 가 이미 있어(`f3d9ef0`) Firebase 미등록 때문은 아니다. 원인 확인 필요 — QA 에뮬레이터에 외부 DNS 가 없어 토큰 조회가 5초 시간 초과로 끝난 것으로 보인다. 네트워크가 되는 기기와 prod 빌드에서 다시 잰다.
+- 로그아웃은 `AuthContext.logout()`을 호출한다. 서버 응답을 기다리는 동안 버튼에 스피너를 보여주고, 로그아웃/모든 기기 로그아웃/회원 탈퇴 버튼을 함께 잠근다(중복 호출 자체는 `AuthContext`가 in-flight promise로 합친다). 2026-10-24 demo 빌드 실기에서는 3~5초 걸렸다(QA L-6): 로그아웃 전 Expo push token 조회를 최대 5초 기다린다(`getExpoPushTokenForLogout`). `google-services.json` 에는 `.demo` client 가 이미 있어(`021bc93`) Firebase 미등록 때문은 아니다. 원인 확인 필요 — QA 에뮬레이터에 외부 DNS 가 없어 토큰 조회가 5초 시간 초과로 끝난 것으로 보인다. 네트워크가 되는 기기와 prod 빌드에서 다시 잰다.
 - 모든 기기 로그아웃은 확인 모달(`ConfirmModal`, Android 뒤로가기로 닫힘) 후 `AuthContext.logoutAll()`을 호출한다.
 - 탈퇴는 provider에 따라 소셜(Google/Apple) 확인 모달 또는 LOCAL 비밀번호 모달을 사용한다(상태명 `socialConfirmVisible`, 핸들러 `handleDeleteSocialConfirm`).
   - 소셜: `ConfirmModal`에 `confirmLoading`을 연결해 요청 중에는 두 버튼과 Android 뒤로가기가 모두 잠긴다. 실패하면 모달을 먼저 닫고 error TopToast를 띄운다(RN `Modal` 스크림 위로는 TopToast가 올라오지 못한다). Apple 계정도 같은 모달·같은 문구다 — "Apple 계정과의 연결도 해제돼요" 같은 revoke 안내는 백엔드 revoke 동작이 확인된 뒤에 넣는다.
-  - LOCAL: `components/DeletePasswordModal.tsx`. 실패 문구(비밀번호 오류 등)는 토스트가 아니라 모달 안 입력칸 아래에 inline으로 보여준다. 비밀번호 불일치는 서버가 로그인과 같은 401 `INVALID_CREDENTIALS` "이메일 또는 비밀번호가 일치하지 않습니다."를 주므로, `0d3d7ca`(QA L-1)부터 이 code 일 때는 서버 문구 대신 '현재 비밀번호가 일치하지 않아요'를 쓴다(`utils/accountErrors.ts` `getCurrentPasswordErrorMessage`). 그 밖의 실패는 `getErrorMessage` 규칙 그대로다. 에러 state는 마이페이지 소유이며 모달을 열 때와 비밀번호 입력이 바뀔 때 비운다. 제출 중에는 취소 버튼과 Android 뒤로가기 모두 모달을 닫지 않는다.
+  - LOCAL: `components/DeletePasswordModal.tsx`. 실패 문구(비밀번호 오류 등)는 토스트가 아니라 모달 안 입력칸 아래에 inline으로 보여준다. 비밀번호 불일치는 서버가 로그인과 같은 401 `INVALID_CREDENTIALS` "이메일 또는 비밀번호가 일치하지 않습니다."를 주므로, `432603c`(QA L-1)부터 이 code 일 때는 서버 문구 대신 '현재 비밀번호가 일치하지 않아요'를 쓴다(`utils/accountErrors.ts` `getCurrentPasswordErrorMessage`). 그 밖의 실패는 `getErrorMessage` 규칙 그대로다. 에러 state는 마이페이지 소유이며 모달을 열 때와 비밀번호 입력이 바뀔 때 비운다. 제출 중에는 취소 버튼과 Android 뒤로가기 모두 모달을 닫지 않는다.
 - 탈퇴 성공 후의 로컬 정리(토큰, 푸시 등록 기록, 최근 검색 캐시)는 `deleteAccount` 성공 시 발생하는 logout event → `clearLocalSession()`이 맡는다. 화면은 성공 토스트만 띄운다.
 - 탈퇴 뒤(2026-10-24 로컬 백엔드 실기, LOCAL 계정): 탈퇴한 이메일·비밀번호로 로그인하면 일반 문구 "이메일 또는 비밀번호가 일치하지 않습니다."가 나오고(계정 존재를 드러내지 않음), 같은 이메일로 인증번호 발송·재가입이 된다. 서버가 계정 행을 익명화해 soft delete 하기 때문이다(`docs/quality/backend-code-facts-2026-10-24.md` §4).
 - 세션 만료 401(`code` 없는 401 `{ error, message }`)은 실패 표시를 생략한다(`isSessionExpiredError`): 알림 스위치 토스트, 모든 기기 로그아웃 실패 토스트, 소셜 탈퇴 실패 토스트, LOCAL 탈퇴 모달의 inline 에러. 확정 만료 시 인터셉터가 호출부에 원래 요청의 401을 그대로 돌려주고 `AuthGate`가 `/login` 전환과 만료 안내를 맡기 때문에, 그 위에 서버 401 원문("토큰이 만료되었거나 유효하지 않습니다.")이나 "실패했어요"가 겹치지 않게 한 것이다. 잠금 해제·모달 닫기는 그대로 실행한다. `code`가 있는 401(비밀번호 재확인 실패 등)은 평소처럼 보여준다. 모든 기기 로그아웃이 만료로 끝난 경우 성공 토스트도 띄우지 않는다(실제로는 이 기기만 로컬 로그아웃된 상태).
@@ -286,7 +286,7 @@ iOS 전용. 클라이언트는 구현돼 있으나 **기능 플래그 기본 off
     인터셉터가 이 code를 refresh 대상에서 제외하므로 원본 401이 그대로 온다.
     문구는 '현재 비밀번호가 일치하지 않아요'로 고정한다. 서버 message 는 로그인용
     "이메일 또는 비밀번호가 일치하지 않습니다."라 2026-10-24 실기에서 그대로 보였고(QA L-1),
-    `0d3d7ca` 에서 code 기준 앱 문구로 바꿨다(`utils/accountErrors.ts`, 탈퇴 모달과 공용, wave 3 에뮬레이터 재확인 통과).
+    `432603c` 에서 code 기준 앱 문구로 바꿨다(`utils/accountErrors.ts`, 탈퇴 모달과 공용, wave 3 에뮬레이터 재확인 통과).
   - 401 `code` 없음(`{ error, message }`): 세션 만료. 인터셉터가 이미 로그아웃을
     진행하므로 폼 대신 toast로 이유만 알린다.
   - 404 `USER_NOT_FOUND`: 재로그인 안내를 form error로 노출.

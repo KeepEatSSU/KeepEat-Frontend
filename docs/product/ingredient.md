@@ -10,7 +10,7 @@
 - 이미지 crop/OCR 진입: `app/crop.tsx`
 - 식재료 선택 UI: `components/IngredientPickerSheet.tsx`
 - 개별 등록 카드: `components/IngredientEditCard.tsx`
-- 빠른 유통기한 선택: `components/QuickExpiryPicker.tsx`(재료 상세와 등록 카드가 함께 쓴다). 세 칩이 한 줄을 3등분한 고정 폭이라 칩 글자의 글꼴 배율을 1.3 으로 제한하고, 값 줄('약 N개월')은 한 줄로 두고 넘치면 글자를 줄인다(`adjustsFontSizeToFit`). 글꼴 2.0 에서 '약 1개 / 월'로 접히던 문제(2026-10-24 QA L-5) 수정으로 `0d3d7ca` 에 들어갔고 wave 3 에뮬레이터 재확인(412dp·360dp)을 통과했다. 360dp 에서는 한 줄의 세 값 크기가 서로 달라질 수 있다(외관, 디자인 확인 필요).
+- 빠른 유통기한 선택: `components/QuickExpiryPicker.tsx`(재료 상세와 등록 카드가 함께 쓴다). 세 칩이 한 줄을 3등분한 고정 폭이라 칩 글자의 글꼴 배율을 1.3 으로 제한하고, 값 줄('약 N개월')은 한 줄로 두고 넘치면 글자를 줄인다(`adjustsFontSizeToFit`). 글꼴 2.0 에서 '약 1개 / 월'로 접히던 문제(2026-10-24 QA L-5) 수정으로 `432603c` 에 들어갔고 wave 3 에뮬레이터 재확인(412dp·360dp)을 통과했다. 360dp 에서는 한 줄의 세 값 크기가 서로 달라질 수 있다(외관, 디자인 확인 필요).
 - API/DTO 매핑: `services/userIngredients.ts`
 - 마스터 카탈로그: `services/ingredientMaster.ts`, `context/IngredientMasterContext.tsx`, `constants/ingredients-master.ts`
 - 도메인 타입: `constants/domain.ts`

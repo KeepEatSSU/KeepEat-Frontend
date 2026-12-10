@@ -58,7 +58,7 @@ SecureStore 토큰도 분리된다.
 
 ### 앱 식별자 일괄 치환 (`scripts/set-app-identifier.mjs`)
 
-식별자를 바꿀 때 쓰는 도구다(`b7fee82`). 절차 전체(값 결정 → Firebase 등록 → 새
+식별자를 바꿀 때 쓰는 도구다(`84df26a`). 절차 전체(값 결정 → Firebase 등록 → 새
 `google-services.json` → 치환 → 커밋 → Play Console 앱 만들기)는 런북 3절을 따른다. 아래는 스크립트
 머리 주석의 요약이다.
 
@@ -357,9 +357,9 @@ local/demo/prod 모두 적용된다. 이름이 같은 항목을 지우고 다시
 `APP_ENV=demo`로 `npx expo prebuild --platform android --no-install --clean`을 돌려 생성된
 `android/app/src/main/AndroidManifest.xml`에 위 항목이 들어가고, `blockedPermissions` 21개가
 `tools:node="remove"`, prod `usesCleartextTraffic="false"`(demo `"true"`), `screenOrientation="portrait"`가
-유지됨을 봤다. `--clean` 없이 한 번 더 돌린 결과도 같았다. 같은 날 prod 로컬 빌드(앱 코드 = `8f118a1`)의
+유지됨을 봤다. `--clean` 없이 한 번 더 돌린 결과도 같았다. 같은 날 prod 로컬 빌드(앱 코드 = `e1088bf`)의
 병합 manifest와 AAB base manifest에서 property와 두 기능의 `required="false"`가 유지됐다
-(`aapt2 dump badging` `uses-feature-not-required`). activity 덮어쓰기(`007af01`)는 그 뒤에 추가해 사본 prebuild와
+(`aapt2 dump badging` `uses-feature-not-required`). activity 덮어쓰기(`5311657`)는 그 뒤에 추가해 사본 prebuild와
 `./gradlew :app:processReleaseMainManifest :app:processDebugMainManifest`(JDK 17)로 확인했고, 같은 날
 wave 3 demo release APK(같은 plugin 코드)를 `aapt2 dump xmltree`·`aapt2 dump badging`으로 봐
 `PreviewActivity` 0건, `com.canhub.cropper.CropImageActivity` `exported="false"`(`ExpoCropImageActivity`도
@@ -448,7 +448,7 @@ debug(dev client) 빌드에도 똑같이 적용된다.
   `exported="true"`는 MainActivity(런처, deep link), `FirebaseInstanceIdReceiver`(`c2dm.permission.SEND`
   보호), `ProfileInstallReceiver`(`DUMP` 보호) 세 개만 남았다. debug에는 dev-launcher의
   `DevLauncherActivity`, `AuthActivity`가 더 있다(`src/debug` 전용, 원래 동작).
-- 확인(2026-10-24, wave 3 demo release APK, 같은 plugin 코드 — 커밋 `007af01`): `aapt2 dump xmltree`에서
+- 확인(2026-10-24, wave 3 demo release APK, 같은 plugin 코드 — 커밋 `5311657`): `aapt2 dump xmltree`에서
   `PreviewActivity` 0건, `com.canhub.cropper.CropImageActivity` `exported="false"`,
   `ExpoCropImageActivity`도 `exported="false"`. 이 APK 로 돌린 Maestro 기본 suite 는 두 에뮬레이터에서 6/6
   통과했다. 사진 선택·촬영 경로는 이 APK 로 따로 보지 않았다(앱은 크롭 activity 를 쓰지 않는다).
@@ -462,11 +462,11 @@ debug(dev client) 빌드에도 똑같이 적용된다.
 
 ### Android 권한 목록
 
-**2026-10-24 로컬 production AAB(앱 코드 = `8f118a1`)에서 아래 "유지" 11개를 확인했다**
+**2026-10-24 로컬 production AAB(앱 코드 = `e1088bf`)에서 아래 "유지" 11개를 확인했다**
 (`aapt2 dump permissions`(AAB 에서 뽑은 arm64 APK)와 `bundletool dump manifest`(AAB base)가 같다.
 `AD_ID`, `READ_MEDIA_*`, `FOREGROUND_SERVICE*`, `SCHEDULE_EXACT_ALARM` 없음, 차단 21개 모두 빠짐 —
 `docs/quality/android-launch-runbook.md` 0.2·5.4). EAS 로 만든 AAB 를 올린 뒤 Play Console App bundle
-explorer 에서 다시 확인한다. 권한별 판단 근거는 demo release prebuild(`e035cfb`, 2026-09-25)의 merged
+explorer 에서 다시 확인한다. 권한별 판단 근거는 demo release prebuild(`7150233`, 2026-09-25)의 merged
 manifest와 `android/app/build/outputs/logs/manifest-merger-release-report.txt`, `aapt2 dump permissions`
 결과와 각 라이브러리 소스다. 차단은 `app.json` `android.blockedPermissions`가
 `tools:node="remove"`로 넣는다(`APP_ENV=prod npx expo config --type introspect`로 확인).
@@ -540,7 +540,7 @@ importance HIGH)을 만들어 쓴다. 이 채널은 "있으면 그대로 쓰고 
   `ui-tooling` 1.9.0, `play-services-code-scanner` 16.1.0, `mlkit:barcode-scanning` 17.3.0)은 release에도
   들어간다. 생성된 `android/app/build.gradle`은 `android.enableMinifyInReleaseBuilds`가 없으면
   minify를 끈다(기본 false).
-- 2026-10-24 로컬 production AAB(앱 코드 = `8f118a1`)에도 들어간다: `lib/<abi>/libbarhopper_v3.so`(arm64
+- 2026-10-24 로컬 production AAB(앱 코드 = `e1088bf`)에도 들어간다: `lib/<abi>/libbarhopper_v3.so`(arm64
   4.95 MB, 압축 2.11 MB), `assets/mlkit_barcode_models/*.tflite` 3개(0.88 MB), 아래 manifest 구성요소.
   dev-launcher·dev-menu 전용 의존성(Compose, Apollo, Koin 등)까지 합치면 arm64 dex 클래스의 약 31%다.
   의존 경로는 `:expo` → `:expo-dev-launcher` → `com.google.mlkit:barcode-scanning` 17.3.0,

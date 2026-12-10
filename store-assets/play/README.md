@@ -178,7 +178,7 @@ python3 scripts/store-assets/compose-screenshots.py --check --kind feature store
 
 **환경**
 
-- 앱: demo release APK(로컬 QA rig 빌드 `keepeat-demo-wave2-20261024-1622.apk`, HEAD `42808bb` + 미커밋 wave-2 변경, API `http://10.0.2.2:8082`). release 빌드라 개발 메뉴·성능 오버레이가 없고, 화면 안에 "Demo" 표시도 없다.
+- 앱: demo release APK(로컬 QA rig 빌드 `keepeat-demo-wave2-20261024-1622.apk`, HEAD `be02139` + 미커밋 wave-2 변경, API `http://10.0.2.2:8082`). release 빌드라 개발 메뉴·성능 오버레이가 없고, 화면 안에 "Demo" 표시도 없다.
 - 백엔드: 로컬 QA 인스턴스(KeepEat `origin/dev` `abf3e97` + 레시피 신고 패치, profile `local`, `127.0.0.1:8082`). hosted demo 서버는 내려가 있다.
 - 기기: Android 에뮬레이터 Pixel_7(API 34, 1080x2400 @420dpi, 3버튼 내비게이션, 글꼴 크기 1.0, 라이트 모드). System UI 데모 모드(시계 10:00, Wi-Fi 가득, 알림 아이콘 숨김)로 찍고 끝난 뒤 해제했다.
 - 캡처: `adb -s emulator-5554 exec-out screencap -p > store-assets/play/raw/<file>`. 매 장을 열어 보고 토스트·키보드·로딩 표시·잘린 내용이 없을 때까지 다시 찍었다.
@@ -235,7 +235,7 @@ python3 scripts/store-assets/make-play-graphics.py --font-tagline /path/Pretenda
 - [ ] 스크린샷 8장 최종 승인. 특히 03 의 가상 영수증(매장명 "키프마트"), 05 알림함에 보이는 서버 알림 제목의 이모지(⏳·🍳 — 앱 화면 안이라 정책상 문제는 없다고 판단, `docs/store/play-store-listing.md` 7.2), 01 의 지난 재료 배지 1개(대파 D+1)를 그대로 둘지.
 - [ ] `captions.template.json` 을 `captions.json` 과 맞추거나 지울지(1번 부제가 다르다).
 - [ ] 그래픽 이미지 태그라인 "냉장고 속 재료, 소비기한 안에 맛있게" 승인(바꾸면 `--tagline` 으로 다시 생성).
-- [ ] 장식에 쓴 식재료 그림(`assets/ingredient-icons/`)을 스토어 홍보물에 써도 되는지 — 앱에 이미 번들되는 에셋(커밋 `5c3d4d9`, `f76bdf5`)이지만 제작 경위·사용 조건 확인 필요. 쓸 수 없으면 `--no-tiles`.
+- [ ] 장식에 쓴 식재료 그림(`assets/ingredient-icons/`)을 스토어 홍보물에 써도 되는지 — 앱에 이미 번들되는 에셋(커밋 `8337c0d`, `217fef1`)이지만 제작 경위·사용 조건 확인 필요. 쓸 수 없으면 `--no-tiles`.
 - [ ] 그래픽 이미지 잘림 구역과 아이콘 마스크를 Play Console 미리보기로 확인.
 - [ ] Apple SD Gothic Neo 로 만든 이미지를 쓰게 되는 경우 라이선스 확인(기본 나눔고딕이면 해당 없음).
 - 이 폴더는 앱 빌드에 필요 없다. EAS 업로드에서 빼려면 `.easignore` (2)절에 `/store-assets/` 를 추가한다(이 문서 작성 범위 밖 — 제안).

@@ -26,7 +26,7 @@ Google Play Console 의 **기본 스토어 등록정보**, **스토어 설정**(
 | `{{개인정보처리방침 URL}}` | `docs/legal/site/privacy.html` 을 공개한 주소(6절 연락처 표에서 씀). 앱 콘텐츠 > 개인정보처리방침에 넣고, EAS production 의 `EXPO_PUBLIC_PRIVACY_POLICY_URL` 과 같은 값 | `docs/legal/README.md` 3번(호스팅)·4번 |
 | `{{심사용 이메일}}`, `{{비밀번호}}` | prod 서버의 심사용 이메일 가입(LOCAL) 계정 | 체크리스트 8.3, 이 문서 8.3 |
 | `{{샘플 영수증 이미지 URL}}` | 선택. 심사자가 사진 인식을 시험할 영수증 이미지 | 이 문서 8.3 |
-| `{{신고 기능 출시 시 유지}}` | 값이 아니라 **조건 표시**입니다. **운영 서버에 레시피 신고 API(`docs/quality/backend-requests-2026-10-24.md` P0-4)와 관리자 숨김(같은 문서 P0-5)이 배포되고** 출시 빌드에 신고 기능이 있으면(앱은 `90c4e21` 부터 들어 있음, `docs/decisions/2026-10-24-recipe-content-report.md`) 이 표시만 지웁니다. 아니면 그 문장(줄)을 통째로 지웁니다. 앱에만 있고 서버가 받지 못하는 신고 기능을 스토어 설명에 남기지 않기 위해서입니다 | 운영 서버 배포 상태(백엔드 회신) + 출시 빌드 내용 |
+| `{{신고 기능 출시 시 유지}}` | 값이 아니라 **조건 표시**입니다. **운영 서버에 레시피 신고 API(`docs/quality/backend-requests-2026-10-24.md` P0-4)와 관리자 숨김(같은 문서 P0-5)이 배포되고** 출시 빌드에 신고 기능이 있으면(앱은 `cf87ae9` 부터 들어 있음, `docs/decisions/2026-10-24-recipe-content-report.md`) 이 표시만 지웁니다. 아니면 그 문장(줄)을 통째로 지웁니다. 앱에만 있고 서버가 받지 못하는 신고 기능을 스토어 설명에 남기지 않기 위해서입니다 | 운영 서버 배포 상태(백엔드 회신) + 출시 빌드 내용 |
 
 ---
 
@@ -281,8 +281,8 @@ Play 도움말 [Add preview assets](https://support.google.com/googleplay/androi
 - 마이 탭처럼 이메일이 보이는 화면은 쓰지 않거나 심사용·촬영용 계정으로만 찍습니다.
 - 그래픽 이미지(Feature graphic) 1024x500 은 **필수**입니다(이 문서 범위 밖 — 디자인 담당). 순백·검정 배경은 피하라는 안내가 있습니다.
 - 촬영 서버: hosted demo 서버가 현재 내려가 있습니다(2026-10-24). 로컬 백엔드 또는 prod 서버에 촬영용 계정을 만들어 찍습니다.
-- 합성 도구: `scripts/store-assets/compose-screenshots.py`(1080x2400 원본 → 1080x1920 캡션 합성, 상태 표시줄·내비게이션 바 정리 옵션 포함, `42808bb`·`c740210`). 캡션 입력은 `store-assets/play/captions.json` 이고 7.1 표의 제목·부제와 같은 문구다. 문구를 바꾸면 양쪽을 함께 고칩니다.
-- **최종 8장**(2026-10-24, `c740210`): `store-assets/play/screenshots/01-home.png` ~ `08-recipe-explore.png`, 1080x1920 24-bit PNG, `compose-screenshots.py --check` 8/8 통과. 파일 순서·화면은 7.1 표 순서와 같다(01 냉장고 홈, 02 AI 추천 스와이프, 03 사진 인식 자르기, 04 등록 확인, 05 알림함, 06 레시피 상세, 07 요리 모드, 08 레시피 탭 + 필터 시트). 7.2 준비와 달라진 점은 `captions.json` 의 `capture` 메모에 있습니다: 4번은 OCR 결과 대신 수동 입력 카드 1장(같은 `IngredientEditCard`), 5번은 로컬 DB 에 서버 문구 그대로 넣은 알림 5건, 6번은 하단 '요리 완료로 기록하기'가 3버튼 내비게이션 바에 가리는 문제(QA M-2) 때문에 내 레시피에 없는 레시피로 찍었습니다. 촬영은 로컬 백엔드에서 했고 새 AI·OCR 호출은 없었습니다.
+- 합성 도구: `scripts/store-assets/compose-screenshots.py`(1080x2400 원본 → 1080x1920 캡션 합성, 상태 표시줄·내비게이션 바 정리 옵션 포함, `be02139`·`3b559bb`). 캡션 입력은 `store-assets/play/captions.json` 이고 7.1 표의 제목·부제와 같은 문구다. 문구를 바꾸면 양쪽을 함께 고칩니다.
+- **최종 8장**(2026-10-24, `3b559bb`): `store-assets/play/screenshots/01-home.png` ~ `08-recipe-explore.png`, 1080x1920 24-bit PNG, `compose-screenshots.py --check` 8/8 통과. 파일 순서·화면은 7.1 표 순서와 같다(01 냉장고 홈, 02 AI 추천 스와이프, 03 사진 인식 자르기, 04 등록 확인, 05 알림함, 06 레시피 상세, 07 요리 모드, 08 레시피 탭 + 필터 시트). 7.2 준비와 달라진 점은 `captions.json` 의 `capture` 메모에 있습니다: 4번은 OCR 결과 대신 수동 입력 카드 1장(같은 `IngredientEditCard`), 5번은 로컬 DB 에 서버 문구 그대로 넣은 알림 5건, 6번은 하단 '요리 완료로 기록하기'가 3버튼 내비게이션 바에 가리는 문제(QA M-2) 때문에 내 레시피에 없는 레시피로 찍었습니다. 촬영은 로컬 백엔드에서 했고 새 AI·OCR 호출은 없었습니다.
 
 ## 8. 앱 액세스 (앱 콘텐츠 > 앱 액세스) — 심사용 안내
 
@@ -461,7 +461,7 @@ keepeatssu@gmail.com
 
 ## 10. 기능 근거표
 
-설명·캡션·심사 안내에 쓴 주장마다 확인한 위치입니다. 프론트 줄 번호는 커밋 `09254ae` 기준입니다 — 그 뒤 커밋(신고 기능 `90c4e21`, wave 3 `0d3d7ca` 등)으로 일부 줄이 밀렸을 수 있습니다(조건부 신고 행은 줄 번호 없이 적음). 백엔드 경로는 백엔드 저장소(로컬 클론) `origin/dev` `abf3e97` 기준이며 `backend/src/main/java/com/keepeat/backend/domain/` 접두를 생략했습니다.
+설명·캡션·심사 안내에 쓴 주장마다 확인한 위치입니다. 프론트 줄 번호는 커밋 `4e51746` 기준입니다 — 그 뒤 커밋(신고 기능 `cf87ae9`, wave 3 `432603c` 등)으로 일부 줄이 밀렸을 수 있습니다(조건부 신고 행은 줄 번호 없이 적음). 백엔드 경로는 백엔드 저장소(로컬 클론) `origin/dev` `abf3e97` 기준이며 `backend/src/main/java/com/keepeat/backend/domain/` 접두를 생략했습니다.
 
 | 주장 | 근거 |
 | --- | --- |
@@ -487,7 +487,7 @@ keepeatssu@gmail.com
 | 없는 재료 냉장고에 추가 / 쇼핑 검색 | `app/recipe-detail.tsx:207,246,271` |
 | 요리 모드 단계 안내, 시간 표현 탭 → 타이머 시작, 화면 꺼짐 방지 | `app/cooking-step.tsx:375,401,519`, `docs/product/recipe.md` "조리 단계 타이머" |
 | 요리 완료 후 다 쓴 재료 골라 정리 | `app/cooking-complete.tsx:729` |
-| (조건부) 레시피 신고: 상세 "이 레시피 신고하기", 스와이프 헤더 깃발 | `app/recipe-detail.tsx`('이 레시피 신고하기' 링크), `app/recipe-swipe.tsx`(헤더 깃발), `components/RecipeReportSheet.tsx` — `90c4e21`. 운영 백엔드 미배포. 참고 구현 백엔드로 실기 확인(2026-10-24, `docs/quality/prelaunch-open-items.md` B-9) |
+| (조건부) 레시피 신고: 상세 "이 레시피 신고하기", 스와이프 헤더 깃발 | `app/recipe-detail.tsx`('이 레시피 신고하기' 링크), `app/recipe-swipe.tsx`(헤더 깃발), `components/RecipeReportSheet.tsx` — `cf87ae9`. 운영 백엔드 미배포. 참고 구현 백엔드로 실기 확인(2026-10-24, `docs/quality/prelaunch-open-items.md` B-9) |
 | 레시피 탭 검색, 조리법·난이도·칼로리 필터, 좋아요·싫어요 | `app/(tabs)/explore.tsx:495`, `components/RecipeFilterSheet.tsx:284,304,345` |
 | 내 레시피 검색·정렬 | `app/(tabs)/recipe.tsx:71-73,449` |
 | 로그인 필수, 이메일 가입(6자리 인증번호), Google 로그인 | `app/_layout.tsx` AuthGate(`ARCHITECTURE.md`), `app/signup.tsx:335`, `app/login.tsx:356,434` |
@@ -517,7 +517,7 @@ Google Play [메타데이터 정책](https://support.google.com/googleplay/andro
 - [x] 로그인 필요, 계정 삭제 경로(마이 탭 → 회원 탈퇴)를 설명에 밝힘. 데이터 삭제 범위(사실 문서 4절에서 확정)는 처리방침·계정 삭제 안내로 넘기고 설명에서는 "모두 삭제"라고 단정하지 않음.
 - [x] 소비기한·AI 레시피가 참고용이라는 안전 안내 포함. 건강·의학적 효과 주장 없음.
 - [x] 스크린샷 캡션 영역 20% 이하·규격(긴 변 ≤ 2× 짧은 변) 안내 포함(7.3).
-- [ ] **AI 생성 콘텐츠 정책 — 진행 중.** Play 는 AI 로 콘텐츠를 생성하는 앱에 "앱을 나가지 않고 불쾌한 AI 생성물을 신고·표시하는 기능"을 요구합니다([AI-Generated Content](https://support.google.com/googleplay/android-developer/answer/13985936)). 레시피 신고(레시피 상세 "이 레시피 신고하기", 추천 스와이프 헤더 깃발 아이콘)는 프론트에 구현됐고(`90c4e21`) 참고 구현 백엔드에 붙여 실기에서 접수·재신고까지 확인했지만(2026-10-24), **운영 백엔드 신고 API 는 미배포**입니다(`docs/decisions/2026-10-24-recipe-content-report.md` "상태", `docs/quality/prelaunch-open-items.md` B-9). 그래서 설명·앱 액세스의 신고 문장에는 `{{신고 기능 출시 시 유지}}` 표시를 붙였습니다. 백엔드가 배포되지 않으면 앱 안 신고가 접수되지 않아 정책을 충족하지 못할 수 있습니다.
+- [ ] **AI 생성 콘텐츠 정책 — 진행 중.** Play 는 AI 로 콘텐츠를 생성하는 앱에 "앱을 나가지 않고 불쾌한 AI 생성물을 신고·표시하는 기능"을 요구합니다([AI-Generated Content](https://support.google.com/googleplay/android-developer/answer/13985936)). 레시피 신고(레시피 상세 "이 레시피 신고하기", 추천 스와이프 헤더 깃발 아이콘)는 프론트에 구현됐고(`cf87ae9`) 참고 구현 백엔드에 붙여 실기에서 접수·재신고까지 확인했지만(2026-10-24), **운영 백엔드 신고 API 는 미배포**입니다(`docs/decisions/2026-10-24-recipe-content-report.md` "상태", `docs/quality/prelaunch-open-items.md` B-9). 그래서 설명·앱 액세스의 신고 문장에는 `{{신고 기능 출시 시 유지}}` 표시를 붙였습니다. 백엔드가 배포되지 않으면 앱 안 신고가 접수되지 않아 정책을 충족하지 못할 수 있습니다.
 - [ ] **사용자 제작 콘텐츠 여부 — 결정 대기.** 추천 레시피를 저장하면 공용 레시피로도 만들어져(`prelaunch-open-items.md` BE-RCP-1) 레시피 탭에 다른 사람이 저장한 AI 레시피가 보입니다. 공용 레시피의 출처(BE-RCP-10)는 코드 확인으로 닫혔습니다 — 운영 DB 에 미리 넣는 레시피는 없고 전부 사용자가 저장한 AI 결과이며 작성자 정보가 없습니다(`docs/quality/backend-code-facts-2026-10-24.md` 5절). 1.0 에서 공개를 유지할지는 `prelaunch-open-items.md` C-17·백엔드 요청 P0-6 에서 정합니다. 그 결정에 따라 콘텐츠 등급 설문의 UGC 답과 설명의 "레시피 탭" 문장(출처를 밝힐지, 비공개면 문장 교체)을 고칩니다. 지금은 출처를 쓰지 않았습니다.
 - [ ] 출시 노트 500자 상한과 언어 태그 형식은 콘솔 입력란에서 확인.
 
@@ -525,7 +525,7 @@ Google Play [메타데이터 정책](https://support.google.com/googleplay/andro
 
 이 문서 담당 범위 밖이라 고치지 않았습니다. 해당 문서 담당이 반영하세요.
 
-2026-10-24 정리: `docs/index.md` Store 색인은 반영됐습니다. 신고 API 배포는 `prelaunch-open-items.md` B-9·백엔드 요청 P0-4 로, 스토어용 스크린샷은 합성본 8장(7.3, `c740210`)으로 닫혀 표에서 뺐습니다. `AppUser` 의 `deletedAt` 은 익명화 soft delete 로 확인돼(`docs/quality/backend-code-facts-2026-10-24.md` 4절) 3절 작성 메모로 옮겼습니다.
+2026-10-24 정리: `docs/index.md` Store 색인은 반영됐습니다. 신고 API 배포는 `prelaunch-open-items.md` B-9·백엔드 요청 P0-4 로, 스토어용 스크린샷은 합성본 8장(7.3, `3b559bb`)으로 닫혀 표에서 뺐습니다. `AppUser` 의 `deletedAt` 은 익명화 soft delete 로 확인돼(`docs/quality/backend-code-facts-2026-10-24.md` 4절) 3절 작성 메모로 옮겼습니다.
 
 | 대상 | 내용 |
 | --- | --- |

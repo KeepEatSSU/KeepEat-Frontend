@@ -45,31 +45,31 @@
    iOS 출시 때까지 보류한다.
 3. **iOS 전용 known issue 와 결정은 "iOS 출시 때"로 미룬다.** `prelaunch-open-items.md` 의 B-1, B-8,
    C-6, C-7, C-11, BE-0-2, A-7 에 표시가 달려 있다. 지우지 않는다.
-4. **법적 문서와 스토어 답안은 Android 전용으로 쓴다**(`ec6e5db`). Apple 로그인·APNs 행을 지웠고,
-   iOS 출시 때 `git show 42808bb:docs/legal/<파일>` 로 되살린다(`docs/legal/README.md`
+4. **법적 문서와 스토어 답안은 Android 전용으로 쓴다**(`11f2280`). Apple 로그인·APNs 행을 지웠고,
+   iOS 출시 때 `git show be02139:docs/legal/<파일>` 로 되살린다(`docs/legal/README.md`
    "iOS 출시 때 되살릴 내용"). App Store "앱이 수집하는 개인정보" 답안은 iOS 출시 때 다시 쓴다
    (`docs/legal/store-privacy-answers.md` 7절).
 5. **Play 정책 대응을 코드와 설정에 넣는다.**
-   - 앱 안 레시피 신고(`90c4e21`) — AI 생성 콘텐츠 정책
+   - 앱 안 레시피 신고(`cf87ae9`) — AI 생성 콘텐츠 정책
      (https://support.google.com/googleplay/android-developer/answer/13985936). 결정 문서
      [`2026-10-24-recipe-content-report.md`](./2026-10-24-recipe-content-report.md). 백엔드 신고 API
      배포(요청 P0-4)가 출시 조건이다.
    - 대화면 세로 고정 임시 opt-out(`PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`)과 카메라
-     `uses-feature required=false`(`5de2617`, `plugins/withAndroidPlayCompat.js`). targetSdk 36 에서
+     `uses-feature required=false`(`905c20f`, `plugins/withAndroidPlayCompat.js`). targetSdk 36 에서
      sw600dp 이상 화면은 방향 제한이 무시되기 때문이며
      (https://developer.android.com/about/versions/16/behavior-changes-16), API 37 을 타깃하면
      opt-out 은 무효가 된다.
-   - 권한 정리(`91fcbf2`): `app.json` `blockedPermissions` 21개로 생체인증·설치 리퍼러·런처 배지·
+   - 권한 정리(`bd49478`): `app.json` `blockedPermissions` 21개로 생체인증·설치 리퍼러·런처 배지·
      녹음·오버레이 권한을 뺐다. 2026-10-24 로컬 production AAB 의 권한은 11개다(런북 5.4).
-   - 스토어 산출물과 제출 프로필(`91fcbf2`): `build.production.android.buildType: "app-bundle"`,
+   - 스토어 산출물과 제출 프로필(`bd49478`): `build.production.android.buildType: "app-bundle"`,
      `submit.production.android` = `track: "internal"`, `releaseStatus: "draft"`(`eas.json`).
-   - 권한 없이 `exported="true"` 로 들어오는 라이브러리 activity 정리(`007af01`,
+   - 권한 없이 `exported="true"` 로 들어오는 라이브러리 activity 정리(`5311657`,
      `plugins/withAndroidPlayCompat.js`): Compose ui-tooling `PreviewActivity` 는 `tools:node="remove"` 로
      빼고, canhub `CropImageActivity`(앱은 쓰지 않음)는 `exported="false"` 로 둔다. wave 3 demo APK 의
      manifest(aapt2)로 확인했다.
 6. **Android 실행 절차의 원본은 런북이다.** `store-submission-checklist.md` 는 상단 안내와 사실이 바뀐
    Android 항목만 고치고, iOS 절은 iOS 출시 때 다시 쓴다. 식별자 치환은 런북 3절 순서대로
-   `scripts/set-app-identifier.mjs`(`b7fee82`, 기본 dry-run)로 한다.
+   `scripts/set-app-identifier.mjs`(`84df26a`, 기본 dry-run)로 한다.
 
 ## 대안
 
@@ -104,7 +104,7 @@ Android 1.0:
   공용 레시피)과 1.9 의 제출 전 결정(동의 기록 C-2, Google 첫 가입 동의 C-3, 외부 전송 사전 고지 C-4,
   OAuth PKCE 부재 수용 C-5, 법률 검토 C-12, 알림 채널 importance C-16, push·병합 시점 C-9).
 - [ ] 백엔드 요청 P0-1~P0-11(`docs/quality/backend-requests-2026-10-24.md`), 특히 신고 API(P0-4·P0-5).
-- [ ] 런북 3~8절. wave 3 수정(`0d3d7ca`, `007af01`)의 남은 재확인은 런북 8.4.
+- [ ] 런북 3~8절. wave 3 수정(`432603c`, `5311657`)의 남은 재확인은 런북 8.4.
 
 iOS 를 재개할 때:
 
@@ -127,5 +127,5 @@ Android 출시 후:
 
 - Play 계정 유형과 만든 날짜. 조직 계정이 14일 테스트 요건에서 면제인지(공식 문장 없음).
 - iOS 출시 시점. 이 결정은 시점을 정하지 않는다.
-- `007af01` 의 exported activity 정리가 첫 EAS production AAB 의 manifest 에도 그대로인지(wave 3 demo APK
+- `5311657` 의 exported activity 정리가 첫 EAS production AAB 의 manifest 에도 그대로인지(wave 3 demo APK
   에서는 확인됨, 로컬 production AAB 검증은 이 커밋 전이었다).

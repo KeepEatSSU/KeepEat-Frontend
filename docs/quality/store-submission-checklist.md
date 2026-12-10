@@ -21,9 +21,9 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 | --- | --- | --- | --- |
 | 1 | **새 앱 식별자 값이 아직 없음** | `app.json` 의 `com.anonymous.keepeatfront`(iOS) / `com.anonymous.keepeat_front`(Android)는 Expo 기본값입니다. 스토어에 첫 빌드를 올리면 **영구히 바꿀 수 없습니다.** Firebase, Apple App ID, 백엔드 설정, EAS 인증서가 전부 이 값에 묶입니다 | [사용자] 값 결정 |
 | 2 | **약관·개인정보처리방침 URL 이 아직 없음** | production 빌드는 `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL` 이 https 주소가 아니면 `app.config.ts` 에서 **의도적으로 실패**합니다. 문서를 공개하려면 `docs/legal` 의 `{{ }}` 빈칸을 먼저 채워야 하고, 빈칸 상당수는 백엔드 답변이 필요합니다 | [사용자] + [백엔드] |
-| 3 | **Sign in with Apple 백엔드 계약 미확정** | iOS 에서 Google 로그인만 있으면 App Store 심사 지침 4.8 로 반려될 가능성이 높습니다. 2026-09-25 현재 앱 코드에는 Apple 로그인 클라이언트가 `EXPO_PUBLIC_APPLE_SIGN_IN` **기능 플래그(기본 off) 뒤에서 구현 중**입니다(커밋 e035cfb — `services/appleAuth.ts`, `constants/config.ts` `FEATURE_FLAGS.appleSignIn`, `app.json` `usesAppleSignIn`). 플래그가 꺼진 빌드는 도입 전과 같아야 하고, 백엔드 엔드포인트(`POST /api/users/oauth2/apple` 제안)가 확정·배포되고 iPhone 실기에서 검증되기 전에는 켜지 않습니다. 제안서: `docs/decisions/2026-09-21-sign-in-with-apple.md`, 결정 상태: `prelaunch-open-items.md` C-7 | [백엔드] 회신 → [개발] 플래그 on |
-| 4 | **실기 검증이 Android 에뮬레이터에 한정** | 2026-09-24/25 에 Pixel_7 에뮬레이터(API 34, 데모 release APK)로 핵심 시나리오를 확인했고 발견 사항은 Wave 4·5 로 수정했습니다(`prelaunch-qa-checklist.md` "실기 검증 기록" 절, `84bc758`). **iOS 는 아직 0건**이고, 실제 OS 푸시 수신·카메라 촬영·큰 글꼴·실기기 성능도 미확인입니다. Wave 5 수정분(`8a82e76`..`97a13f2`)은 정적 검증만 거쳤습니다 | [QA] iOS 실기 + Android 재확인 |
-| 5 | **레시피 신고 API 가 서버에 없음** (2026-10-24 추가, Android **출시 차단**) | Play AI 생성 콘텐츠 정책은 사용자가 앱을 벗어나지 않고 불쾌한 AI 생성물을 신고할 수 있어야 한다고 합니다(https://support.google.com/googleplay/android-developer/answer/13985936). 앱 안 신고는 구현됐지만(`90c4e21`) 백엔드에 엔드포인트가 없어 신고가 500 으로 끝나고, 신고된 레시피를 숨길 관리자 수단도 없습니다. 비공개 테스트 출시도 심사를 받으므로 **첫 제출 전에** 배포돼야 합니다. 참고 구현 패치: [`backend-patches/2026-10-24-recipe-report-api/`](./backend-patches/2026-10-24-recipe-report-api/README.md) | [백엔드] [`backend-requests-2026-10-24.md`](./backend-requests-2026-10-24.md) P0-4(신고 API)·P0-5(관리자 숨김·접수 알림) |
+| 3 | **Sign in with Apple 백엔드 계약 미확정** | iOS 에서 Google 로그인만 있으면 App Store 심사 지침 4.8 로 반려될 가능성이 높습니다. 2026-09-25 현재 앱 코드에는 Apple 로그인 클라이언트가 `EXPO_PUBLIC_APPLE_SIGN_IN` **기능 플래그(기본 off) 뒤에서 구현 중**입니다(커밋 7150233 — `services/appleAuth.ts`, `constants/config.ts` `FEATURE_FLAGS.appleSignIn`, `app.json` `usesAppleSignIn`). 플래그가 꺼진 빌드는 도입 전과 같아야 하고, 백엔드 엔드포인트(`POST /api/users/oauth2/apple` 제안)가 확정·배포되고 iPhone 실기에서 검증되기 전에는 켜지 않습니다. 제안서: `docs/decisions/2026-09-21-sign-in-with-apple.md`, 결정 상태: `prelaunch-open-items.md` C-7 | [백엔드] 회신 → [개발] 플래그 on |
+| 4 | **실기 검증이 Android 에뮬레이터에 한정** | 2026-09-24/25 에 Pixel_7 에뮬레이터(API 34, 데모 release APK)로 핵심 시나리오를 확인했고 발견 사항은 Wave 4·5 로 수정했습니다(`prelaunch-qa-checklist.md` "실기 검증 기록" 절, `8322d28`). **iOS 는 아직 0건**이고, 실제 OS 푸시 수신·카메라 촬영·큰 글꼴·실기기 성능도 미확인입니다. Wave 5 수정분(`60c1500`..`bb1c000`)은 정적 검증만 거쳤습니다 | [QA] iOS 실기 + Android 재확인 |
+| 5 | **레시피 신고 API 가 서버에 없음** (2026-10-24 추가, Android **출시 차단**) | Play AI 생성 콘텐츠 정책은 사용자가 앱을 벗어나지 않고 불쾌한 AI 생성물을 신고할 수 있어야 한다고 합니다(https://support.google.com/googleplay/android-developer/answer/13985936). 앱 안 신고는 구현됐지만(`cf87ae9`) 백엔드에 엔드포인트가 없어 신고가 500 으로 끝나고, 신고된 레시피를 숨길 관리자 수단도 없습니다. 비공개 테스트 출시도 심사를 받으므로 **첫 제출 전에** 배포돼야 합니다. 참고 구현 패치: [`backend-patches/2026-10-24-recipe-report-api/`](./backend-patches/2026-10-24-recipe-report-api/README.md) | [백엔드] [`backend-requests-2026-10-24.md`](./backend-requests-2026-10-24.md) P0-4(신고 API)·P0-5(관리자 숨김·접수 알림) |
 
 ### 선행 의존성 (이 순서를 지켜야 두 번 일하지 않습니다)
 
@@ -51,7 +51,7 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 | 3 | Sign in with Apple 엔드포인트(`POST /api/users/oauth2/apple` 제안) + ADR BQ-1~13 회신 | 0절 3번. 프론트는 플래그 off 로 구현해 둔 상태 |
 | 4 | prod 서버 https 주소·가동 시점, Google OAuth redirect(prod `keepeat://`, demo `keepeat-demo://`) 등록 확인, 심사용 LOCAL 계정(시드 + AI 추천 1일 1회 제한 예외) | production 빌드 가드(4절)와 심사 진행 조건(8.3) |
 | 5 | 앱 식별자 변경 시 서버 측 푸시(FCM V1)·OAuth 설정에서 바꿀 것 | 2.4 — 식별자 변경 예정 |
-| 6 | `POST /api/v1/recipes` 멱등 키 또는 201 에 생성 recipeId 배열, 공용 레시피 삭제/중복 제거 수단 | 비멱등 + 빈 201 + 공용 레시피 동시 생성이라 타임아웃 뒤 재시도가 공개 중복 레시피를 만듦. 프론트는 my-recipes 대조 우회만 넣었음(`95c6a70`) |
+| 6 | `POST /api/v1/recipes` 멱등 키 또는 201 에 생성 recipeId 배열, 공용 레시피 삭제/중복 제거 수단 | 비멱등 + 빈 201 + 공용 레시피 동시 생성이라 타임아웃 뒤 재시도가 공개 중복 레시피를 만듦. 프론트는 my-recipes 대조 우회만 넣었음(`68b8459`) |
 
 ## 1. 남은 일정 제안 (D0 ~ D3)
 
@@ -108,7 +108,7 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 
 ### 2.5 저장소 안의 식별자 치환 — [개발]
 
-**2026-10-24**: 손으로 찾아 바꾸지 않고 [`android-launch-runbook.md`](./android-launch-runbook.md) 3절 순서(미리 보기 → Firebase 에서 `google-services.json` 받기 → `--write`)와 `scripts/set-app-identifier.mjs`(`b7fee82`, 기본 dry-run)를 따릅니다. 스크립트는 `app.json` 에서 옛 값을 읽어 Git 이 추적하는 텍스트 파일의 같은 값만 바꾸고, 바꾸지 않는 파일과 사람이 고칠 줄을 따로 보여 줍니다. 아래는 그 결과를 확인하는 목록입니다.
+**2026-10-24**: 손으로 찾아 바꾸지 않고 [`android-launch-runbook.md`](./android-launch-runbook.md) 3절 순서(미리 보기 → Firebase 에서 `google-services.json` 받기 → `--write`)와 `scripts/set-app-identifier.mjs`(`84df26a`, 기본 dry-run)를 따릅니다. 스크립트는 `app.json` 에서 옛 값을 읽어 Git 이 추적하는 텍스트 파일의 같은 값만 바꾸고, 바꾸지 않는 파일과 사람이 고칠 줄을 따로 보여 줍니다. 아래는 그 결과를 확인하는 목록입니다.
 
 - [ ] `app.json` — `android.package` 는 스크립트가 바꿉니다(`app.config.ts` 는 이 값을 그대로 파생하므로 수정 불필요). `ios.bundleIdentifier` 는 iOS 출시 때 `--ios` 로 정합니다.
 - [ ] `google-services.json` — 2.2 에서 받은 파일로 교체(스크립트는 이 파일을 고치지 않고, 새 패키지와 `.demo` client 가 없으면 `--write` 를 거부합니다).
@@ -188,7 +188,7 @@ expo.dev 웹 콘솔의 프로젝트 설정에서도 등록할 수 있습니다(�
 
 ### 5.1 빌드 전 — [개발]
 
-- [ ] `npm run verify` 경고 0 · 에러 0. `scripts/verify.sh` 가 lint → typecheck → test 를 차례로 돌리므로 이것 하나로 충분합니다(`npm run test:auth` 는 `npm test` 의 별칭이라 따로 돌릴 필요 없음). GitHub Actions `verify` 는 `release/**` push 에도 돌도록 했으니(`97a13f2`) 브랜치를 push 한 뒤 `gh run list --branch release/prelaunch-hardening` 로 러너에서 한 번 통과했는지 봅니다 — 2026-10-24 기준 아직 push 가 없어 러너 실행 0회입니다(push 시점은 런북 1.9, `prelaunch-open-items.md` C-9).
+- [ ] `npm run verify` 경고 0 · 에러 0. `scripts/verify.sh` 가 lint → typecheck → test 를 차례로 돌리므로 이것 하나로 충분합니다(`npm run test:auth` 는 `npm test` 의 별칭이라 따로 돌릴 필요 없음). GitHub Actions `verify` 는 `release/**` push 에도 돌도록 했으니(`bb1c000`) 브랜치를 push 한 뒤 `gh run list --branch release/prelaunch-hardening` 로 러너에서 한 번 통과했는지 봅니다 — 2026-10-24 기준 아직 push 가 없어 러너 실행 0회입니다(push 시점은 런북 1.9, `prelaunch-open-items.md` C-9).
 - [ ] `git status` 가 깨끗한 커밋에서 빌드한다. 어느 브랜치·커밋으로 빌드했는지 기록해 둔다. (2026-09-21 기준 `release/prelaunch-hardening` 은 push·병합이 아직 승인되지 않았습니다 — `prelaunch-open-items.md` C절.)
 - [ ] `constants/config.ts` 의 `DEV_BYPASS_AUTH` 가 `false` 다(10.1).
 - [ ] 가드 자체 점검: `EAS_BUILD=true APP_ENV=prod` 에 URL 3개를 https 로 주고 `npx expo config` 가 통과하는지, 하나를 빼면 실패하는지 확인(`docs/frontend/environment-configuration.md` 끝부분).
@@ -203,12 +203,12 @@ eas build --profile demo --platform ios
 ```
 
 - [ ] 두 빌드가 성공했다. (서명·`google-services.json`·Environment 누락은 여기서 먼저 드러납니다.)
-- [ ] 저장소에 `.easignore` 가 있습니다(`20f0ab8`, EAS 빌드로는 아직 미검증). 빌드 로그에서 **prebuild 단계가 실행됐는지** 확인했다. `.easignore` 가 있으면 EAS 는 `.gitignore` 를 읽지 않으므로, 규칙이 잘못되면 로컬의 오래된 `ios/`·`android/` 폴더가 올라가 prebuild 를 건너뛰고 옛 권한·옛 식별자로 빌드됩니다(`prelaunch-open-items.md` B-7, C-14).
+- [ ] 저장소에 `.easignore` 가 있습니다(`fd8404b`, EAS 빌드로는 아직 미검증). 빌드 로그에서 **prebuild 단계가 실행됐는지** 확인했다. `.easignore` 가 있으면 EAS 는 `.gitignore` 를 읽지 않으므로, 규칙이 잘못되면 로컬의 오래된 `ios/`·`android/` 폴더가 올라가 prebuild 를 건너뛰고 옛 권한·옛 식별자로 빌드됩니다(`prelaunch-open-items.md` B-7, C-14).
 - [ ] 기기에 설치해 앱 이름이 "KeepEat Demo" 이고 demo 서버에 로그인된다.
 - [ ] **푸시 실기 확인**: 로그인 → 알림 권한 허용 → 서버가 보낸 푸시가 도착 → 탭하면 해당 화면으로 이동. Android 와 iOS 각각. 식별자를 바꾼 뒤에는 반드시 다시 확인합니다.
 - [ ] Apple 로그인(구현된 경우): 최초 로그인, 재로그인, 시트 취소, 탈퇴 후 iOS 설정의 "Apple 로 로그인" 앱 목록에서 KeepEat 가 사라지는지. 전체 목록은 제안서 "테스트 가능 범위" 표.
 - [ ] 10.3 의 핵심 시나리오. Android 는 2026-09-24/25 에 한 번 돌렸으므로(`prelaunch-qa-checklist.md` "실기 검증 기록") Wave 5 수정분과 식별자 치환 뒤의 **재확인**, iOS 는 **처음부터** 전부입니다.
-- [ ] (선택) Maestro 회귀: `e2e/maestro/README.md`. 식별자 치환 후에는 yaml 의 `appId` 가 새 값이어야 합니다(2.5 의 치환 목록). 2026-09-24 기준 기본 suite 6 + 카탈로그 4 가 `782feea`·`3b91722` 두 빌드에서 10/10 통과했습니다. Wave 5 의 이메일 형식 문구 변경으로 카탈로그 04 와 flows 06 의 단언은 `8a82e76` 에서 같이 바꿨습니다.
+- [ ] (선택) Maestro 회귀: `e2e/maestro/README.md`. 식별자 치환 후에는 yaml 의 `appId` 가 새 값이어야 합니다(2.5 의 치환 목록). 2026-09-24 기준 기본 suite 6 + 카탈로그 4 가 `14e6705`·`5460102` 두 빌드에서 10/10 통과했습니다. Wave 5 의 이메일 형식 문구 변경으로 카탈로그 04 와 flows 06 의 단언은 `60c1500` 에서 같이 바꿨습니다.
 
 ### 5.3 prod 서버 확인 — [백엔드] + [개발]
 
@@ -225,7 +225,7 @@ eas build --profile production --platform android
 ```
 
 - [ ] 빌드 번호는 EAS 가 자동으로 올립니다(`eas.json` 의 `appVersionSource: remote`, `autoIncrement: true`). 앱 버전은 `app.json` 의 `1.0.0` 입니다.
-- [ ] Android 산출물은 **AAB** 입니다. `eas.json` 의 `build.production.android.buildType` 이 `"app-bundle"` 로 명시돼 있습니다(`91fcbf2`, 2026-10-24 갱신). AAB 는 기기에 직접 설치할 수 없으므로 기기 확인은 Play 내부 테스트로 합니다.
+- [ ] Android 산출물은 **AAB** 입니다. `eas.json` 의 `build.production.android.buildType` 이 `"app-bundle"` 로 명시돼 있습니다(`bd49478`, 2026-10-24 갱신). AAB 는 기기에 직접 설치할 수 없으므로 기기 확인은 Play 내부 테스트로 합니다.
 
 ### 5.5 production 빌드 실기 확인 — [QA]
 
@@ -238,7 +238,7 @@ eas build --profile production --platform android
 
 ### 5.6 제출 — [사용자] + [개발]
 
-`eas.json` 의 `submit.production.android` 가 있습니다(`91fcbf2`, 2026-10-24 갱신): `track: "internal"`(내부 테스트 트랙), `releaseStatus: "draft"`(Play Console 에서 사람이 검토하고 출시). iOS 는 출시를 미뤄 `submit.production.ios` 를 두지 않았습니다 — iOS 재개 때 `ascAppId` 등을 추가합니다. Play 제출용 서비스 계정 키는 저장소가 아니라 EAS 에 올립니다(`docs/frontend/environment-configuration.md` "Android 스토어 산출물과 제출 프로필").
+`eas.json` 의 `submit.production.android` 가 있습니다(`bd49478`, 2026-10-24 갱신): `track: "internal"`(내부 테스트 트랙), `releaseStatus: "draft"`(Play Console 에서 사람이 검토하고 출시). iOS 는 출시를 미뤄 `submit.production.ios` 를 두지 않았습니다 — iOS 재개 때 `ascAppId` 등을 추가합니다. Play 제출용 서비스 계정 키는 저장소가 아니라 EAS 에 올립니다(`docs/frontend/environment-configuration.md` "Android 스토어 산출물과 제출 프로필").
 
 ```bash
 # Android 1.0 (android-launch-runbook.md 5.3)
@@ -247,7 +247,7 @@ eas submit --profile production --platform android --latest
 # eas submit --profile production --platform ios --latest
 ```
 
-- [ ] **서비스 계정 키 파일을 저장소에 넣지 않았다.** `.gitignore` 의 제외 규칙은 파일 이름 패턴에 의존합니다(`*.p8`, `*.jks`, `*.key`, `*.pem`, `credentials.json`, `credentials/`, `*service-account*.json` — 뒤의 셋은 `20f0ab8` 에서 추가). **다른 이름의 JSON 키는 걸러지지 않으므로** 저장소 밖 경로에 두는 것이 가장 안전합니다. 제출 전 `git status` 에 키 파일이 보이지 않는지 확인하세요.
+- [ ] **서비스 계정 키 파일을 저장소에 넣지 않았다.** `.gitignore` 의 제외 규칙은 파일 이름 패턴에 의존합니다(`*.p8`, `*.jks`, `*.key`, `*.pem`, `credentials.json`, `credentials/`, `*service-account*.json` — 뒤의 셋은 `fd8404b` 에서 추가). **다른 이름의 JSON 키는 걸러지지 않으므로** 저장소 밖 경로에 두는 것이 가장 안전합니다. 제출 전 `git status` 에 키 파일이 보이지 않는지 확인하세요.
 - [ ] Android 의 **첫 업로드**도 `eas submit` 으로 할 수 있습니다. Expo 문서(2026-10-09 수정)는 기본 `eas submit` 으로 첫 출시를 내부 테스트 트랙에 만들 수 있고 수동 첫 업로드는 선택이라고 씁니다(https://docs.expo.dev/submit/android). 전제는 Play Console 에 앱이 만들어져 있고 서비스 계정 키가 EAS 에 있는 것입니다. 한 번도 게시되지 않은 앱은 draft 출시만 받는다는 보고가 있어(제3자, 확인 필요) `releaseStatus: "draft"` 로 둡니다. 수동 업로드(https://docs.expo.dev/submit/android-manual)도 그대로 쓸 수 있습니다(2026-10-24 갱신 — 이전의 "직접 올려야 할 수 있다"는 문구를 바로잡음).
 - [ ] Android 는 `internal` 트랙부터 올리고, 확인 후 콘솔에서 상위 트랙으로 승격합니다.
 - [ ] iOS 는 업로드 후 App Store Connect 에서 빌드를 버전에 연결하고 심사에 제출합니다(8절을 모두 채운 뒤).
@@ -268,8 +268,8 @@ OTA 는 스토어 심사 없이 JS 코드만 교체하는 기능입니다. 편�
   eas update --channel production --environment production --message "..."
   eas update --channel demo --environment preview --message "..."
   ```
-  `--environment` 를 빼면 URL 이 없어 export 단계에서 실패합니다(의도된 가드). 직접 치지 말고 `package.json` 의 `npm run update:demo`, `npm run update:prod` 를 쓰세요(`20f0ab8`). 채널·Environment·`APP_ENV` 짝이 고정돼 있습니다(런북 9.1).
-- [ ] 네이티브가 바뀐 뒤(의존성 추가·제거, `app.json` 변경, Apple 로그인 모듈 추가)에는, **옛 빌드가 아직 깔려 있는 채널로 update 를 보내지 않는다.** 이번 브랜치가 바로 이 경우입니다 — Wave 3 의 의존성 정리에 더해 `97a13f2`(테마 아이콘 `monochromeImage`, 푸시 fallback 채널)와 진행 중인 Apple 로그인(`expo-apple-authentication`·`expo-crypto`, `usesAppleSignIn`)이 네이티브를 다시 바꿉니다. 2026-09-24/25 실기 QA 에 쓴 데모 APK 도 Wave 5 이후 기준으로는 옛 빌드입니다. 2026-10-24 에도 config plugin(`5de2617`, `007af01`)이 네이티브 manifest 를 바꿨습니다. 새 demo 빌드를 테스터에게 배포하기 전에는 demo 채널 update 를 멈추세요.
+  `--environment` 를 빼면 URL 이 없어 export 단계에서 실패합니다(의도된 가드). 직접 치지 말고 `package.json` 의 `npm run update:demo`, `npm run update:prod` 를 쓰세요(`fd8404b`). 채널·Environment·`APP_ENV` 짝이 고정돼 있습니다(런북 9.1).
+- [ ] 네이티브가 바뀐 뒤(의존성 추가·제거, `app.json` 변경, Apple 로그인 모듈 추가)에는, **옛 빌드가 아직 깔려 있는 채널로 update 를 보내지 않는다.** 이번 브랜치가 바로 이 경우입니다 — Wave 3 의 의존성 정리에 더해 `bb1c000`(테마 아이콘 `monochromeImage`, 푸시 fallback 채널)와 진행 중인 Apple 로그인(`expo-apple-authentication`·`expo-crypto`, `usesAppleSignIn`)이 네이티브를 다시 바꿉니다. 2026-09-24/25 실기 QA 에 쓴 데모 APK 도 Wave 5 이후 기준으로는 옛 빌드입니다. 2026-10-24 에도 config plugin(`905c20f`, `5311657`)이 네이티브 manifest 를 바꿨습니다. 새 demo 빌드를 테스터에게 배포하기 전에는 demo 채널 update 를 멈추세요.
 - [ ] 1.0 출시 후 네이티브 변경이 들어가는 릴리스는 `app.json` version 을 올려(예: 1.0.1) 새 바이너리로 제출한다. version 을 올리면 runtimeVersion 이 달라져 옛 앱에 새 JS 가 내려가지 않습니다.
 - [ ] 심사 통과 후 OTA 로 로그인 수단 같은 **기능을 새로 여는 것은 가이드라인상 회색지대**입니다(제안서 F1b). 기능 추가는 새 버전 심사로 내는 것이 안전합니다. OTA 는 버그 수정·문구 수정에 씁니다.
 - 약관 URL 은 JS 번들에 들어가므로 주소가 바뀌면 OTA 로 반영할 수 있습니다. 페이지 내용만 고치는 경우는 앱 변경이 필요 없습니다.
@@ -352,11 +352,11 @@ Android 1.0 의 답안은 `docs/legal/store-privacy-answers.md`(Play 전용, 202
 
 | # | 위험 | 스토어 | 지금 상태 (2026-09-21, 5·6·9번은 2026-10-24 갱신) | 대응 |
 | --- | --- | --- | --- | --- |
-| 1 | Google 로그인만 있고 Sign in with Apple 없음 (지침 4.8) | App Store | 클라이언트는 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(2026-09-25, 커밋 e035cfb). 백엔드 계약은 제안 단계(0.1 P0-3) | 백엔드 배포 + iPhone 실기 검증 후 production 에 플래그 on. 불가 판단이면 F1(iOS 에서 Google 버튼과 "또는" 구분선을 함께 숨김)로 전환. F1 을 택하면 "Android 에서 Google 로 가입한 사용자는 iPhone 에서 로그인할 수 없다"는 제약을 스토어 설명/FAQ 에 남김 |
+| 1 | Google 로그인만 있고 Sign in with Apple 없음 (지침 4.8) | App Store | 클라이언트는 `EXPO_PUBLIC_APPLE_SIGN_IN` 플래그(기본 off) 뒤에서 구현 중(2026-09-25, 커밋 7150233). 백엔드 계약은 제안 단계(0.1 P0-3) | 백엔드 배포 + iPhone 실기 검증 후 production 에 플래그 on. 불가 판단이면 F1(iOS 에서 Google 버튼과 "또는" 구분선을 함께 숨김)로 전환. F1 을 택하면 "Android 에서 Google 로 가입한 사용자는 iPhone 에서 로그인할 수 없다"는 제약을 스토어 설명/FAQ 에 남김 |
 | 2 | Apple 로그인 사용자의 탈퇴 시 토큰 revoke 누락 (지침 5.1.1(v)) | App Store | 백엔드 M2 미정 | revoke 가 실제로 동작할 때만 Apple 로그인을 내보냄. 실기 확인: 탈퇴 후 iOS 설정의 Apple 로그인 앱 목록에서 사라지는지 |
 | 3 | 심사자가 로그인하지 못함 / 서버가 내려가 있음 (2.1 Information Needed) | 둘 다 | 심사용 계정 없음 | 8.3. 제출 직전에 production 빌드에서 그 계정으로 직접 로그인해 봄 |
 | 4 | 처리방침 링크가 깨졌거나 `{{ }}` 빈칸이 남음, 앱 안에 링크가 없음 | 둘 다 | 앱 안 링크는 구현됨(URL 을 넣어야 보임). 문서는 초안 | 3절. production 빌드에서 앱 안의 링크를 모두 눌러 확인(5.5) |
-| 5 | Data safety / App Privacy 답변이 처리방침·실제 동작과 다름 | 둘 다 | Play 답안은 백엔드 코드 사실로 다시 썼다(`ec6e5db`). 조건 C1~C8(Gemini 등급, 공용 레시피, ML Kit 등)이 남음. App Privacy 는 iOS 출시 때 | 입력 직전에 `store-privacy-answers.md` 1절 조건과 처리방침을 같은 내용으로 맞춤(런북 7.3) |
+| 5 | Data safety / App Privacy 답변이 처리방침·실제 동작과 다름 | 둘 다 | Play 답안은 백엔드 코드 사실로 다시 썼다(`11f2280`). 조건 C1~C8(Gemini 등급, 공용 레시피, ML Kit 등)이 남음. App Privacy 는 iOS 출시 때 | 입력 직전에 `store-privacy-answers.md` 1절 조건과 처리방침을 같은 내용으로 맞춤(런북 7.3) |
 | 6 | 사진·보유 식재료를 외부 OCR/AI 업체로 보내는데 사전 고지·동의 화면이 없음 (지침 5.1.2(i), Play 눈에 띄는 고지) | 둘 다 | 2026-10-24 코드 확인: 외부 전송이 있다(업체 확정: 사진 → OpenAI, 식재료 이름 → Gemini — `backend-code-facts-2026-10-24.md` 2절). 인앱 사전 고지는 없음 | 런북 1.9(C-4)에서 결정. 채택하면 사진 인식 첫 사용 전 안내 화면이 [개발] 작업으로 생김. Data safety 답은 런북 7.3·`store-privacy-answers.md` C1 참고 |
 | 7 | 계정 삭제 URL 누락 | Play | 페이지 초안 있음 | 3절에서 호스팅, 7.2 에 입력 |
 | 8 | 개인 계정의 비공개 테스트 요건 미충족 | Play | 계정 유형 미확인 | 7.1 |

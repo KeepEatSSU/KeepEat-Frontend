@@ -142,7 +142,7 @@ cd e2e/maestro && maestro test flows --test-output-dir=<임시 폴더> \
 - 기준 버전은 **Maestro 2.10.0** 이다(`maestro --version`, 2026-10-24). 2.10 에서 바뀐
   `takeScreenshot` 경로 제한은 위 "주의" 문단과 `run.sh` 가 처리한다. 2026-10-24 에
   `MAESTRO_DEVICE=emulator-5554 bash e2e/maestro/run.sh` 로 Pixel_7(Android 14) +
-  demo release APK(`09254ae`) + 로컬 백엔드에서 기본 suite **6/6 통과**(2분 14초),
+  demo release APK(`4e51746`) + 로컬 백엔드에서 기본 suite **6/6 통과**(2분 14초),
   스크린샷 6장이 `e2e/screenshots/current/` 로 모이는 것을 확인했다. `--catalog` 는
   이 run.sh 로는 다시 돌리지 않았다(확인 필요).
 - **flow 실행 순서는 파일명 순이 아니다.** `maestro test flows` 는 2.6.1(2026-08-28)과

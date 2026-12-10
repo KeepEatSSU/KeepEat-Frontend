@@ -1,6 +1,6 @@
 # Android 1.0 출시 런북 (KeepEat, Google Play 첫 출시)
 
-작성일: 2026-10-24 · 기준 브랜치: `release/prelaunch-hardening`(코드 기준 `20b94d8`) · 결정 기록: [`../decisions/2026-10-24-android-first-launch.md`](../decisions/2026-10-24-android-first-launch.md)
+작성일: 2026-10-24 · 기준 브랜치: `release/prelaunch-hardening`(코드 기준 `34ed1b3`) · 결정 기록: [`../decisions/2026-10-24-android-first-launch.md`](../decisions/2026-10-24-android-first-launch.md)
 
 KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **순서대로** 적은 문서입니다. 개발자가 아닌 소유자가 위에서부터 따라 내려가면 되도록 썼습니다. iOS 는 1.0 범위가 아닙니다.
 
@@ -19,23 +19,23 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 
 | 커밋 | 내용 | 자세히 |
 | --- | --- | --- |
-| `91fcbf2` | Android 권한 정리(`app.json` `blockedPermissions` 21개: 생체인증·설치 리퍼러·런처 배지 등), `eas.json` production AAB(`buildType: app-bundle`)와 제출 프로필(`track: internal`, `releaseStatus: draft`) | [`../frontend/environment-configuration.md`](../frontend/environment-configuration.md) "Android 스토어 산출물과 제출 프로필", "Android 권한 목록" |
-| `90c4e21` | 앱 안 레시피 신고(레시피 상세 "이 레시피 신고하기", AI 추천 카드 깃발). Play AI 생성 콘텐츠 정책 대응. **백엔드 API 미배포** | [`../decisions/2026-10-24-recipe-content-report.md`](../decisions/2026-10-24-recipe-content-report.md) |
-| `742a3f3` | 백엔드 `origin/dev`(`abf3e97`) 코드 기준 사실 정리 | [`backend-code-facts-2026-10-24.md`](./backend-code-facts-2026-10-24.md) |
-| `2fe9fa3` | Play 등록정보 문구(한·영), 앱 액세스(심사용) 안내, 글자 수 검사 스크립트 | [`../store/play-store-listing.md`](../store/play-store-listing.md) |
-| `42808bb`, `c740210` | 고해상도 아이콘·그래픽 이미지, 휴대전화 스크린샷 8장(1080x1920)과 캡션 | [`../../store-assets/play/README.md`](../../store-assets/play/README.md) |
-| `5de2617` | 대화면 세로 고정 임시 opt-out(`PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`)·카메라 `uses-feature required=false` config plugin, 창 크기 변화 대응 | `plugins/withAndroidPlayCompat.js`, 환경 문서 "대화면 호환과 카메라 기능 선언" |
-| `aab840b` | 큰 사진의 크롭 좌표 오류 수정, OCR 업로드 900KiB 예산(서버 1MiB 한도 우회), AI 추천 1일 한도 안내 토스트 | [`../flows/ocr-flow.md`](../flows/ocr-flow.md), [`../flows/recipe-recommendation.md`](../flows/recipe-recommendation.md) |
-| `ec6e5db` | 법적 문서를 백엔드 사실로 갱신(Android 단독), Data safety 답안 재작성, GitHub Pages 배포 workflow(`{{` 가 남으면 실패) | [`../legal/README.md`](../legal/README.md), [`../legal/store-privacy-answers.md`](../legal/store-privacy-answers.md) |
-| `8e3a665` | 백엔드 요청 목록(Android 1.0, P0 11건) | [`backend-requests-2026-10-24.md`](./backend-requests-2026-10-24.md) |
-| `bea5991` | Maestro 2.10 호환(스크린샷 경로), ko-KR 키보드 함정 문서화 | [`../../e2e/maestro/README.md`](../../e2e/maestro/README.md) |
-| `8f118a1` | 레시피 신고 API 백엔드 참고 구현 패치(`git am`, 테스트 23개). 같은 날 백엔드 저장소 로컬 브랜치 `feature/recipe-reports`(`d644ee9`, `origin/dev` `abf3e97` 위 커밋 1개, **push 안 함**)에 적용, 백엔드 전체 테스트 117건 통과 | [`backend-patches/2026-10-24-recipe-report-api/`](./backend-patches/2026-10-24-recipe-report-api/README.md) |
-| `0d3d7ca` | 2026-10-24 실기 QA 버그 수정(wave 3): 3버튼 내비게이션에 가리던 레시피 상세 하단 보조 버튼(M-2), 인증 화면 5곳의 키보드 빈 띠와 스크롤 하단 inset(M-3), 탭 라벨·소비기한 카드·토스트 글꼴 1.3 상한(M-4·L-5·L-3), 틀린 현재 비밀번호 문구(L-1, `utils/accountErrors.ts`), 만료 인증번호의 '다시 확인'(L-2), 신고 시트 글자 수 카운터(B2) | [`prelaunch-qa-checklist.md`](./prelaunch-qa-checklist.md) "발견한 문제와 상태", "wave 3 재확인" |
-| `007af01` | 권한 없이 `exported="true"` 로 들어오던 라이브러리 activity 두 개 정리(Compose `PreviewActivity` 제거, canhub `CropImageActivity` `exported="false"`) | `plugins/withAndroidPlayCompat.js`, 환경 문서 "라이브러리 exported activity 정리" |
-| `b7fee82` | 앱 식별자 일괄 치환 스크립트 `scripts/set-app-identifier.mjs`(기본 dry-run, `--write` 는 `google-services.json` client 가드)와 테스트 | 3절 |
-| `20b94d8` | 로그인 하단 링크 줄('비밀번호 찾기 \| 이메일로 회원가입')이 360dp·글꼴 2.0 에서 화면 밖으로 넘치면 줄바꿈 | 8.4 |
+| `bd49478` | Android 권한 정리(`app.json` `blockedPermissions` 21개: 생체인증·설치 리퍼러·런처 배지 등), `eas.json` production AAB(`buildType: app-bundle`)와 제출 프로필(`track: internal`, `releaseStatus: draft`) | [`../frontend/environment-configuration.md`](../frontend/environment-configuration.md) "Android 스토어 산출물과 제출 프로필", "Android 권한 목록" |
+| `cf87ae9` | 앱 안 레시피 신고(레시피 상세 "이 레시피 신고하기", AI 추천 카드 깃발). Play AI 생성 콘텐츠 정책 대응. **백엔드 API 미배포** | [`../decisions/2026-10-24-recipe-content-report.md`](../decisions/2026-10-24-recipe-content-report.md) |
+| `a3799ea` | 백엔드 `origin/dev`(`abf3e97`) 코드 기준 사실 정리 | [`backend-code-facts-2026-10-24.md`](./backend-code-facts-2026-10-24.md) |
+| `3bf0f34` | Play 등록정보 문구(한·영), 앱 액세스(심사용) 안내, 글자 수 검사 스크립트 | [`../store/play-store-listing.md`](../store/play-store-listing.md) |
+| `be02139`, `3b559bb` | 고해상도 아이콘·그래픽 이미지, 휴대전화 스크린샷 8장(1080x1920)과 캡션 | [`../../store-assets/play/README.md`](../../store-assets/play/README.md) |
+| `905c20f` | 대화면 세로 고정 임시 opt-out(`PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`)·카메라 `uses-feature required=false` config plugin, 창 크기 변화 대응 | `plugins/withAndroidPlayCompat.js`, 환경 문서 "대화면 호환과 카메라 기능 선언" |
+| `9f083eb` | 큰 사진의 크롭 좌표 오류 수정, OCR 업로드 900KiB 예산(서버 1MiB 한도 우회), AI 추천 1일 한도 안내 토스트 | [`../flows/ocr-flow.md`](../flows/ocr-flow.md), [`../flows/recipe-recommendation.md`](../flows/recipe-recommendation.md) |
+| `11f2280` | 법적 문서를 백엔드 사실로 갱신(Android 단독), Data safety 답안 재작성, GitHub Pages 배포 workflow(`{{` 가 남으면 실패) | [`../legal/README.md`](../legal/README.md), [`../legal/store-privacy-answers.md`](../legal/store-privacy-answers.md) |
+| `eb42ef8` | 백엔드 요청 목록(Android 1.0, P0 11건) | [`backend-requests-2026-10-24.md`](./backend-requests-2026-10-24.md) |
+| `9478175` | Maestro 2.10 호환(스크린샷 경로), ko-KR 키보드 함정 문서화 | [`../../e2e/maestro/README.md`](../../e2e/maestro/README.md) |
+| `e1088bf` | 레시피 신고 API 백엔드 참고 구현 패치(`git am`, 테스트 23개). 같은 날 백엔드 저장소 로컬 브랜치 `feature/recipe-reports`(`d644ee9`, `origin/dev` `abf3e97` 위 커밋 1개, **push 안 함**)에 적용, 백엔드 전체 테스트 117건 통과 | [`backend-patches/2026-10-24-recipe-report-api/`](./backend-patches/2026-10-24-recipe-report-api/README.md) |
+| `432603c` | 2026-10-24 실기 QA 버그 수정(wave 3): 3버튼 내비게이션에 가리던 레시피 상세 하단 보조 버튼(M-2), 인증 화면 5곳의 키보드 빈 띠와 스크롤 하단 inset(M-3), 탭 라벨·소비기한 카드·토스트 글꼴 1.3 상한(M-4·L-5·L-3), 틀린 현재 비밀번호 문구(L-1, `utils/accountErrors.ts`), 만료 인증번호의 '다시 확인'(L-2), 신고 시트 글자 수 카운터(B2) | [`prelaunch-qa-checklist.md`](./prelaunch-qa-checklist.md) "발견한 문제와 상태", "wave 3 재확인" |
+| `5311657` | 권한 없이 `exported="true"` 로 들어오던 라이브러리 activity 두 개 정리(Compose `PreviewActivity` 제거, canhub `CropImageActivity` `exported="false"`) | `plugins/withAndroidPlayCompat.js`, 환경 문서 "라이브러리 exported activity 정리" |
+| `84df26a` | 앱 식별자 일괄 치환 스크립트 `scripts/set-app-identifier.mjs`(기본 dry-run, `--write` 는 `google-services.json` client 가드)와 테스트 | 3절 |
+| `34ed1b3` | 로그인 하단 링크 줄('비밀번호 찾기 \| 이메일로 회원가입')이 360dp·글꼴 2.0 에서 화면 밖으로 넘치면 줄바꿈 | 8.4 |
 
-이 런북·결정 기록과 체크리스트·미결 문서 갱신은 wave 3 문서 커밋에 들어 있다. 전체 목록은 `git log --oneline 8f118a1..HEAD` 로 본다.
+이 런북·결정 기록과 체크리스트·미결 문서 갱신은 wave 3 문서 커밋에 들어 있다. 전체 목록은 `git log --oneline e1088bf..HEAD` 로 본다.
 
 ### 0.2 이미 검증한 것 (2026-10-24, 로컬)
 
@@ -43,7 +43,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 
 | 확인 | 결과 |
 | --- | --- |
-| production AAB 로컬 빌드 | 성공. 앱 코드(`app/`, `components/`, `services/`, `utils/`, `hooks/`, `context/`, `constants/`, `plugins/`, `app.json`, `app.config.ts`, `eas.json`, `package-lock.json`)는 커밋 `8f118a1` 과 같다. **wave 3 의 앱·plugin 변경(`0d3d7ca`, `007af01`)은 이 검증에 들어 있지 않다** — plugin 은 아래 "wave 3 재확인" demo APK 의 manifest 로 봤고, production 은 첫 EAS AAB 로 다시 본다(5.4, 8.4). 서명은 로컬 debug keystore 라 EAS 업로드 키와 다르다. 다운로드 크기 추정 arm64 약 36 MB |
+| production AAB 로컬 빌드 | 성공. 앱 코드(`app/`, `components/`, `services/`, `utils/`, `hooks/`, `context/`, `constants/`, `plugins/`, `app.json`, `app.config.ts`, `eas.json`, `package-lock.json`)는 커밋 `e1088bf` 과 같다. **wave 3 의 앱·plugin 변경(`432603c`, `5311657`)은 이 검증에 들어 있지 않다** — plugin 은 아래 "wave 3 재확인" demo APK 의 manifest 로 봤고, production 은 첫 EAS AAB 로 다시 본다(5.4, 8.4). 서명은 로컬 debug keystore 라 EAS 업로드 키와 다르다. 다운로드 크기 추정 arm64 약 36 MB |
 | 16 KB 페이지 | 64비트 `.so` 50/50(arm64 25, x86_64 25) 정렬 통과, `bundletool dump config` = `PAGE_ALIGNMENT_16K`. 정렬이 안 된 38개는 모두 32비트(요건 대상 아님). 업로드 뒤 Play App bundle explorer 에서 다시 본다([page-sizes](https://developer.android.com/guide/practices/page-sizes)) |
 | 권한 | 11개(아래 5.4 표). `AD_ID`, `READ_MEDIA_*`, `FOREGROUND_SERVICE*`, `SCHEDULE_EXACT_ALARM` 없음 |
 | manifest | targetSdk 36 / minSdk 24, `usesCleartextTraffic=false`, debuggable 아님, `allowBackup=false`, 대화면 property 있음, 앱 이름 KeepEat, JS 번들에 demo 주소 0건 |
@@ -55,9 +55,9 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 | OCR | 12MP 사진이 900KiB 예산 안으로 재인코딩되어 인식까지 성공. 크롭 좌표 수정 후 창 밖 품목이 섞이지 않음 |
 | 대화면 | Android 16 2560x1600 가로에서 세로 레터박스로 뜨고 시트·키보드 정상 |
 | 가입·비밀번호 찾기·탈퇴·오프라인 재시도 | 통과 |
-| wave 3 재확인(wave 3 demo APK, 두 에뮬레이터) | M-2·M-3·M-4·L-1·L-2·L-5·B2 통과, L-3 토스트는 글꼴 1.0·1.8(412dp) 통과·2.0 실패. manifest(`PreviewActivity` 0건, `CropImageActivity` `exported=false`) 통과, Maestro 6/6 ×2. 이 APK 는 `0d3d7ca` 의 마지막 두 변경(토스트 글꼴 1.3 상한, 인증 화면 하단 inset)보다 앞선 빌드라, 두 변경을 넣은 `b7fee82` 빌드로 같은 날 다시 확인해 통과했다(토스트 412dp·2.0 과 360dp·1.8 두 줄 모두 표시, 360dp·1.3·3버튼 로그인 'Google로 계속하기'가 바 위 48dp). 그 확인에서 나온 로그인 하단 링크 줄 넘침(360dp·2.0)은 `20b94d8` 에서 고쳤고 기기 재확인 전 |
+| wave 3 재확인(wave 3 demo APK, 두 에뮬레이터) | M-2·M-3·M-4·L-1·L-2·L-5·B2 통과, L-3 토스트는 글꼴 1.0·1.8(412dp) 통과·2.0 실패. manifest(`PreviewActivity` 0건, `CropImageActivity` `exported=false`) 통과, Maestro 6/6 ×2. 이 APK 는 `432603c` 의 마지막 두 변경(토스트 글꼴 1.3 상한, 인증 화면 하단 inset)보다 앞선 빌드라, 두 변경을 넣은 `84df26a` 빌드로 같은 날 다시 확인해 통과했다(토스트 412dp·2.0 과 360dp·1.8 두 줄 모두 표시, 360dp·1.3·3버튼 로그인 'Google로 계속하기'가 바 위 48dp). 그 확인에서 나온 로그인 하단 링크 줄 넘침(360dp·2.0)은 `34ed1b3` 에서 고쳤고 기기 재확인 전 |
 
-**확인하지 못한 것**: EAS 클라우드 빌드(한 번도 돌리지 않음), 실제 OS 푸시 수신(로컬 백엔드는 FCM 발송 없음), Google 로그인(로컬 redirect 미등록), 실기기(edge-to-edge 제스처·3버튼, 하드웨어 키보드 없는 키보드 동작), `0d3d7ca` 의 토스트 상한·인증 화면 하단 inset, iOS 전부. 남은 확인은 8.4.
+**확인하지 못한 것**: EAS 클라우드 빌드(한 번도 돌리지 않음), 실제 OS 푸시 수신(로컬 백엔드는 FCM 발송 없음), Google 로그인(로컬 redirect 미등록), 실기기(edge-to-edge 제스처·3버튼, 하드웨어 키보드 없는 키보드 동작), `432603c` 의 토스트 상한·인증 화면 하단 inset, iOS 전부. 남은 확인은 8.4.
 
 ### 0.3 제출을 막는 것
 
@@ -72,7 +72,7 @@ KeepEat 1.0 을 **Google Play 에만** 처음 출시할 때 해야 할 일을 **
 | 7 | 운영 Google 로그인 설정(redirect, 동의 화면 게시 상태) | [백엔드] | 요청 P0-10 |
 | 8 | 공용 레시피(UGC) 방향, Gemini 결제 등급, 타겟 연령이 정해지지 않아 Data safety·콘텐츠 등급·타겟 연령 답을 확정할 수 없다 | [사용자] + [백엔드] | 1절, 요청 P0-6·P0-9 |
 | 9 | Play 계정의 기기 인증·전화번호 인증, 계정 유형 확인 | [사용자] | 2절 |
-| 10 | (완화됨) OCR 업로드 1MiB 한도: 앱이 900KiB 예산으로 우회(`aab840b`). 서버 한도 상향은 여전히 요청 | [백엔드] | 요청 P0-7 |
+| 10 | (완화됨) OCR 업로드 1MiB 한도: 앱이 900KiB 예산으로 우회(`9f083eb`). 서버 한도 상향은 여전히 요청 | [백엔드] | 요청 P0-7 |
 
 ### 0.4 핵심 경로와 일정
 
@@ -237,7 +237,7 @@ AI 추천을 저장하면 작성자 없는 공용 레시피가 생겨 로그인�
 
 순서가 중요합니다: **미리 보기 → Firebase 에서 `google-services.json` 받기 → 실제 치환**. 치환 스크립트의 `--write` 는 `google-services.json` 에 새 패키지와 `.demo` client 가 둘 다 있어야 실행됩니다.
 
-도구는 `scripts/set-app-identifier.mjs`(`b7fee82`)입니다. 옵션은 `node scripts/set-app-identifier.mjs --help` 로 확인합니다. 스크립트 머리 주석 기준으로 하는 일과 하지 않는 일:
+도구는 `scripts/set-app-identifier.mjs`(`84df26a`)입니다. 옵션은 `node scripts/set-app-identifier.mjs --help` 로 확인합니다. 스크립트 머리 주석 기준으로 하는 일과 하지 않는 일:
 
 - 한다: 값 검증(applicationId 규칙, Java·Kotlin 예약어, 예약 네임스페이스, 길이), `app.json` 에서 옛 값을 읽어 Git 이 추적하는 텍스트 파일의 정확히 같은 값만 교체(`app.json`, `e2e/maestro` 의 `appId`, README, `.env.example`, 현재 상태를 설명하는 문서), 쓰기 뒤 재확인.
 - 하지 않는다: scheme 변경, `google-services.json` 수정, 기록 문서(`docs/decisions`, 감사 기록, 이름에 날짜가 붙은 문서, 백엔드 패치) 수정. 옛 값을 일부러 가리키는 문장이 섞인 문서(체크리스트, 이 런북)와 `git grep` 검색 명령 줄은 **줄만 보여 주고 사람이 고친다**. 로컬 `android/`, EAS·Firebase·Play 콘솔도 건드리지 않는다.
@@ -552,7 +552,7 @@ Play 는 테스트 트랙에 올린 빌드를 Google 의 실제 기기에서 자
   - [ ] [백엔드] 내 레시피 3개 이상(테스트 문자열 이름 아님), 알림함에 알림 몇 건.
   - [ ] [백엔드] AI 추천 1일 1회 예외 수단(계정 플래그, 또는 심사 기간에 그 계정의 당일 `recipe_generation_usage` 행을 지우는 절차)과 담당자.
   - [ ] [사용자] 해외에서 로그인되는지(국가 차단 없음). 제출 직전에 이 계정으로 자동화 테스트를 돌리지 않는다(로그인 15분 10회 제한).
-  - [ ] [사용자] 안내문의 AI 한도 문장이 앱 문구와 같다: `aab840b` 이후 앱은 서버 문구 대신 "오늘의 AI 레시피 추천을 이미 사용했어요. 한국 시간 자정이 지나면 다시 받을 수 있어요"를 보인다(`utils/recipeGenerationRequest.ts:28`). 등록정보 문서 8.1 의 한·영 안내문도 이 문구와 같다(2026-10-24 대조 확인). 앱 문구가 바뀌면 둘 다 고친다.
+  - [ ] [사용자] 안내문의 AI 한도 문장이 앱 문구와 같다: `9f083eb` 이후 앱은 서버 문구 대신 "오늘의 AI 레시피 추천을 이미 사용했어요. 한국 시간 자정이 지나면 다시 받을 수 있어요"를 보인다(`utils/recipeGenerationRequest.ts:28`). 등록정보 문서 8.1 의 한·영 안내문도 이 문구와 같다(2026-10-24 대조 확인). 앱 문구가 바뀌면 둘 다 고친다.
 - [ ] [사용자] **타겟 연령**: 1.5 의 결정. 등록정보에 아동에게 어필하는 요소가 없다([9867159](https://support.google.com/googleplay/android-developer/answer/9867159)).
 - [ ] [사용자] **콘텐츠 등급(IARC)**: 답안 6절 "콘텐츠 등급 설문 메모". 사용자 콘텐츠 공유 문항은 1.7 결정을 따른다((A)면 아니요). 생성형 AI 문항이 있으면 예. 조리용 주류(맛술 등) 언급 문항은 화면에서 판단(확인 필요). 한국의 앱은 Google Play 등급(3+/7+/12+/16+/19+)이 붙는다([9898843](https://support.google.com/googleplay/android-developer/answer/9898843), [188189](https://support.google.com/googleplay/android-developer/answer/188189)).
 - [ ] [사용자] 사진·동영상 권한, 포그라운드 서비스, 전체 화면 인텐트, 정확한 알람: 해당 없음(5.4 의 권한 목록으로 확인).
@@ -610,18 +610,18 @@ Play Console 이 아니라 운영 OAuth 클라이언트가 있는 **Google Cloud
 
 ### 8.4 wave 3 수정 재확인·실기기 — [QA]
 
-wave 3 수정(`0d3d7ca`, `007af01`)은 에뮬레이터에서만 다시 봤고, 그중 토스트 글꼴 상한과 인증 화면 하단 inset 은 그 뒤에 넣어 기기에서 본 적이 없습니다(0.2, [`prelaunch-qa-checklist.md`](./prelaunch-qa-checklist.md) "wave 3 재확인"). Play 내부 테스트로 설치한 production 빌드로, 가능하면 **Android 15·16 실기기**에서 합니다. 360dp 급 작은 기기가 없으면 에뮬레이터에서 `adb shell wm density 480`(1080px 폭 → 360dp)과 시스템 글꼴 크기로 흉내 냅니다. 운영 서버에서 하므로 신고는 보내지 않고 '취소'로 닫고, 탈퇴는 일회용 계정으로만 합니다.
+wave 3 수정(`432603c`, `5311657`)은 에뮬레이터에서만 다시 봤고, 그중 토스트 글꼴 상한과 인증 화면 하단 inset 은 그 뒤에 넣어 기기에서 본 적이 없습니다(0.2, [`prelaunch-qa-checklist.md`](./prelaunch-qa-checklist.md) "wave 3 재확인"). Play 내부 테스트로 설치한 production 빌드로, 가능하면 **Android 15·16 실기기**에서 합니다. 360dp 급 작은 기기가 없으면 에뮬레이터에서 `adb shell wm density 480`(1080px 폭 → 360dp)과 시스템 글꼴 크기로 흉내 냅니다. 운영 서버에서 하므로 신고는 보내지 않고 '취소'로 닫고, 탈퇴는 일회용 계정으로만 합니다.
 
 - [ ] [QA] **M-2**: 3버튼 내비게이션에서 내 레시피에 있는 레시피 상세의 '요리 완료로 기록하기'가 바 위에 다 보인다(글꼴 1.0·1.3·2.0). 맨 아래까지 스크롤하면 '이 레시피 신고하기'도 바 위다. 내 레시피에 없는 레시피의 '내 레시피에 추가'도 같다. 제스처 내비게이션에서는 핸들과 겹치지 않는다.
 - [ ] [QA] **M-3**: 로그인, 가입 1단계, 가입 2단계(오류 문구가 보이는 상태 포함), 비밀번호 찾기 3단계, 비밀번호 변경에서 키보드를 열었다 닫으면 화면 아래에 빈 띠가 없다. 포커스한 입력칸과 주 버튼이 키보드 위에 보인다. **하드웨어 키보드가 없는 실기기**에서 꼭 본다(에뮬레이터는 하드웨어 키보드가 켜져 있었다).
-- [ ] [QA] **인증 화면 하단 inset(`0d3d7ca`, 기기 첫 확인)**: 360dp·글꼴 1.3·3버튼 내비게이션에서 로그인 화면을 끝까지 스크롤하면 'Google로 계속하기' 버튼과 그 아래 고지가 바 위에 다 보인다. 가입·비밀번호 찾기·비밀번호 변경의 마지막 버튼도 같다.
+- [ ] [QA] **인증 화면 하단 inset(`432603c`, 기기 첫 확인)**: 360dp·글꼴 1.3·3버튼 내비게이션에서 로그인 화면을 끝까지 스크롤하면 'Google로 계속하기' 버튼과 그 아래 고지가 바 위에 다 보인다. 가입·비밀번호 찾기·비밀번호 변경의 마지막 버튼도 같다.
 - [ ] [QA] **M-4**: 글꼴 2.0 에서 하단 탭 '마이' 라벨과 활성 배경이 화면 안에 있다(360dp 는 오른쪽 여백이 약 4dp 로 빠듯한 것이 정상).
 - [ ] [QA] **L-5**: 글꼴 2.0 에서 재료 상세와 등록 확인 카드의 소비기한 칩('약 N개월')이 한 줄이다. 좁은 화면에서는 글자가 조금 줄어드는 것이 정상이다.
 - [ ] [QA] **L-1**: 비밀번호 변경과 회원 탈퇴 모달에 틀린 현재 비밀번호를 넣으면 '현재 비밀번호가 일치하지 않아요'가 입력칸 아래에 보인다(일회용 계정으로 하고, 탈퇴 모달은 '취소'로 닫는다).
 - [ ] [QA] **L-2**: 가입 인증번호를 틀리게 넣거나 5분 뒤에 넣으면 '다시 확인' 없이 '인증번호 재전송'만 보인다. 비행기 모드에서 6자리를 넣으면 네트워크 안내와 '다시 확인'이 보이고, 네트워크를 켜고 누르면 서버 판정 뒤 사라진다.
 - [ ] [QA] **L-3(토스트 글꼴 상한은 기기 첫 확인)**: 비밀번호 재설정 성공 뒤 로그인 화면 토스트가 '비밀번호를 변경했어요' / '새 비밀번호로 로그인하세요' 두 줄이고, 글꼴 2.0(412dp 급)과 1.8(360dp 급)에서도 둘째 줄이 '…'로 잘리지 않는다.
 - [ ] [QA] **B2**: 신고 시트에서 키보드를 연 채로 '자세한 내용 (선택)' 줄 오른쪽의 글자 수 카운터가 보이고 500/500 에서 멈춘다. 보내지 않고 '취소'.
-- [ ] [QA] **`007af01`**: App bundle explorer 또는 `bundletool dump manifest --bundle=<파일>.aab` 로 본 첫 EAS AAB 의 manifest 에 `androidx.compose.ui.tooling.PreviewActivity` 가 없고, `com.canhub.cropper.CropImageActivity` 는 `exported="false"` 다. 갤러리·카메라 → 앱 자르기 화면 → 인식 흐름은 그대로다.
+- [ ] [QA] **`5311657`**: App bundle explorer 또는 `bundletool dump manifest --bundle=<파일>.aab` 로 본 첫 EAS AAB 의 manifest 에 `androidx.compose.ui.tooling.PreviewActivity` 가 없고, `com.canhub.cropper.CropImageActivity` 는 `exported="false"` 다. 갤러리·카메라 → 앱 자르기 화면 → 인식 흐름은 그대로다.
 - [ ] [QA] **실기기 edge-to-edge**: Android 15·16 실기기에서 제스처 내비게이션과 3버튼 내비게이션 각각으로 냉장고 홈·추가 메뉴 시트·필터 시트·레시피 상세·요리 모드·마이·알림함·토스트를 보고, 탭 바·하단 버튼·시트·헤더가 상태 표시줄·내비게이션 바와 겹치지 않는다. 뒤로 제스처가 시트·모달부터 닫는다.
 - [ ] [QA] **영어 안내문만 보고 심사 경로 따라가기**: 등록정보 문서 8.1 의 영어 앱 액세스 안내만 보고(한국어를 모르는 사람이 하면 가장 좋다) 심사용 계정으로 로그인 → 냉장고 → + 버튼(사진·수동 입력 진입까지) → 레시피 탭 → 내 레시피 → 레시피 상세 → 요리 모드 → 알림함 → 마이 → '회원 탈퇴' 모달을 여는 데까지('취소'로 닫는다) 막힘 없이 간다. 안내문의 한국어 라벨이 화면 글자와 같다. AI 추천은 심사용 계정의 하루 1회를 쓰므로 제출 직전에는 누르지 않고 버튼 위치만 본다. 실제 탈퇴는 일회용 계정으로 한다.
 
@@ -661,13 +661,13 @@ wave 3 수정(`0d3d7ca`, `007af01`)은 에뮬레이터에서만 다시 봤고, �
 | --- | --- | --- | --- |
 | M-1 | 앱을 켠 채로 시스템 글꼴 크기를 바꾸면 글자가 잘리고 D-day 숫자가 틀리게 보인다(예: D-21 → "D-2") | 중간. 글꼴을 바꾸고 돌아온 사용자. 앱을 완전히 종료 후 다시 열면 정상 | 1.3 배율로 두 번 재현. 레이아웃이 다시 측정되지 않는 것으로 보인다(RN 0.81 텍스트 측정 캐시 의심, 확인 필요). 관련 위치 `app/(tabs)/index.tsx`(D-day 배지), `components/AppSearchChipsHeader.tsx`, 탭 라벨 |
 | L-4 | Android 16 사진 선택기에서 사진을 누른 뒤 "완료"를 한 번 더 눌러야 자르기 화면으로 간다 | 낮음 | 앱은 이미 `allowsMultipleSelection: false`(`app/(tabs)/_layout.tsx`). 라이브러리·OS 동작으로 보인다(확인 필요) |
-| L-6 | demo 빌드에서 로그아웃이 3~5초 걸린다 | 낮음 | 푸시 토큰 조회를 최대 5초 기다린다(`services/pushNotifications.ts` `LOGOUT_TOKEN_LOOKUP_TIMEOUT_MS`). `google-services.json` 에는 `.demo` client 가 이미 있다(`f3d9ef0`). 원인 확인 필요 — QA 에뮬레이터에 외부 DNS 가 없어 Expo push token 조회가 5초 시간 초과로 끝난 것으로 보인다. 네트워크가 되는 기기와 production 빌드(내부 테스트)에서 다시 잰다(8.3) |
-| — | production 에 expo-dev-client 잔여물이 들어간다: ML Kit 바코드 `.so`·모델(arm64 약 2.7 MB), `MlKitInitProvider`, Compose·Apollo·Koin 클래스(dex 클래스의 약 31%) | 크기·Data safety | 앱 코드는 ML Kit 을 부르지 않는다. Expo SDK 54 에는 production 만 빼는 공식 방법이 없다(환경 문서 "production 빌드의 expo-dev-client"). ML Kit 의 외부 전송 여부는 확인 필요(답안 C5). 권한 없이 exported 인 `PreviewActivity`·`CropImageActivity` 는 `007af01` 에서 plugin 으로 정리했고 wave 3 demo APK 의 manifest(aapt2)로 확인했다. 첫 EAS AAB 에서 다시 본다(8.4) |
+| L-6 | demo 빌드에서 로그아웃이 3~5초 걸린다 | 낮음 | 푸시 토큰 조회를 최대 5초 기다린다(`services/pushNotifications.ts` `LOGOUT_TOKEN_LOOKUP_TIMEOUT_MS`). `google-services.json` 에는 `.demo` client 가 이미 있다(`021bc93`). 원인 확인 필요 — QA 에뮬레이터에 외부 DNS 가 없어 Expo push token 조회가 5초 시간 초과로 끝난 것으로 보인다. 네트워크가 되는 기기와 production 빌드(내부 테스트)에서 다시 잰다(8.3) |
+| — | production 에 expo-dev-client 잔여물이 들어간다: ML Kit 바코드 `.so`·모델(arm64 약 2.7 MB), `MlKitInitProvider`, Compose·Apollo·Koin 클래스(dex 클래스의 약 31%) | 크기·Data safety | 앱 코드는 ML Kit 을 부르지 않는다. Expo SDK 54 에는 production 만 빼는 공식 방법이 없다(환경 문서 "production 빌드의 expo-dev-client"). ML Kit 의 외부 전송 여부는 확인 필요(답안 C5). 권한 없이 exported 인 `PreviewActivity`·`CropImageActivity` 는 `5311657` 에서 plugin 으로 정리했고 wave 3 demo APK 의 manifest(aapt2)로 확인했다. 첫 EAS AAB 에서 다시 본다(8.4) |
 | — | OCR 인식 품질: 합성 영수증 5품목 중 2개만 정확(당근 → "고구마" 오매칭, 팽이버섯 → "베이비버섯", 플레인 요거트 → "그레인 요구르트"는 마스터 미매칭) | 중간. 사용자는 등록 전 확인 카드에서 고칠 수 있다 | 서버·모델 쪽 품질이라 앱에서 고칠 수 없다. 실제 영수증 표본은 확인 필요. 서버 동의어 요청은 09-25 요청서(요청 P2-9) |
 | BE-RCP-11 | 레시피 상세에서 **소비기한이 지난 재료도 "있는 재료"로** 표시된다(만료된 대파 D+1) | 낮음~중간. 실제로는 쓸 수 없는 재료를 보유로 안내 | 서버 `isOwned` 와 by-recipe 조회가 소비기한을 보지 않는다(`prelaunch-open-items.md` BE-RCP-11). AI 추천 입력은 만료 재료를 뺀다(`backend-code-facts-2026-10-24.md` 2절). 의도인지 제품·백엔드 결정 필요 |
 
 - 위 표의 M-1·L-4·L-6·dev-client 잔여물·OCR 품질은 `prelaunch-open-items.md` B-7 에도 같은 내용으로 있다.
-- wave 2 QA 의 다른 발견(M-2 3버튼 내비게이션에서 레시피 상세 하단 "요리 완료로 기록하기"가 내비게이션 바에 가림, M-3 키보드를 닫은 뒤 로그인·가입 화면 아래에 빈 띠, M-4 글꼴 2.0 에서 "마이" 탭 잘림, L-1 비밀번호 변경·탈퇴의 틀린 비밀번호 문구, L-2 만료된 인증번호의 "다시 확인" 버튼, L-3 비밀번호 찾기 토스트 줄바꿈, L-5 글꼴 2.0 소비기한 카드 줄바꿈, 신고 시트에서 키보드가 열리면 글자 수 카운터가 가림)은 `0d3d7ca` 에서 고쳤고, wave 3 demo APK 로 에뮬레이터에서 다시 확인했다(`prelaunch-open-items.md` B절 "이번에 닫힌 것"). 그 재확인에서 나온 토스트 글꼴 2.0 잘림과 360dp·1.3·3버튼 로그인의 'Google로 계속하기' 가림도 같은 커밋에서 고쳤지만 기기 재확인 전이다. 남은 확인은 8.4 이고, 재현되면 이 표에 옮긴다.
+- wave 2 QA 의 다른 발견(M-2 3버튼 내비게이션에서 레시피 상세 하단 "요리 완료로 기록하기"가 내비게이션 바에 가림, M-3 키보드를 닫은 뒤 로그인·가입 화면 아래에 빈 띠, M-4 글꼴 2.0 에서 "마이" 탭 잘림, L-1 비밀번호 변경·탈퇴의 틀린 비밀번호 문구, L-2 만료된 인증번호의 "다시 확인" 버튼, L-3 비밀번호 찾기 토스트 줄바꿈, L-5 글꼴 2.0 소비기한 카드 줄바꿈, 신고 시트에서 키보드가 열리면 글자 수 카운터가 가림)은 `432603c` 에서 고쳤고, wave 3 demo APK 로 에뮬레이터에서 다시 확인했다(`prelaunch-open-items.md` B절 "이번에 닫힌 것"). 그 재확인에서 나온 토스트 글꼴 2.0 잘림과 360dp·1.3·3버튼 로그인의 'Google로 계속하기' 가림도 같은 커밋에서 고쳤지만 기기 재확인 전이다. 남은 확인은 8.4 이고, 재현되면 이 표에 옮긴다.
 - wave 3 재확인에서 본 외관 문제(소비기한 칩이 줄어들면 한 줄의 세 값 크기가 달라짐, 가입 2단계에서 키보드가 열려 있으면 포커스 칸 아래 오류 줄이 가려짐)와 Android 16 에서 주입한 뒤로 키 이벤트가 모달까지 닫는 테스트 도구 문제는 `prelaunch-qa-checklist.md` "wave 3 재확인"의 표와 관찰에 있다. 1.0 에서 고치지 않는다.
 - iOS 에만 해당하는 한계(B-1 토스트, B-8 iOS 미검증)는 1.0 범위 밖이다.
 

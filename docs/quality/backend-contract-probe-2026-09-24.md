@@ -315,7 +315,7 @@
 | 질문 | 소비기한이 구매일보다 앞서는 입력, 미래 구매일을 서버가 허용하는가 |
 | 요청 | POST `purchaseDate` 2027-09-24(내년) / `expiryDate` 2026-09-23 < `purchaseDate` 2026-09-24; PATCH `expiryDate` 2020-01-01 |
 | 관찰 | 미래 구매일 → 201, `daysLeft` 372. 소비기한이 구매일보다 앞 → 201, `daysLeft` -1. PATCH 로 과거 소비기한 → 200, `daysLeft` -2458. 모두 허용 |
-| 결론 | 서버는 날짜 관계를 검증하지 않는다. 상한·순서 검증은 전적으로 프론트 몫이다. 등록 플로우의 구매일 상한(`app/add-confirm.tsx` `maximumDate={new Date()}` + 빠른 이동 결과 자르기)은 커밋 e1ccffd 로 이미 반영돼 있다(`docs/product/ingredient.md`·`docs/flows/ingredient-registration.md` 의 TODO 는 stale). `expiryDate >= purchaseDate` 검증은 등록·상세 어디에도 없다(`utils/ingredientEntryRules.ts` `getIngredientDraftFieldErrors` 는 날짜 관계를 보지 않는다) |
+| 결론 | 서버는 날짜 관계를 검증하지 않는다. 상한·순서 검증은 전적으로 프론트 몫이다. 등록 플로우의 구매일 상한(`app/add-confirm.tsx` `maximumDate={new Date()}` + 빠른 이동 결과 자르기)은 커밋 2fd70fa 로 이미 반영돼 있다(`docs/product/ingredient.md`·`docs/flows/ingredient-registration.md` 의 TODO 는 stale). `expiryDate >= purchaseDate` 검증은 등록·상세 어디에도 없다(`utils/ingredientEntryRules.ts` `getIngredientDraftFieldErrors` 는 날짜 관계를 보지 않는다) |
 | 프론트 영향 | `app/add-confirm.tsx`·`app/detail.tsx`: `expiryDate >= purchaseDate` 검증 후 전송(규칙은 `utils/ingredientEntryRules.ts` 에 추가해 두 화면이 공유). 구매일 상한은 이미 반영됨 — 문서 TODO 만 정리 |
 | 상태 | answered |
 
@@ -397,7 +397,7 @@
 | P1 | `components/IngredientEditCard.tsx`(이름·별명), `components/IngredientPickerSheet.tsx`(직접 추가 검색어), `app/detail.tsx`(별명) | `TextInput` 에 `maxLength={100}` | 100자 초과는 등록 400, 수정은 409 `DATA_CONFLICT` "이미 처리되었거나 충돌하는 요청입니다." 로 실패해 사용자가 원인을 알 수 없다. 길이 상한을 걸면 409 해석 문제도 사라진다 | BE-ING-2 |
 | P1 | `services/recipes.ts` `GeneratedRecipeDto.calories`, `context/RecipeRecommendationContext.tsx` `mapGeneratedRecipes` | `calories` 를 `number` 로 고치고 매핑에서 `kcal: String(dto.calories)`(도메인 `Recipe.kcal` 은 string). "확인 필요: isOwned" 주석을 "`/result` 에는 `isOwned` 없음"으로 갱신 | 타입이 실제와 달라 문자열 메서드를 부르는 순간 런타임 오류가 된다. 목록·상세·`/result`·저장 요청 모두 number | BE-RCP-2, BE-RCP-9 |
 | P2 | `components/CapacityInput.tsx` (+ `utils/ingredientEntryRules.ts`) | 수량 상한(예: 정수부 6자리) 프론트 검증. 0 이하 차단은 이미 있다 | 서버는 `1e9`·`99999999999999`·음수를 그대로 저장한다 | BE-ING-2 |
-| P2 | `utils/ingredientEntryRules.ts` → `app/add-confirm.tsx`, `app/detail.tsx` | `expiryDate >= purchaseDate` 검증 규칙을 공용 규칙에 추가해 두 화면이 전송 전에 막는다. 등록 구매일 상한(`maximumDate`)은 e1ccffd 로 이미 반영 — `docs/product/ingredient.md`·`docs/flows/ingredient-registration.md` 의 TODO 정리 | 서버는 날짜 관계를 검증하지 않아 `daysLeft` 음수 행이 그대로 생긴다 | BE-ING-5 |
+| P2 | `utils/ingredientEntryRules.ts` → `app/add-confirm.tsx`, `app/detail.tsx` | `expiryDate >= purchaseDate` 검증 규칙을 공용 규칙에 추가해 두 화면이 전송 전에 막는다. 등록 구매일 상한(`maximumDate`)은 2fd70fa 로 이미 반영 — `docs/product/ingredient.md`·`docs/flows/ingredient-registration.md` 의 TODO 정리 | 서버는 날짜 관계를 검증하지 않아 `daysLeft` 음수 행이 그대로 생긴다 | BE-ING-5 |
 | P2 | `app/recipe-detail.tsx` 부족 재료 추가 시트 | 마스터 변환(`snapshot.byName`)은 이미 있다. 마스터에 없는 이름은 커스텀으로 등록돼 보유로 잡히지 않으므로 시트에 "목록에 없는 재료라 직접 추가돼요. 레시피 보유 재료로는 표시되지 않아요" 안내. 응답 없는 실패 뒤 재시도 전 `refreshOwnedIngredients()` 로 이미 등록됐는지 확인 | by-recipe 매칭은 마스터 id 기준이고 커스텀은 이름이 같아도 미매칭. 중복 등록은 허용되고 멱등 키가 없다 | BE-RCP-6, BE-ING-1 |
 | P2 | `app/add-confirm.tsx` 등록 재시도 | 응답 없는 실패(타임아웃) 뒤 재시도 전 `fetchAllIngredients()` 로 같은 `ingredientId`+`purchaseDate` 행이 이미 생겼는지 확인하는 방안 검토. 응답 있는 실패(400/404)는 원자적이라 그대로 재시도해도 된다 | 일괄 등록은 원자적이지만 타임아웃 뒤 재전송은 중복 행을 만든다. 빈도가 낮아 P2 | BE-ING-1, BE-ING-3 |
 | P2 | `scripts/test/recipe-servings.test.mjs` | 실제 서버 문자열 "1개 (210g)", "1토막 (150g)", "0.25작은술" 을 회귀 케이스로 추가 | 기존 하네스는 소수·분수·괄호를 다루지만 서버 실제 표기는 고정돼 있지 않았다 | BE-RCP-9 |
