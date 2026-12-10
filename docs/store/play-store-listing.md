@@ -152,9 +152,9 @@ KeepEat은 냉장고 속 식재료와 소비기한을 한곳에 정리하고, �
 {{계정 삭제 안내 URL}}
 
 [문의]
-{{문의 이메일}}
+keepeatssu@gmail.com
 ```
-글자 수: **2071** / 4000
+글자 수: **2081** / 4000
 
 작성 메모:
 
@@ -179,9 +179,9 @@ KeepEat 첫 버전이에요.
 · 소비기한 임박 알림
 · 있는 재료로 받는 AI 레시피 추천(하루 1회)
 · 인분 조절, 단계별 요리 모드와 타이머
-불편한 점이나 의견은 {{문의 이메일}}로 보내 주세요.
+불편한 점이나 의견은 keepeatssu@gmail.com으로 보내 주세요.
 ```
-글자 수: **197** / 500
+글자 수: **208** / 500
 
 <!-- copy: en.release-notes limit=500 -->
 ```text
@@ -192,9 +192,9 @@ The first release of KeepEat.
 - Use-by date reminders
 - AI recipe suggestions from what you have (once a day)
 - Serving adjustment, step-by-step cooking mode and timers
-Questions or feedback: {{문의 이메일}}
+Questions or feedback: keepeatssu@gmail.com
 ```
-글자 수: **395** / 500
+글자 수: **405** / 500
 
 ## 5. 카테고리와 태그
 
@@ -223,7 +223,7 @@ Questions or feedback: {{문의 이메일}}
 
 | 항목 | 필수 여부 | 입력값 | 메모 |
 | --- | --- | --- | --- |
-| 이메일 | **필수** | `{{문의 이메일}}` | 스토어에 공개됩니다. 처리방침·약관·계정 삭제 안내와 **같은 주소**여야 하고, 10일 이내 회신(계정 삭제 안내 2절)을 지킬 수 있는 실제 수신함이어야 합니다 |
+| 이메일 | **필수** | `keepeatssu@gmail.com` | 스토어에 공개됩니다. 처리방침·약관·계정 삭제 안내와 **같은 주소**여야 하고, 10일 이내 회신(계정 삭제 안내 2절)을 지킬 수 있는 실제 수신함이어야 합니다 |
 | 웹사이트 | 선택(권장) | `{{웹사이트 URL}}` | 공개한 `docs/legal/site/index.html` 첫 페이지를 쓰면 처리방침·약관·계정 삭제 안내로 바로 연결됩니다 |
 | 전화번호 | 선택 | 비워 두기 권장 | 스토어에 공개됩니다. 상시 응대할 번호가 없으면 넣지 않습니다 |
 | 개인정보처리방침 URL | 필수(앱 콘텐츠) | `{{개인정보처리방침 URL}}` | 등록정보가 아니라 앱 콘텐츠 선언에서 입력. `EXPO_PUBLIC_PRIVACY_POLICY_URL` 과 같은 값 |
@@ -317,9 +317,9 @@ Play 도움말 [Add preview assets](https://support.google.com/googleplay/androi
 [참고]
 · 회원 탈퇴를 실행하면 이 심사용 계정이 삭제돼요. 탈퇴를 시험하려면 새 계정을 만들어 주세요.
 · 앱 화면은 한국어로만 제공돼요.
-· 문의: {{문의 이메일}}
+· 문의: keepeatssu@gmail.com
 ```
-글자 수: **1111** / 4000
+글자 수: **1121** / 4000
 
 <!-- copy: en.app-access.full limit=4000 -->
 ```text
@@ -347,9 +347,9 @@ You don't need 'Google로 계속하기' (Continue with Google).
 
 [Notes]
 - Deleting the account removes this review account. To test deletion, please create a new account.
-- Contact: {{문의 이메일}}
+- Contact: keepeatssu@gmail.com
 ```
-글자 수: **2126** / 4000
+글자 수: **2136** / 4000
 
 ### 8.2 축약본 (입력란 상한이 짧을 때)
 
@@ -453,9 +453,9 @@ Delete your account directly in the app: My tab, then 'Delete account' (회원 �
 {{계정 삭제 안내 URL}}
 
 [Contact]
-{{문의 이메일}}
+keepeatssu@gmail.com
 ```
-글자 수: **3659** / 4000
+글자 수: **3669** / 4000
 
 - "소비기한"은 2023년 표시제 변경 뒤의 용어라 "best before"(품질유지기한)가 아니라 **use-by date** 로 옮겼습니다.
 
