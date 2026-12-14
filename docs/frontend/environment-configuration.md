@@ -221,10 +221,11 @@ production channel에 올리거나 `--environment`를 빠뜨리는 실수를 막
   폴더와 빌드 폴더의 해시가 같았고(`550c886…`), 번들에 `https://dev-api.keep3at.cloud`만 들어갔다.
   Gradle 이 메모리 부족으로 멈추면 `GRADLE_OPTS='-Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"'`를
   붙인다. 로컬 빌드는 EAS 빌드 목록에 남지 않으므로 워크플로는 이 빌드를 찾지 못한다.
-- **확인 필요**: GitHub Actions 와 EAS 클라우드 빌드가 같은 해시를 내는지는 첫 실행에서 본다. 설치한
-  Demo 앱의 "빌드 7자"와 워크플로 로그의 해시 앞 7자를 비교한다. EAS `preview`에
-  `GOOGLE_SERVICES_JSON` 파일 변수를 넣을 때는 저장소의 `google-services.json`과 내용이 같아야
-  한다(해시는 경로가 아니라 내용으로 계산된다).
+- 해시 일치 확인(2026-12-14): `dev` 첫 실행에서 GitHub Actions 가 계산한 해시, EAS 빌드에 기록된 해시,
+  설치한 Demo 앱의 "빌드 7자"가 모두 같았다(`9e2227d`). 개발자 컴퓨터의 해시가 다르게 나오면 미커밋
+  변경(`.easignore`, `eas.json` 등)이 있는지 본다. OTA update 경로는 아직 실행된 적이 없다. EAS
+  `preview`에 `GOOGLE_SERVICES_JSON` 파일 변수를 넣을 때는 저장소의 `google-services.json`과 내용이
+  같아야 한다(해시는 경로가 아니라 내용으로 계산된다).
 - `eas-cli`는 `28.3.1`로 고정한다(`scripts/ota-update.mjs`, 워크플로 `EAS_CLI`). `EXPO_TOKEN`은 EAS 를
   부르는 단계에만 준다.
 - 문서만 바뀐 push(`docs/**`, `*.md`)는 워크플로를 돌리지 않는다.
