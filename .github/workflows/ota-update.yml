@@ -54,6 +54,8 @@ env:
   EXPO_NO_TELEMETRY: "1"
   # scripts/ota-update.mjs 의 EAS_CLI_VERSION 과 같은 값으로 둔다.
   EAS_CLI: eas-cli@28.3.1
+  # 실행 요약에 적는 설치 주소의 앞부분.
+  BUILDS_URL: https://expo.dev/accounts/dltjsdyd63/projects/keepeat_front/builds
 
 jobs:
   release:
@@ -114,28 +116,62 @@ jobs:
             state=none
           fi
           echo "state=$state" >> "$GITHUB_OUTPUT"
+          # 실행 요약에 적을 설치 주소용. 끝난 빌드를 먼저 고르고, 없으면 진행 중인 빌드를 고른다.
+          build_id=""
+          for status in finished in-progress in-queue new; do
+            build_id="$(npx --yes "$EAS_CLI" build:list --platform android \
+              --build-profile "$BUILD_PROFILE" --fingerprint-hash "$FINGERPRINT" \
+              --status "$status" --limit 1 --json --non-interactive | jq -r '.[0].id // empty')"
+            if [ -n "$build_id" ]; then
+              echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
+              echo "build_ready=$([ "$status" = finished ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
           echo "build state: $state (finished=$finished in-progress=$in_progress in-queue=$in_queue new=$created errored=$errored)"
 
       - name: Publish OTA update
         if: steps.build.outputs.state == 'exists'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILD_ID: ${{ steps.build.outputs.build_id }}
+          BUILD_READY: ${{ steps.build.outputs.build_ready }}
         run: |
           message="$(git log -1 --pretty=%s)"
           npm run "update:${TARGET}" -- --platform android --message "$message" --non-interactive
-          echo "### OTA update 를 내보냈습니다 (${TARGET})" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### OTA update 를 내보냈습니다 (${TARGET})"
+            if [ "$TARGET" = demo ] && [ -n "$BUILD_ID" ]; then
+              echo ""
+              echo "**기존 설치 주소입니다.** 설치 파일은 바뀌지 않았습니다. 이미 설치한 앱은 다시 설치하지 않습니다."
+              echo ""
+              echo "${BUILDS_URL}/${BUILD_ID}"
+              if [ "$BUILD_READY" != true ]; then
+                echo ""
+                echo "이 빌드는 아직 만들어지는 중입니다. 끝난 뒤 설치할 수 있습니다."
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Start a new Demo build
         if: steps.build.outputs.state == 'none' && env.TARGET == 'demo'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          npx --yes "$EAS_CLI" build --profile "$BUILD_PROFILE" --platform android \
-            --non-interactive --no-wait
+          # 빌드 id 를 읽지 못해도 빌드는 시작된 것이므로 실패로 처리하지 않는다.
+          build_id="$(npx --yes "$EAS_CLI" build --profile "$BUILD_PROFILE" --platform android \
+            --non-interactive --no-wait --json | jq -r '.[0].id // empty' || true)"
           echo "::warning::네이티브가 바뀌어 새 Demo 빌드를 시작했습니다. OTA 는 내보내지 않았습니다."
           {
             echo "### 네이티브가 바뀌어 새 Demo 빌드를 시작했습니다"
-            echo "빌드가 끝나면 expo.dev 빌드 페이지의 링크로 앱을 다시 설치합니다."
+            echo ""
+            echo "**새 설치 주소입니다.** 이전 주소로 설치한 앱은 이후 변경을 받지 못합니다. 빌드가 끝난 뒤 이 주소로 다시 설치합니다."
+            echo ""
+            if [ -n "$build_id" ]; then
+              echo "${BUILDS_URL}/${build_id}"
+            else
+              echo "${BUILDS_URL} (목록 맨 위가 새 빌드)"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Demo build failed earlier
