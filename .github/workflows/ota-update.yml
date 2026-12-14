@@ -9,6 +9,8 @@ name: ota-update
 #
 # main 은 실제 사용자에게 나가므로 자동으로 내보내지 않는다. Actions → ota-update →
 # Run workflow 에서 브랜치 main 을 골라 실행한다. dev 도 같은 방법으로 다시 내보낼 수 있다.
+# 수동 실행 버튼은 이 파일이 기본 브랜치(main)에 들어간 뒤에 보인다.
+# 새 커밋 없이 브랜치만 만든 push 는 변경 파일이 없어 이 워크플로를 시작하지 않는다.
 #
 # 가르는 방법(Expo fingerprint):
 #   1. 이 커밋의 네이티브 해시를 계산한다. runtimeVersion 도 같은 해시다(app.config.ts).
