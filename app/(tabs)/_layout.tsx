@@ -34,7 +34,7 @@ const TAB_CONFIG = {
   explore: {
     icon: "book-outline" as const,
     activeIcon: "book" as const,
-    label: "레시피",
+    label: "탐색",
   },
   recipe: {
     icon: "receipt-outline" as const,
