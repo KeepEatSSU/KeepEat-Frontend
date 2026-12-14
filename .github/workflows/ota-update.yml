@@ -1,0 +1,149 @@
+name: ota-update
+
+# 앱 변경을 내보내는 유일한 경로다. 네이티브가 바뀌었는지에 따라 OTA 와 새 빌드를 가른다.
+# `npm run update:*`는 GitHub Actions 밖이나 다른 브랜치에서 거부한다(scripts/ota-update.mjs).
+#
+#   dev  → Demo 앱(profile demo, channel demo, EAS preview Environment). push 마다 자동.
+#   main → Production 앱(profile production, channel production, EAS production Environment).
+#          수동 실행만.
+#
+# main 은 실제 사용자에게 나가므로 자동으로 내보내지 않는다. Actions → ota-update →
+# Run workflow 에서 브랜치 main 을 골라 실행한다. dev 도 같은 방법으로 다시 내보낼 수 있다.
+#
+# 가르는 방법(Expo fingerprint):
+#   1. 이 커밋의 네이티브 해시를 계산한다. runtimeVersion 도 같은 해시다(app.config.ts).
+#   2. 그 해시로 만든 빌드가 EAS 에 있는지 본다.
+#      - 끝났거나 진행 중인 빌드가 있다 → OTA update 를 내보낸다. 진행 중이어도 내보내는 것은
+#        빌드가 끝나 설치된 앱이 그 사이의 JS 변경까지 받게 하려는 것이다.
+#      - 없다 = 네이티브가 바뀌었다 → OTA 는 내보내지 않는다.
+#          dev : 새 Demo 빌드를 시작한다(기다리지 않는다). 같은 해시의 빌드가 이미 실패했으면
+#                다시 시작하지 않고 실패한다 — push 마다 빌드 한도를 쓰지 않게.
+#          main: 실패한다. Production 빌드는 사람이 만들고 제출한다(키스토어, versionCode,
+#                스토어 심사가 걸려 있다 — docs/quality/android-launch-runbook.md).
+#
+# 1.0 은 Android 만 낸다. iOS 를 재개하면 platform 을 늘린다.
+#
+# 필요한 저장소 시크릿: EXPO_TOKEN (expo.dev → Account settings → Access tokens).
+# 서버 주소 등 EXPO_PUBLIC_* 값은 EAS Environment 에서 가져온다.
+
+on:
+  push:
+    branches: [dev]
+    # 문서만 바뀐 push 는 내보낼 것이 없다.
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 같은 브랜치의 실행은 순서대로 하나씩. 진행 중인 것은 취소하지 않는다.
+concurrency:
+  group: ota-update-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # pipefail 을 켠다(파이프 앞쪽 실패를 놓치지 않게).
+    shell: bash
+
+env:
+  EXPO_NO_TELEMETRY: "1"
+  # scripts/ota-update.mjs 의 EAS_CLI_VERSION 과 같은 값으로 둔다.
+  EAS_CLI: eas-cli@28.3.1
+
+jobs:
+  release:
+    # 수동 실행은 어느 브랜치에서나 시작할 수 있으므로 여기서 한 번 거른다.
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TARGET: ${{ github.ref == 'refs/heads/main' && 'prod' || 'demo' }}
+      APP_ENV: ${{ github.ref == 'refs/heads/main' && 'prod' || 'demo' }}
+      BUILD_PROFILE: ${{ github.ref == 'refs/heads/main' && 'production' || 'demo' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # EXPO_TOKEN 은 EAS 를 부르는 단계에만 준다(npm ci 의 설치 스크립트와 verify 에는 주지 않는다).
+      - run: npm ci
+
+      - run: npm run verify
+
+      - name: Compute native fingerprint
+        id: fingerprint
+        run: |
+          hash="$(npx expo-updates fingerprint:generate --platform android | jq -er '.hash')"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "fingerprint: $hash"
+
+      - name: Look for a build with this fingerprint
+        id: build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          FINGERPRINT: ${{ steps.fingerprint.outputs.hash }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::저장소 시크릿 EXPO_TOKEN 이 없습니다."
+            exit 1
+          fi
+          count() {
+            npx --yes "$EAS_CLI" build:list --platform android \
+              --build-profile "$BUILD_PROFILE" --fingerprint-hash "$FINGERPRINT" \
+              --status "$1" --limit 1 --json --non-interactive | jq -e 'length'
+          }
+          # 조회가 실패하면 여기서 멈춘다(빈 값으로 넘어가 빌드를 잘못 시작하지 않게).
+          finished="$(count finished)"
+          in_progress="$(count in-progress)"
+          in_queue="$(count in-queue)"
+          created="$(count new)"
+          errored="$(count errored)"
+          if [ $((finished + in_progress + in_queue + created)) -gt 0 ]; then
+            state=exists
+          elif [ "$errored" -gt 0 ]; then
+            state=errored
+          else
+            state=none
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "build state: $state (finished=$finished in-progress=$in_progress in-queue=$in_queue new=$created errored=$errored)"
+
+      - name: Publish OTA update
+        if: steps.build.outputs.state == 'exists'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          message="$(git log -1 --pretty=%s)"
+          npm run "update:${TARGET}" -- --platform android --message "$message" --non-interactive
+          echo "### OTA update 를 내보냈습니다 (${TARGET})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start a new Demo build
+        if: steps.build.outputs.state == 'none' && env.TARGET == 'demo'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes "$EAS_CLI" build --profile "$BUILD_PROFILE" --platform android \
+            --non-interactive --no-wait
+          echo "::warning::네이티브가 바뀌어 새 Demo 빌드를 시작했습니다. OTA 는 내보내지 않았습니다."
+          {
+            echo "### 네이티브가 바뀌어 새 Demo 빌드를 시작했습니다"
+            echo "빌드가 끝나면 expo.dev 빌드 페이지의 링크로 앱을 다시 설치합니다."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Demo build failed earlier
+        if: steps.build.outputs.state == 'errored' && env.TARGET == 'demo'
+        run: |
+          echo "::error::이 네이티브(fingerprint)의 Demo 빌드가 이미 실패했습니다. 원인을 고친 뒤 expo.dev 에서 다시 빌드하거나 수정 커밋을 올리세요. 자동으로 다시 시작하지 않습니다."
+          exit 1
+
+      - name: Production needs a store build
+        if: steps.build.outputs.state != 'exists' && env.TARGET == 'prod'
+        run: |
+          echo "::error::네이티브가 바뀌었고 이 fingerprint 의 Production 빌드가 없습니다. OTA 로 낼 수 없습니다. 새 빌드를 만들어 스토어에 제출하세요(docs/quality/android-launch-runbook.md)."
+          exit 1

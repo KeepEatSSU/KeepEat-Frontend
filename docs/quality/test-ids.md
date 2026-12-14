@@ -70,6 +70,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `mypage.logout-button` | `app/(tabs)/mypage.tsx` | 로그아웃. 진행 중에는 텍스트 대신 스피너가 보인다(접근성 라벨 "로그아웃") | 사용 |
 
 ### 식재료 등록 · 레시피 · 조리
+| `mypage.app-version` | `app/(tabs)/mypage.tsx` | 설정 카드 "앱 버전" 행. Production 은 버전만. Demo 는 버전 · 빌드(네이티브 해시 앞 7자) · OTA update 시각(적용됐을 때만) | - |
 
 | testID | 위치 | 의미 | Maestro |
 | --- | --- | --- | --- |

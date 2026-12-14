@@ -14,8 +14,8 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test/setup.mjs --test \"scripts/test/**/*.test.mjs\"",
     "test:auth": "npm run test --",
     "verify": "bash ./scripts/verify.sh",
-    "update:demo": "APP_ENV=demo npx eas-cli update --channel demo --environment preview",
-    "update:prod": "APP_ENV=prod npx eas-cli update --channel production --environment production"
+    "update:demo": "node ./scripts/ota-update.mjs demo",
+    "update:prod": "node ./scripts/ota-update.mjs prod"
   },
   "engines": {
     "node": ">=22.18.0"

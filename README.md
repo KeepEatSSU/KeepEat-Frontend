@@ -63,7 +63,7 @@ variant로 생성되며 이름과 scheme, iOS/Android 식별자에 `Demo` 또는
 ```dotenv
 # .env
 EXPO_PUBLIC_API_URL_LOCAL=http://localhost:8080
-EXPO_PUBLIC_API_URL_DEMO=<demo-api-url>
+EXPO_PUBLIC_API_URL_DEMO=https://dev-api.keep3at.cloud
 ```
 
 ```bash
@@ -79,9 +79,9 @@ production API 주소를 같은 이름의 `EXPO_PUBLIC_API_URL`로 등록합니�
 `APP_ENV=demo` 또는 `APP_ENV=prod`를 함께 등록합니다.
 
 ```bash
-eas env:create --name EXPO_PUBLIC_API_URL --value <demo-api-url> --environment preview --visibility plaintext
+eas env:create --name EXPO_PUBLIC_API_URL --value https://dev-api.keep3at.cloud --environment preview --visibility plaintext
 eas env:create --name APP_ENV --value demo --environment preview --visibility plaintext
-eas env:create --name EXPO_PUBLIC_API_URL --value <production-api-url> --environment production --visibility plaintext
+eas env:create --name EXPO_PUBLIC_API_URL --value https://api.keep3at.cloud --environment production --visibility plaintext
 eas env:create --name APP_ENV --value prod --environment production --visibility plaintext
 ```
 
@@ -91,13 +91,12 @@ Build와 Update는 profile/channel에 대응하는 Environment를 함께 사용�
 eas build --profile development
 eas build --profile demo
 eas build --profile production
-
-npm run update:demo -- --message "변경 요약"
-npm run update:prod -- --message "변경 요약"
 ```
 
-`update:demo` / `update:prod` 스크립트는 `APP_ENV`, `--channel`, `--environment` 조합을
-고정합니다. `eas update`를 직접 조합하지 않습니다.
+OTA update(`update:demo` / `update:prod`)는 GitHub Actions(`.github/workflows/ota-update.yml`)에서만
+실행됩니다. `dev`에 push 하면 Demo 앱으로 자동으로 나가고, Production 은 `main`에서 수동
+실행합니다. 로컬에서 `npm run update:*`를 실행하면 거부됩니다. `eas update`를 직접 조합하지
+않습니다.
 
 `app.config.ts`의 빌드 타임 가드 때문에 릴리스 번들(EAS Build, `eas update`,
 `expo export`, 로컬 release 빌드)은 `EXPO_PUBLIC_API_URL`이 없으면 실패합니다. prod는

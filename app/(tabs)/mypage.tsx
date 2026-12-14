@@ -12,7 +12,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
+import * as Updates from "expo-updates";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/Toast";
 import { ConfirmModal } from "@/components/ConfirmModal";
@@ -35,6 +37,7 @@ import {
   isSocialProvider,
 } from "@/utils/authProvider";
 import { LEGAL_URLS } from "@/constants/config";
+import { formatAppVersion } from "@/utils/appVersion";
 import {
   Colors,
   Spacing,
@@ -44,6 +47,17 @@ import {
 } from "@/constants/theme";
 
 const SHOW_DELETE_ACCOUNT = true;
+
+// Production 은 버전만, Demo(local/demo)는 빌드와 OTA update 시각까지 보여 준다.
+// 환경을 알 수 없으면 버전만 보인다. 실행 중에는 바뀌지 않는다(update 는 다음 실행 때 적용).
+const APP_ENVIRONMENT: unknown = Constants.expoConfig?.extra?.appEnvironment;
+const APP_VERSION_LABEL = formatAppVersion({
+  version: Constants.expoConfig?.version,
+  detailed: APP_ENVIRONMENT === "demo" || APP_ENVIRONMENT === "local",
+  runtimeVersion: Updates.runtimeVersion,
+  updateCreatedAt: Updates.createdAt,
+  isEmbeddedLaunch: Updates.isEmbeddedLaunch,
+});
 
 // 미설정(또는 https가 아님)이면 null — 해당 행을 숨긴다.
 const TERMS_URL = LEGAL_URLS.termsOfService;
@@ -486,6 +500,15 @@ export default function MyPageScreen() {
               </Pressable>
             </>
           )}
+
+          {/* 앱 버전 — Demo 에서는 어떤 빌드에 어떤 OTA update 가 올라와 있는지도 보인다. */}
+          <View style={styles.divider} />
+          <View style={styles.menuRow} testID="mypage.app-version">
+            <Text style={styles.menuLabel}>앱 버전</Text>
+            <Text style={styles.versionValue} selectable>
+              {APP_VERSION_LABEL}
+            </Text>
+          </View>
         </View>
 
         {/* 로그아웃 */}
@@ -675,6 +698,13 @@ const styles = StyleSheet.create({
     fontSize: FontSize.bodyMd,
     fontWeight: FontWeight.medium,
     color: Colors.onSurface,
+  },
+  versionValue: {
+    flexShrink: 1,
+    marginLeft: Spacing.md,
+    textAlign: "right",
+    fontSize: FontSize.labelMd,
+    color: Colors.outline,
   },
   logoutBtn: {
     width: "100%",

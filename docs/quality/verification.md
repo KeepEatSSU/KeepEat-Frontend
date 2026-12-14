@@ -20,7 +20,7 @@ npm run verify
 
 `npm run verify`(`scripts/verify.sh`)는 `npm run lint` → `npm run typecheck` → `npm run test` 순서로 실행한다. 앞 단계가 실패하면 즉시 non-zero exit code로 종료한다.
 
-`npm run update:demo`, `npm run update:prod`는 EAS Update 배포 명령이다. 검증 명령이 아니며 승인 없이 실행하지 않는다(`docs/frontend/environment-configuration.md`).
+`npm run update:demo`, `npm run update:prod`는 EAS Update 배포 명령이다. 검증 명령이 아니며 GitHub Actions 의 `dev`/`main` 브랜치에서만 실행된다(로컬에서는 거부, `docs/frontend/environment-configuration.md` "OTA update 실행 위치").
 
 ## 회귀 테스트 하네스
 

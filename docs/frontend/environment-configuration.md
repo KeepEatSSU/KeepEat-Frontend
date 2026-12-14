@@ -5,11 +5,33 @@ KeepEat 프론트엔드는 개발자가 아래 명령만 선택하도록 구성�
 | 명령 | API 값 위치 | 결과 |
 | --- | --- | --- |
 | `npm run start:local` | `.env`의 `EXPO_PUBLIC_API_URL_LOCAL` | Metro + Demo 앱, 로컬 API |
-| `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + Demo 앱, 공용 demo API(2026-10-24 다운 — `docs/quality/backend-requests-2026-10-24.md` P1-1) |
+| `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + Demo 앱, 공용 demo API |
 | `eas build --profile demo` | EAS `preview` Environment의 `EXPO_PUBLIC_API_URL` | 설치 가능한 Demo 앱 |
 | `eas build --profile production` | EAS `production` Environment의 `EXPO_PUBLIC_API_URL` | 실제 Production 앱 |
 | `npm run update:demo` | EAS `preview` Environment | `demo` channel OTA update |
 | `npm run update:prod` | EAS `production` Environment | `production` channel OTA update |
+
+## 서버 주소
+
+도메인은 `keep3at.cloud`다(2026-12-13 전환. 이전 demo 주소는 IP 기반 `nip.io`였다).
+
+| 환경 | 주소 | 넣는 곳 |
+| --- | --- | --- |
+| demo API | `https://dev-api.keep3at.cloud` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO`, EAS `preview`의 `EXPO_PUBLIC_API_URL` |
+| production API | `https://api.keep3at.cloud` | EAS `production`의 `EXPO_PUBLIC_API_URL` |
+| 백오피스 | `https://admin.keep3at.cloud` | 앱에서는 쓰지 않는다 |
+
+- 주소는 번들 시점에 인라인되므로 값을 바꾼 뒤 새 빌드나 OTA update(`npm run update:*`)를
+  해야 설치된 앱에 반영된다.
+- demo API는 배포되어 있다(2026-12-13 확인: `/actuator/health` 200, 인증서 유효, 토큰 없는
+  `/api/users/me`·`/api/v1/user-ingredients`는 401). 예전 demo 주소
+  `www.141.147.155.197.nip.io`는 폐기했다.
+- production API는 DNS만 연결되어 있고 서버 배포 전이라 응답이 없다(2026-12-13). EAS
+  `production` 값은 서버 배포 뒤에 등록한다.
+- Google 로그인: 구글 콘솔 리디렉션 URI에
+  `https://dev-api.keep3at.cloud/login/oauth2/code/google`이 등록되어 있고, demo 서버의 로그인
+  복귀 주소는 `keepeat-demo://oauth2/redirect`다. `/oauth2/authorization/google`이 이
+  redirect_uri로 Google에 302 하는 것까지 확인했다. 앱에서 로그인 완료는 확인 필요.
 
 ## 로컬 Metro 설정
 
@@ -17,7 +39,7 @@ KeepEat 프론트엔드는 개발자가 아래 명령만 선택하도록 구성�
 
 ```dotenv
 EXPO_PUBLIC_API_URL_LOCAL=http://localhost:8080
-EXPO_PUBLIC_API_URL_DEMO=<demo-api-url>
+EXPO_PUBLIC_API_URL_DEMO=https://dev-api.keep3at.cloud
 ```
 
 `scripts/start-variant.mjs`가 명령에 맞는 값을 선택해 앱 코드가 읽는
@@ -55,6 +77,12 @@ iOS 에서 Apple 로그인 버튼을 보려면 `EXPO_PUBLIC_APPLE_SIGN_IN=1`도 
 문단에 적는다. iOS bundle identifier 는 iOS 출시 때 정한다. 앱 이름과 scheme은 변경하지 않는다.
 Demo와 Production은 서로 다른 앱 샌드박스를 사용하므로 한 기기에 동시에 설치할 수 있고
 SecureStore 토큰도 분리된다.
+
+런처에서 두 앱을 구분하도록 Demo(`local`, `demo`)는 아이콘 배경색이 주황 `#C2410C`이다
+(Production 은 `#1A4D2E`, 글리프는 같다). `app.config.ts`가 Android `adaptiveIcon.backgroundColor`와
+`icon`(`assets/images/icon-demo.png`, `icon.png`의 배경만 다시 칠한 1024x1024)을 바꾼다. 스플래시와
+알림 아이콘은 같다. 네이티브 설정이라 새 Demo 빌드에서만 바뀌고 OTA 로는 반영되지 않는다.
+`icon.png`를 바꾸면 `icon-demo.png`도 다시 만든다. 기기에서 본 적은 아직 없다(확인 필요).
 
 ### 앱 식별자 일괄 치환 (`scripts/set-app-identifier.mjs`)
 
@@ -109,8 +137,8 @@ EAS 클라우드 빌드는 Git에서 제외된 `.env`를 읽지 않는다. 원�
 
 | EAS Environment | 필수 값 | 사용 profile/channel |
 | --- | --- | --- |
-| `preview` | `APP_ENV=demo`, `EXPO_PUBLIC_API_URL=<demo-api-url>` | profile `demo`, channel `demo` |
-| `production` | `APP_ENV=prod`, `EXPO_PUBLIC_API_URL=<production-api-url>`, `EXPO_PUBLIC_PRIVACY_POLICY_URL=<https-url>`, `EXPO_PUBLIC_TERMS_URL=<https-url>` | profile `production`, channel `production` |
+| `preview` | `APP_ENV=demo`, `EXPO_PUBLIC_API_URL=https://dev-api.keep3at.cloud` | profile `demo`, channel `demo` |
+| `production` | `APP_ENV=prod`, `EXPO_PUBLIC_API_URL=https://api.keep3at.cloud`, `EXPO_PUBLIC_PRIVACY_POLICY_URL=<https-url>`, `EXPO_PUBLIC_TERMS_URL=<https-url>` | profile `production`, channel `production` |
 
 두 Environment 모두 선택 값 `EXPO_PUBLIC_SUPPORT_EMAIL`(아래 "문의 이메일")도 등록한다.
 빠져도 빌드와 update는 실패하지 않고 신고 시트의 메일 안내만 숨는다.
@@ -126,24 +154,88 @@ Android 앱을 추가하고 재발급한 파일(두 client 포함)을 레포 루
 (`app.config.ts`). 파일이 있어도 `.demo` client 항목이 없으면 Android 빌드가
 `No matching client found for package name` 오류로 실패한다.
 
-EAS Update runtime은 Demo `1.0.0-demo`, Production `1.0.0`처럼 variant별로
-분리해 서로 다른 앱에 update가 적용되지 않게 한다.
+runtimeVersion 은 Expo fingerprint 정책이다(`app.config.ts`, 2026-12-14. 이전에는 Demo
+`1.0.0-demo`, Production `1.0.0` 고정 문자열). 값은 네이티브에 영향을 주는 입력(의존성, app
+config, plugin, `eas.json`, `.easignore` 등)의 해시다. 네이티브가 바뀌면 값이 바뀌어
+옛 바이너리가 맞지 않는 update 를 받지 않고, Demo 와 Production 은 package·이름·아이콘이 달라
+해시도 달라 서로의 update 를 받지 않는다. 현재 값은
+`APP_ENV=demo npx expo-updates fingerprint:generate --platform android`의 `hash`다.
+이 정책으로 만든 빌드는 아직 없다 — 첫 빌드 뒤 확인할 것은 아래 "OTA update 실행 위치".
 
 OTA update는 `eas update`를 직접 조합하지 말고 npm 스크립트를 쓴다. 스크립트가
 `APP_ENV`, `--channel`, `--environment` 세 값을 한 쌍으로 고정하므로 demo 번들을
 production channel에 올리거나 `--environment`를 빠뜨리는 실수를 막는다.
 
-```bash
-npm run update:demo -- --message "변경 요약"
-npm run update:prod -- --message "변경 요약"
-```
-
-| 스크립트 | 고정값 |
-| --- | --- |
-| `update:demo` | `APP_ENV=demo`, `--channel demo`, `--environment preview` |
-| `update:prod` | `APP_ENV=prod`, `--channel production`, `--environment production` |
+| 스크립트 | 고정값 | 허용 브랜치 |
+| --- | --- | --- |
+| `update:demo` | `APP_ENV=demo`, `--channel demo`, `--environment preview` | `dev` |
+| `update:prod` | `APP_ENV=prod`, `--channel production`, `--environment production` | `main` |
 
 추가 인자는 `--` 뒤에 넘긴다. Build와 Update 모두 승인 없이 실행하지 않는다.
+
+### OTA update 실행 위치
+
+`npm run update:*`(`scripts/ota-update.mjs`)는 GitHub Actions 의 허용 브랜치에서만 실행된다.
+개발자 컴퓨터나 다른 브랜치에서는 종료 코드 1 로 거부하고 `eas-cli`를 부르지 않는다
+(`GITHUB_ACTIONS`, `GITHUB_REF_TYPE`, `GITHUB_REF_NAME` 확인. 2026-12-14 도입).
+
+| 브랜치 | 대상 | 실행 |
+| --- | --- | --- |
+| `dev` | Demo 앱 | push 마다 `.github/workflows/ota-update.yml`이 `verify` 뒤 자동 실행 |
+| `main` | Production 앱 | 자동 실행 없음. Actions → `ota-update` → Run workflow 에서 `main`을 골라 수동 실행 |
+
+워크플로는 커밋의 fingerprint 를 계산해 같은 해시의 Android 빌드가 EAS 에 있는지 본다
+(`eas build:list --fingerprint-hash`).
+
+| 같은 해시의 빌드 | 뜻 | `dev` (Demo) | `main` (Production) |
+| --- | --- | --- | --- |
+| 끝났거나 진행 중 | JS 만 바뀜 | OTA update | OTA update |
+| 없다 | 네이티브가 바뀜 | 새 Demo 빌드를 시작만 한다(`--no-wait`). OTA 없음 | 실패한다. 빌드와 제출은 사람이 한다 |
+| 실패한 것만 있다 | 빌드가 깨짐 | 실패한다. 다시 시작하지 않는다 | 실패한다 |
+
+- 빌드가 진행 중일 때도 OTA 를 내보낸다. 빌드가 끝나 설치된 앱이 그 사이의 JS 변경을 받게 하려는 것이다.
+- 새 Demo 빌드가 끝나면 expo.dev 빌드 페이지에서 받아 다시 설치한다. 새 빌드는 그 커밋의 JS 를
+  내장한다.
+- Production 빌드는 CI 가 만들지 않는다. non-interactive 첫 빌드는 키스토어를 묻지 않고 만들고,
+  빌드마다 versionCode 가 오르며, 스토어 제출이 따라와야 하기 때문이다
+  (`docs/quality/android-launch-runbook.md`).
+- **네이티브가 바뀐 Production 릴리스 뒤에는 옛 바이너리가 OTA 를 받지 못한다.** OTA 는 `main`
+  HEAD 의 runtimeVersion 으로만 나가므로, 스토어 업데이트를 받지 않은 사용자는 그 전 상태에 머문다.
+  옛 바이너리용 핫픽스 경로는 없다(필요해지면 릴리스 태그에서 딴 브랜치를 가드에 추가한다).
+- 되돌리기: 문제를 만든 커밋을 revert 해 같은 브랜치에 올리고 다시 내보낸다. 네이티브 변경을
+  revert 하면 해시가 이전 값으로 돌아가 이전 빌드에 OTA 가 나간다. `eas update:rollback`·
+  `republish`는 워크플로에 없다.
+- 해시에서 뺀 입력(`fingerprint.config.js`): `package.json` scripts, `.gitignore`, app config 의
+  `extra`. 그래서 `APP_ENV=local`과 `demo`는 해시가 같다. `eas.json`, `.easignore`, 의존성,
+  `app.json` `version`, 아이콘, `google-services.json` 내용은 해시에 들어간다 — 이 가운데 하나만
+  바뀌어도 새 빌드가 필요하다. `fingerprint.config.js`를 고치면 모든 빌드의 해시가 바뀐다.
+- 앱에서 확인: Demo 앱은 마이페이지 설정 카드 "앱 버전" 행이
+  `1.0.0 · 빌드 <해시 앞 7자> · MM.DD HH:mm 업데이트`를 보여 준다(`utils/appVersion.ts`). 업데이트
+  항목은 OTA 가 적용된 실행에서만 나오고 시각은 update 가 만들어진 때(기기 현지 시각)다.
+  Production 앱은 버전만 보여 주므로 OTA 적용 여부는 EAS 대시보드에서 본다.
+- 해시에서 뺀 경로(`.fingerprintignore`): 로컬 Gradle 빌드와 IDE 가 `node_modules/*/android/` 아래에
+  남기는 `build`, `.cxx`, `.gradle`, `.classpath`, `.project`, `.settings`. 이 파일이 들어가면 개발자
+  컴퓨터의 해시가 깨끗한 설치(CI, EAS 빌드)의 해시와 달라져 `eas build`가
+  "Runtime version mismatch"로 멈춘다.
+- 로컬 빌드 확인(2026-12-14): `eas build --profile demo --platform android --local`에서 프로젝트
+  폴더와 빌드 폴더의 해시가 같았고(`550c886…`), 번들에 `https://dev-api.keep3at.cloud`만 들어갔다.
+  Gradle 이 메모리 부족으로 멈추면 `GRADLE_OPTS='-Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"'`를
+  붙인다. 로컬 빌드는 EAS 빌드 목록에 남지 않으므로 워크플로는 이 빌드를 찾지 못한다.
+- **확인 필요**: GitHub Actions 와 EAS 클라우드 빌드가 같은 해시를 내는지는 첫 실행에서 본다. 설치한
+  Demo 앱의 "빌드 7자"와 워크플로 로그의 해시 앞 7자를 비교한다. EAS `preview`에
+  `GOOGLE_SERVICES_JSON` 파일 변수를 넣을 때는 저장소의 `google-services.json`과 내용이 같아야
+  한다(해시는 경로가 아니라 내용으로 계산된다).
+- `eas-cli`는 `28.3.1`로 고정한다(`scripts/ota-update.mjs`, 워크플로 `EAS_CLI`). `EXPO_TOKEN`은 EAS 를
+  부르는 단계에만 준다.
+- 문서만 바뀐 push(`docs/**`, `*.md`)는 워크플로를 돌리지 않는다.
+- 백엔드 배포가 먼저다. Demo 는 백엔드 `dev`, Production 은 백엔드 `BE` 브랜치 push 로 배포된다
+  (`KeepEat/.github/workflows`). `main`을 수동 실행하기 전에 백엔드 배포가 끝났는지 확인한다.
+- update 메시지는 마지막 커밋 제목이다.
+- 저장소 시크릿 `EXPO_TOKEN`이 필요하다. 등록 여부와 `dev` 브랜치 생성은 확인 필요.
+- 핫픽스도 같은 경로다: `main`에 병합한 뒤 수동 실행한다.
+- 가드는 실수 방지용이다. 스크립트를 고치거나 `eas update`를 직접 실행하면 우회된다. 그것까지
+  막으려면 update 권한이 있는 Expo 토큰을 Actions 에만 두고 팀원 계정 권한을 낮춘다(미적용).
+- 테스트: `scripts/test/ota-update-guard.test.mjs`(`npm run verify`에 포함).
 
 ### Android 스토어 산출물과 제출 프로필
 

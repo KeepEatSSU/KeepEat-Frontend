@@ -10,7 +10,7 @@ status code 만 대조한다. **응답 body 는 출력하지 않는다** (토큰
 ```bash
 export TEST_EMAIL='테스트계정@example.com'
 export TEST_PASSWORD='비밀번호'
-BASE_URL=https://www.141.147.155.197.nip.io bash e2e/api-smoke/smoke.sh
+BASE_URL=https://dev-api.keep3at.cloud bash e2e/api-smoke/smoke.sh
 ```
 
 | 환경변수 | 설명 |

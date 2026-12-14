@@ -98,9 +98,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     throw new Error("[app.config] Missing extra.eas.projectId in app.json.");
   }
 
-  const runtimeVersion = isDemo
-    ? `${config.version ?? "1.0.0"}-demo`
-    : (config.version ?? "1.0.0");
+  // runtimeVersion 은 네이티브에 영향을 주는 입력(의존성, app config, plugin 등)의
+  // 해시(Expo fingerprint)다. 네이티브가 바뀌면 값이 바뀌어 옛 바이너리에 맞지 않는
+  // OTA 가 내려가지 않는다 — 버전을 손으로 올릴 필요가 없다. Demo 와 Production 은
+  // package·이름·아이콘이 달라 해시도 다르므로 서로의 update 를 받지 않는다.
+  // .github/workflows/ota-update.yml 이 같은 해시로 "이 네이티브의 빌드가 있는가"를 본다.
+  const runtimeVersion = { policy: "fingerprint" } as const;
 
   // 평문 HTTP 예외(usesCleartextTraffic, NSAllowsArbitraryLoads)는 로컬 개발
   // (http://10.0.2.2:8080)용이다. dev client는 APP_ENV=demo/local 어느 쪽이든
@@ -129,9 +132,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const infoPlist = isDemo ? config.ios?.infoPlist : infoPlistWithoutAts;
   void devOnlyAts;
 
+  // Demo 앱은 한 기기에 Production 앱과 같이 설치되므로 런처에서 구분되게 아이콘
+  // 배경색만 바꾼다(리프 글리프는 같다). Android 는 adaptive icon 배경색, iOS 는
+  // 같은 색으로 다시 칠한 icon-demo.png. 스플래시와 알림 아이콘은 그대로다.
+  // 네이티브 설정이라 새 빌드에서만 바뀐다.
+  const demoIconBackgroundColor = "#C2410C";
+
   return {
     ...config,
     name: isDemo ? `${productionName} Demo` : productionName,
+    icon: isDemo ? "./assets/images/icon-demo.png" : config.icon,
     slug,
     scheme: isDemo ? `${productionScheme}-demo` : productionScheme,
     plugins,
@@ -145,6 +155,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: {
       ...config.android,
       package: isDemo ? `${productionPackage}.demo` : productionPackage,
+      adaptiveIcon:
+        isDemo && config.android?.adaptiveIcon
+          ? {
+              ...config.android.adaptiveIcon,
+              backgroundColor: demoIconBackgroundColor,
+            }
+          : config.android?.adaptiveIcon,
       googleServicesFile: isDemo
         ? process.env.GOOGLE_SERVICES_JSON || config.android?.googleServicesFile
         : config.android?.googleServicesFile,
