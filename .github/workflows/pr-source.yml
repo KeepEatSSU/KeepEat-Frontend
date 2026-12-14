@@ -1,0 +1,33 @@
+name: pr-source
+
+# main 은 dev 에서 올린 PR 만 받는다.
+#
+# GitHub 브랜치 보호에는 "어느 브랜치에서 온 PR 인지"를 거르는 설정이 없어서, 이 검사를 main 의
+# 필수 검사(required status check)로 걸어 둔다. dev 가 아닌 브랜치에서 main 으로 PR 을 열면 이
+# 검사가 실패하고 병합 버튼이 잠긴다.
+#
+# pull_request 워크플로는 PR 을 올린 쪽 브랜치의 파일로 실행된다. 이 파일이 없는 브랜치에서 PR 을
+# 열면 검사가 아예 보고되지 않고, 필수 검사가 채워지지 않아 역시 병합할 수 없다.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  main-accepts-dev-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      HEAD_REF: ${{ github.head_ref }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      BASE_REPO: ${{ github.repository }}
+    steps:
+      - name: Check that the PR comes from dev
+        run: |
+          if [ "$HEAD_REPO" != "$BASE_REPO" ] || [ "$HEAD_REF" != "dev" ]; then
+            echo "::error::main 은 dev 브랜치에서 올린 PR 만 받습니다. 변경은 dev 에 먼저 병합하세요. (출처: ${HEAD_REPO}:${HEAD_REF})"
+            exit 1
+          fi
+          echo "출처 확인: dev"

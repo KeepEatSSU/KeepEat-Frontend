@@ -37,6 +37,12 @@ npm run start:local   # 내 컴퓨터의 백엔드(8080)에 붙는다
 - Android 에뮬레이터에서 로컬 백엔드는 `http://10.0.2.2:8080`이다.
 - 코드를 바꾼 뒤에는 `npm run verify`를 돌린다.
 
+## 브랜치 규칙
+
+- 작업 브랜치 → `dev` → `main` 순서로만 합친다.
+- `dev`와 `main`에는 직접 push 할 수 없다. PR 로만 합치고, `verify` 검사가 통과해야 한다.
+- `main`은 `dev`에서 올린 PR 만 받는다(`.github/workflows/pr-source.yml`). 급한 수정도 `dev`를 거친다.
+
 ## 팀원에게 나눠 줄 때 (Demo)
 
 | 상황 | 명령 | 결과 |
@@ -76,5 +82,4 @@ npm run start:local   # 내 컴퓨터의 백엔드(8080)에 붙는다
 
 ## 정해지지 않은 것
 
-- `dev` 브랜치 생성, 저장소 시크릿 `EXPO_TOKEN` 등록, `dev`·`main` 브랜치 보호. 확인 필요
 - Android package 의 최종 값
