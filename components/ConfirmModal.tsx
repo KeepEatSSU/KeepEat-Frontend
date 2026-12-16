@@ -1,4 +1,11 @@
-import { Modal, View, Text, Pressable, StyleSheet } from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+} from "react-native";
 import {
   Colors,
   Spacing,
@@ -6,7 +13,6 @@ import {
   FontWeight,
   Radius,
   Shadows,
-  LetterSpacing,
 } from "@/constants/theme";
 
 interface ConfirmModalProps {
@@ -25,6 +31,18 @@ interface ConfirmModalProps {
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /**
+   * Android hardware back while the modal is open. Omitted = back is ignored
+   * (legacy behavior). Deliberately NOT defaulted to onCancel: some callers'
+   * onCancel is not "just close" (detail.tsx discards edits and leaves,
+   * PushPermissionPrompt persists the ASKED flag). Pass a close-only handler.
+   */
+  onRequestClose?: () => void;
+  /**
+   * While true the confirm button shows a spinner, both buttons are disabled
+   * and hardware back is ignored — the in-flight action can't be "cancelled".
+   */
+  confirmLoading?: boolean;
 }
 
 export function ConfirmModal({
@@ -38,6 +56,8 @@ export function ConfirmModal({
   destructive = false,
   onConfirm,
   onCancel,
+  onRequestClose,
+  confirmLoading = false,
 }: ConfirmModalProps) {
   // Fallback: if title/subtitle not given, use message
   const hasStructured = title != null;
@@ -48,6 +68,9 @@ export function ConfirmModal({
       transparent
       animationType="fade"
       statusBarTranslucent
+      onRequestClose={() => {
+        if (!confirmLoading) onRequestClose?.();
+      }}
     >
       <View style={styles.backdrop}>
         <View style={styles.card}>
@@ -70,27 +93,36 @@ export function ConfirmModal({
           <View style={styles.buttonRow}>
             <Pressable
               onPress={onConfirm}
+              disabled={confirmLoading}
               style={({ pressed }) => [
                 styles.button,
                 destructive ? styles.destructiveButton : styles.confirmButton,
                 pressed && styles.pressed,
               ]}
             >
-              <Text
-                style={[
-                  styles.confirmText,
-                  destructive && styles.destructiveText,
-                ]}
-              >
-                {confirmLabel}
-              </Text>
+              {confirmLoading ? (
+                <ActivityIndicator
+                  color={destructive ? Colors.onError : Colors.onPrimary}
+                />
+              ) : (
+                <Text
+                  style={[
+                    styles.confirmText,
+                    destructive && styles.destructiveText,
+                  ]}
+                >
+                  {confirmLabel}
+                </Text>
+              )}
             </Pressable>
 
             <Pressable
               onPress={onCancel}
+              disabled={confirmLoading}
               style={({ pressed }) => [
                 styles.button,
                 styles.cancelButton,
+                confirmLoading && styles.buttonDisabled,
                 pressed && styles.pressed,
               ]}
             >
@@ -157,6 +189,9 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.8,
     transform: [{ scale: 0.97 }],
+  },
+  buttonDisabled: {
+    opacity: 0.4,
   },
   confirmButton: {
     backgroundColor: Colors.primary,

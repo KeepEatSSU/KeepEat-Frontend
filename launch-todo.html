@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeepEat 출시 할 일</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --dim: #888; --accent: #2e9e5b; }
+  body { font: 16px/1.6 -apple-system, "Apple SD Gothic Neo", "Pretendard", sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--dim); margin: 0 0 20px; font-size: 14px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-bottom: 28px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  section { border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 0 0 2px; }
+  .note { color: var(--dim); font-size: 13px; margin: 0 0 8px; }
+  label { display: flex; gap: 10px; padding: 6px 0; cursor: pointer; align-items: flex-start; }
+  input { margin-top: 6px; accent-color: var(--accent); flex: none; }
+  input:checked + span { color: var(--dim); text-decoration: line-through; }
+  .who { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; margin-right: 6px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>KeepEat 출시 할 일</h1>
+<p class="sub">2026-12-10 기준 · 세션 하나에 묶음 하나씩 · 체크는 이 브라우저에 저장돼요 · <span id="count"></span></p>
+<div class="bar"><i id="fill"></i></div>
+
+<section>
+  <h2>1. 결정</h2>
+  <p class="note">여기가 정해져야 3·6번이 풀려요.</p>
+  <label><input type="checkbox"><span><b class="who">나</b>KeepEat을 "에코정보" 이름으로 내는 게 맞는지 확정한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>타겟 연령을 정한다(권장 18세 이상).</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>내 레시피를 다른 사용자에게 공개할지(UGC) 정한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>Gemini를 무료 등급으로 쓸지 유료 등급으로 쓸지 정한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>Play 판매자(trader) 상태를 어떻게 신고할지 정한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>keepeatssu@gmail.com 메일함에서 Play 인증 메일을 확인한다.</span></label>
+</section>
+
+<section>
+  <h2>2. Firebase와 패키지명</h2>
+  <p class="note">서버를 기다리는 동안 할 수 있어요 · 런북 3장.</p>
+  <label><input type="checkbox"><span><b class="who">나</b>Firebase 콘솔에 com.kp.app 과 com.kp.app.demo 를 Android 앱으로 등록한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>새 google-services.json 을 내려받아 저장소에 넣는다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>set-app-identifier.mjs --write 로 패키지명을 com.kp.app 으로 바꾼다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>npm run verify 를 통과시키고 커밋한다.</span></label>
+</section>
+
+<section>
+  <h2>3. 법적 페이지 공개</h2>
+  <p class="note">처리방침 URL이 나와야 콘솔 선언 3개를 채울 수 있어요.</p>
+  <label><input type="checkbox"><span><b class="who">나</b>시행일, 서버 호스팅 업체, 보유 기간 등 남은 빈칸 값을 알려준다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>docs/legal 의 남은 {{ }} 자리표시자를 전부 채운다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>GitHub Pages를 켜고 main 에 병합해 legal-pages 워크플로를 돌린다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>공개된 처리방침, 약관, 계정 삭제 URL이 열리는지 확인한다.</span></label>
+</section>
+
+<section>
+  <h2>4. 운영 서버</h2>
+  <p class="note">백엔드 저장소(~/KeepEat) 작업이에요.</p>
+  <label><input type="checkbox"><span><b class="who">나</b>운영 서버를 https 주소로 띄운다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>신고 API(feature/recipe-reports)를 운영 서버에 배포한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>Google OAuth 운영용 클라이언트와 콜백을 설정한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>운영 서버에 심사용 테스트 계정을 만든다.</span></label>
+</section>
+
+<section>
+  <h2>5. EAS 설정</h2>
+  <p class="note">eas 명령은 직접 실행해요 · 런북 4장.</p>
+  <label><input type="checkbox"><span><b class="who">나</b>production 환경변수(API URL, 약관·처리방침 URL, 문의 이메일)를 등록한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>eas credentials 로 Android 업로드 키스토어를 만든다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>Play 제출용 서비스 계정 키를 만들어 EAS에 올린다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>푸시용 FCM 키를 EAS에 올린다.</span></label>
+</section>
+
+<section>
+  <h2>6. Play Console 마무리</h2>
+  <p class="note">1·3·4번이 끝나야 다 채울 수 있어요.</p>
+  <label><input type="checkbox"><span><b class="who">나</b>store-assets/play 의 아이콘, 그래픽 이미지, 스크린샷 8장을 끌어다 올린다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>개인정보처리방침 URL을 입력한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>로그인 세부정보에 심사용 계정을 직접 입력한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>콘텐츠 등급 설문을 작성한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>타겟층 및 콘텐츠를 작성한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>데이터 보안 양식을 작성한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>판매자 상태와 서비스 약관 선언을 마친다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>앱 설명에 신고 기능 문장과 계정 삭제 URL을 추가한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">Claude</b>배포 국가를 대한민국으로 설정한다.</span></label>
+</section>
+
+<section>
+  <h2>7. 빌드와 제출</h2>
+  <p class="note">앞의 전부가 끝난 뒤예요 · 런북 5장.</p>
+  <label><input type="checkbox"><span><b class="who">Claude</b>release/prelaunch-hardening 에서 main 으로 PR을 열고 CI를 통과시킨다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>eas build --profile production --platform android 로 AAB를 만든다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>eas submit --profile production --platform android --latest 로 내부 테스트에 올린다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>내부 테스트 빌드를 실기기에 설치해 로그인, 등록, 추천, 푸시를 확인한다.</span></label>
+  <label><input type="checkbox"><span><b class="who">나</b>프로덕션으로 승격하고 심사에 제출한다.</span></label>
+</section>
+
+<script>
+  const KEY = 'keepeat-launch-todo';
+  const boxes = [...document.querySelectorAll('input[type=checkbox]')];
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  const key = b => b.nextElementSibling.textContent;
+  function render() {
+    const done = boxes.filter(b => b.checked).length;
+    document.getElementById('count').textContent = done + ' / ' + boxes.length + ' 완료';
+    document.getElementById('fill').style.width = (done / boxes.length * 100) + '%';
+  }
+  boxes.forEach(b => {
+    b.checked = !!saved[key(b)];
+    b.addEventListener('change', () => {
+      saved[key(b)] = b.checked;
+      localStorage.setItem(KEY, JSON.stringify(saved));
+      render();
+    });
+  });
+  render();
+</script>
+</body>
+</html>

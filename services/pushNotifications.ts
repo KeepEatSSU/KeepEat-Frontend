@@ -18,6 +18,9 @@ import { getErrorStatus } from "@/services/api";
 import { tokenStorage } from "@/services/tokenStorage";
 
 const REGISTRATION_STATE_KEY = "keepeat:pushTokenRegistration";
+// expo-notifications Android 가 channelId 없는 원격 푸시에 쓰는 fallback 채널 id
+// (BaseNotificationBuilder.FALLBACK_CHANNEL_ID). 라이브러리 상수라 바꾸면 안 된다.
+const EXPO_FALLBACK_CHANNEL_ID = "expo_notifications_fallback_notification_channel";
 
 type PushTokenRegistrationState = {
   userId: string;
@@ -104,10 +107,26 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     }
 
     if (Platform.OS === "android") {
+      // 채널 id는 서버 푸시 payload와 묶여 있을 수 있어 유지하고, 시스템 알림
+      // 설정에 노출되는 표시 이름만 한국어로 둔다.
       await Notifications.setNotificationChannelAsync("default", {
-        name: "default",
+        name: "기본 알림",
         importance: Notifications.AndroidImportance.DEFAULT,
       });
+      // 서버 payload 에 channelId 가 없으면(BE-PUSH-5 미확인) expo-notifications
+      // 는 'default' 를 찾지 않고 자체 fallback 채널을 쓴다 — id 고정, 이름은
+      // 라이브러리 리소스의 영문 'Miscellaneous', IMPORTANCE_HIGH
+      // (BaseNotificationBuilder.kt). 이 채널은 "있으면 그대로 쓰고 없을 때만
+      // 만들기" 라서 같은 id 를 먼저 만들어 두면 설정 화면에 한국어 이름으로
+      // 보이고, 이미 영문으로 생긴 기기도 이름만 갱신된다. importance 는
+      // 라이브러리와 같은 HIGH 로 두어 표시 방식은 바꾸지 않는다.
+      await Notifications.setNotificationChannelAsync(
+        EXPO_FALLBACK_CHANNEL_ID,
+        {
+          name: "일반 알림",
+          importance: Notifications.AndroidImportance.HIGH,
+        },
+      );
     }
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId;
@@ -131,17 +150,38 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
   }
 }
 
+// Logout / logout-all / account deletion wait on this lookup with their buttons
+// locked. On a network that connects but never answers (captive portal) Expo's
+// token service can hang until the OS socket timeout, so bound the wait: server
+// deregistration is best-effort, ending the local session is not.
+const LOGOUT_TOKEN_LOOKUP_TIMEOUT_MS = 5_000;
+
 /**
  * Reads the token for the logout request without letting that explicit lookup
  * feed back through the native token listener and re-register the ending
  * session. Normal token-change events remain enabled outside this short scope.
+ * Resolves null when the lookup does not finish within the timeout.
  */
 export async function getExpoPushTokenForLogout(): Promise<string | null> {
   logoutTokenLookupDepth += 1;
-  try {
-    return await registerForPushNotificationsAsync();
-  } finally {
+  // The depth guard must cover the real lookup, not just the bounded wait —
+  // a token event from a lookup that outlives the timeout must still be ignored.
+  const lookup = registerForPushNotificationsAsync().finally(() => {
     logoutTokenLookupDepth -= 1;
+  });
+  // A rejection that lands after the timeout won has nobody left to handle it.
+  lookup.catch(() => undefined);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      lookup,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), LOGOUT_TOKEN_LOOKUP_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -254,13 +294,18 @@ export function subscribeToPushTokenChanges(
 }
 
 /**
- * 로그아웃/회원탈퇴 직전 호출 — 같은 토큰을 서버에서 deregister.
+ * 모든 기기 로그아웃/회원탈퇴 직전 호출 — 같은 토큰을 서버에서 deregister.
  * **반드시 토큰 클리어 전에 호출**해야 Bearer 헤더가 살아있는 상태에서
  * DELETE가 인증된다. 실패해도 로그아웃 흐름은 계속.
+ *
+ * 로컬 등록 기록도 함께 지우므로, 뒤이은 로그아웃/탈퇴 요청이 실패해 세션이
+ * 남는 경우 호출부가 `ensurePushTokenRegistered(userId)`로 되돌려야 한다.
  */
 export async function clearPushTokenOnServer(): Promise<void> {
   try {
-    const token = await registerForPushNotificationsAsync();
+    // 조회 자체가 네이티브 토큰 이벤트를 일으켜 끝나가는 세션을 재등록하지
+    // 않도록, logout과 같은 가드 아래에서 토큰을 읽는다.
+    const token = await getExpoPushTokenForLogout();
     if (token) await deletePushToken(token);
   } catch (error) {
     console.warn(

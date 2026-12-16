@@ -12,15 +12,32 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
+import * as Updates from "expo-updates";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/Toast";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { DeletePasswordModal } from "@/components/DeletePasswordModal";
-import { getErrorMessage, updateNotificationSetting } from "@/services/api";
+import {
+  getErrorCode,
+  getErrorMessage,
+  getErrorStatus,
+  updateNotificationSetting,
+} from "@/services/api";
 import { ensurePushTokenRegistered } from "@/services/pushNotifications";
-import { clearRecentIngredients } from "@/services/recentIngredients";
 import { createSubmitGuard } from "@/utils/submitGuard";
+import { openExternalUrl } from "@/utils/openExternalUrl";
+import { getCurrentPasswordErrorMessage } from "@/utils/accountErrors";
+import {
+  getAccountDisplayName,
+  getAccountEmailDisplay,
+  getAuthProviderDisplay,
+  getAuthProviderKind,
+  isSocialProvider,
+} from "@/utils/authProvider";
+import { LEGAL_URLS } from "@/constants/config";
+import { formatAppVersion } from "@/utils/appVersion";
 import {
   Colors,
   Spacing,
@@ -30,6 +47,31 @@ import {
 } from "@/constants/theme";
 
 const SHOW_DELETE_ACCOUNT = true;
+
+// Production 은 버전만, Demo(local/demo)는 빌드와 OTA update 시각까지 보여 준다.
+// 환경을 알 수 없으면 버전만 보인다. 실행 중에는 바뀌지 않는다(update 는 다음 실행 때 적용).
+const APP_ENVIRONMENT: unknown = Constants.expoConfig?.extra?.appEnvironment;
+const APP_VERSION_LABEL = formatAppVersion({
+  version: Constants.expoConfig?.version,
+  detailed: APP_ENVIRONMENT === "demo" || APP_ENVIRONMENT === "local",
+  runtimeVersion: Updates.runtimeVersion,
+  updateCreatedAt: Updates.createdAt,
+  isEmbeddedLaunch: Updates.isEmbeddedLaunch,
+});
+
+// 미설정(또는 https가 아님)이면 null — 해당 행을 숨긴다.
+const TERMS_URL = LEGAL_URLS.termsOfService;
+const PRIVACY_POLICY_URL = LEGAL_URLS.privacyPolicy;
+
+// code 없는 401 = 토큰 만료/세션 폐기({ error, message } 포맷). 확정 만료 시
+// 인터셉터는 호출부에 원래 요청의 401 을 그대로 돌려주고, AuthGate 가 /login 전환과
+// "로그인이 만료되었어요" 안내를 맡는다 — 그 위에 실패 토스트/inline 에러를
+// 겹치지 않는다(app/(tabs)/index.tsx 와 같은 규칙). 표시만 생략하고 잠금 해제·모달
+// 정리는 그대로 실행한다. code 가 있는 401(비밀번호 재확인 실패 등)은 평소처럼
+// 보여준다.
+function isSessionExpiredError(error: unknown): boolean {
+  return getErrorStatus(error) === 401 && getErrorCode(error) === null;
+}
 
 export default function MyPageScreen() {
   const { user, logout, logoutAll, deleteAccount, setUserNotificationEnabled } =
@@ -54,10 +96,20 @@ export default function MyPageScreen() {
   const [notifSubmitting, setNotifSubmitting] = useState(false);
   const [notifPending, setNotifPending] = useState<boolean | null>(null);
 
-  // 탈퇴 흐름 — LOCAL은 비번 모달, GOOGLE은 단순 확인 모달.
-  const [googleConfirmVisible, setGoogleConfirmVisible] = useState(false);
+  // 탈퇴 흐름 — LOCAL은 비번 모달, 소셜(Google/Apple)은 단순 확인 모달.
+  // Apple 토큰 revoke 는 서버 몫이라(ADR R1 기준) 클라이언트 요청은 Google 과 같다.
+  const [socialConfirmVisible, setSocialConfirmVisible] = useState(false);
   const [passwordModalVisible, setPasswordModalVisible] = useState(false);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const deleteSubmittingRef = useRef(false);
+  // LOCAL 탈퇴 실패 문구 — 비밀번호 모달 내부에 inline으로 표시한다(RN Modal
+  // 위로는 TopToast가 올라오지 못한다). 모달을 열 때/입력 변경 시 비운다.
+  const [deleteError, setDeleteError] = useState("");
+  // 로그아웃은 서버 응답(최대 API 타임아웃)을 기다린 뒤에야 화면이 바뀐다.
+  // 중복 호출 자체는 AuthContext가 in-flight promise로 합치므로 여기서는
+  // 진행 표시와 버튼 잠금만 맡는다.
+  const [logoutSubmitting, setLogoutSubmitting] = useState(false);
+  const legalLinkGuardRef = useRef(createSubmitGuard());
   const [logoutAllConfirmVisible, setLogoutAllConfirmVisible] = useState(false);
   const [logoutAllSubmitting, setLogoutAllSubmitting] = useState(false);
   const logoutAllSubmittingRef = useRef(false);
@@ -82,22 +134,23 @@ export default function MyPageScreen() {
     }, []),
   );
 
-  // Backend mixes casing ("LOCAL" / "google") — normalize for comparison.
-  // 판정은 부정형("local이 아니면 소셜")이다. 백엔드도 전부
-  // `"LOCAL".equals(provider)` 기준으로 갈라내고, 긍정형("google이면")은 새
-  // 소셜 provider가 붙는 순간 비밀번호 메뉴가 새어나온다. provider를 모를 때는
-  // 숨겨지는 쪽이 안전하다.
-  // NOTE: 아래 provider 표시 텍스트는 아직 소셜 = Google 하나를 가정한다.
-  const isSocialAccount = (user?.provider ?? "").toLowerCase() !== "local";
+  // provider 판정은 utils/authProvider.ts(순수 함수, node 테스트). 소셜 여부는
+  // 부정형("local이 아니면 소셜")이라 모르는 provider 도 비밀번호 메뉴를 숨긴다.
+  // 표시는 local / google / apple / 그 밖의 소셜(중립 표기) 네 갈래.
+  const isSocialAccount = isSocialProvider(user?.provider);
+  const providerDisplay = getAuthProviderDisplay(
+    getAuthProviderKind(user?.provider),
+  );
 
-  // 표시명 폴백 체인:
-  //   1. 서버 nickname (LOCAL 가입자는 signup-profile에서 입력값, 구글은
-  //      백엔드 설정에 따라 displayName 또는 null)
-  //   2. 이메일 local-part (구글 등 nickname이 null/공백인 경우)
-  //   3. 이메일 전체 (드물게 "@" 없는 비표준 입력)
+  // 표시명 폴백(nickname → 이메일 local-part → 이메일 전체)과 이메일 표시.
+  // Apple "이메일 가리기" 릴레이 주소(@privaterelay.appleid.com)는 무작위
+  // 문자열이라 주소 대신 "이메일 비공개"를 보여주고 표시명 폴백에서도 뺀다.
   const email = user?.email ?? "";
-  const emailLocalPart = email.includes("@") ? email.split("@")[0] : email;
-  const displayName = user?.nickname?.trim() || emailLocalPart;
+  const emailDisplay = getAccountEmailDisplay(email);
+  const displayName = getAccountDisplayName({
+    nickname: user?.nickname,
+    email,
+  });
 
   const openOsSettings = () => {
     Linking.openSettings().catch(() => {
@@ -138,6 +191,9 @@ export default function MyPageScreen() {
   const serverNotifEnabled = user?.isNotificationEnabled ?? true;
   const notifDisplayValue = notifPending ?? serverNotifEnabled;
 
+  // 로그아웃/모든 기기 로그아웃 진행 중 — 세션을 끝내는 버튼들을 함께 잠근다.
+  const sessionEnding = logoutSubmitting || logoutAllSubmitting;
+
   const handleNotificationSettingToggle = (next: boolean) =>
     notifGuardRef.current(async () => {
       setNotifPending(next); // 낙관적 즉시 반영
@@ -147,10 +203,12 @@ export default function MyPageScreen() {
         // 같은 컬럼을 /me가 돌려주므로 로컬 merge로 충분 — 재조회 없음.
         setUserNotificationEnabled(next);
       } catch (e) {
-        showTopToast({
-          message: getErrorMessage(e, "알림 설정 변경에 실패했어요"),
-          variant: "error",
-        });
+        if (!isSessionExpiredError(e)) {
+          showTopToast({
+            message: getErrorMessage(e, "알림 설정 변경에 실패했어요"),
+            variant: "error",
+          });
+        }
       } finally {
         // 성공이면 user가 이미 next라 표시 유지, 실패면 변경 전 값으로 rollback.
         setNotifPending(null);
@@ -158,13 +216,31 @@ export default function MyPageScreen() {
       }
     });
 
+  // 약관/개인정보처리방침 — 인앱 브라우저로 연다. 가드는 연타로 브라우저
+  // 세션이 겹쳐 열리는 것을 막는다(iOS는 브라우저를 닫을 때까지 resolve 안 됨).
+  const handleOpenLegalUrl = (url: string) =>
+    legalLinkGuardRef.current(async () => {
+      const opened = await openExternalUrl(url);
+      if (!opened) {
+        showTopToast({
+          message: "페이지를 열 수 없어요. 잠시 후 다시 시도해 주세요.",
+          variant: "error",
+          dedupeKey: "mypage:legal-link-error",
+        });
+      }
+    });
+
   const handleLogout = async () => {
+    if (logoutSubmitting) return;
+    setLogoutSubmitting(true);
     // 로그아웃은 즉시 로그인 화면으로 전환되므로 toast는 보일 시간이
     // 없음 + 토큰은 이미 정리됨. unhandled rejection만 막는 best-effort.
     try {
       await logout();
     } catch (e) {
       console.warn("[logout]", e);
+    } finally {
+      setLogoutSubmitting(false);
     }
   };
 
@@ -177,19 +253,23 @@ export default function MyPageScreen() {
     try {
       await logoutAll();
       showTopToast({
-        message: "모든 기기에서 로그아웃 되었습니다",
+        message: "모든 기기에서 로그아웃됐어요",
         variant: "success",
         dedupeKey: "logout-all:success",
       });
     } catch (error) {
-      showTopToast({
-        message: getErrorMessage(
-          error,
-          "모든 기기 로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요.",
-        ),
-        variant: "error",
-        dedupeKey: "logout-all:error",
-      });
+      // 세션 만료로 끝났다면 실제로는 이 기기만 로컬 로그아웃된 상태다 — 성공
+      // 토스트도, 실패 토스트도 띄우지 않는다(만료 안내는 AuthContext/AuthGate).
+      if (!isSessionExpiredError(error)) {
+        showTopToast({
+          message: getErrorMessage(
+            error,
+            "모든 기기 로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요.",
+          ),
+          variant: "error",
+          dedupeKey: "logout-all:error",
+        });
+      }
     } finally {
       logoutAllSubmittingRef.current = false;
       setLogoutAllSubmitting(false);
@@ -198,49 +278,63 @@ export default function MyPageScreen() {
 
   const handleDeleteAccountStart = () => {
     if (isSocialAccount) {
-      setGoogleConfirmVisible(true);
+      setSocialConfirmVisible(true);
     } else {
+      setDeleteError("");
       setPasswordModalVisible(true);
     }
   };
 
-  const finishDeleteSuccess = async () => {
-    // Local caches that don't belong to the next user. Token clearing +
-    // setUser(null) is already handled inside deleteAccount.
-    await clearRecentIngredients();
+  const finishDeleteSuccess = () => {
+    // Token clearing + setUser(null) + 사용자별 로컬 캐시(최근 검색 등) 정리는
+    // deleteAccount → AuthContext.clearLocalSession 경로가 이미 처리한다.
     showTopToast({ message: "탈퇴가 완료되었어요", variant: "success" });
   };
 
-  const handleDeleteGoogleConfirm = async () => {
-    if (deleteSubmitting) return;
+  const handleDeleteSocialConfirm = async () => {
+    if (deleteSubmittingRef.current) return;
+    deleteSubmittingRef.current = true;
     setDeleteSubmitting(true);
     try {
       await deleteAccount();
-      setGoogleConfirmVisible(false);
-      await finishDeleteSuccess();
+      setSocialConfirmVisible(false);
+      finishDeleteSuccess();
     } catch (err) {
-      showTopToast({
-        message: getErrorMessage(err, "탈퇴에 실패했어요"),
-        variant: "error",
-      });
+      // 모달을 먼저 닫는다 — 떠 있는 RN Modal 스크림 뒤로 토스트가 깔린다.
+      setSocialConfirmVisible(false);
+      if (!isSessionExpiredError(err)) {
+        showTopToast({
+          message: getErrorMessage(err, "탈퇴에 실패했어요"),
+          variant: "error",
+        });
+      }
     } finally {
+      deleteSubmittingRef.current = false;
       setDeleteSubmitting(false);
     }
   };
 
   const handleDeleteLocalConfirm = async (password: string) => {
-    if (deleteSubmitting) return;
+    if (deleteSubmittingRef.current) return;
+    deleteSubmittingRef.current = true;
     setDeleteSubmitting(true);
+    setDeleteError("");
     try {
       await deleteAccount(password);
       setPasswordModalVisible(false);
-      await finishDeleteSuccess();
+      finishDeleteSuccess();
     } catch (err) {
-      showTopToast({
-        message: getErrorMessage(err, "탈퇴에 실패했어요"),
-        variant: "error",
-      });
+      // 모달은 열어둔 채 입력칸 아래에 표시 — 비밀번호를 고쳐 바로 재시도.
+      // 세션 만료면 화면째 /login 으로 바뀌므로 표시하지 않는다. 비밀번호
+      // 불일치(401 INVALID_CREDENTIALS)는 서버의 로그인용 문구 대신 앱 문구로
+      // (QA L-1, utils/accountErrors.ts).
+      if (!isSessionExpiredError(err)) {
+        setDeleteError(
+          getCurrentPasswordErrorMessage(err, "탈퇴에 실패했어요"),
+        );
+      }
     } finally {
+      deleteSubmittingRef.current = false;
       setDeleteSubmitting(false);
     }
   };
@@ -271,24 +365,22 @@ export default function MyPageScreen() {
               {displayName}
             </Text>
           )}
-          {email !== "" && (
+          {emailDisplay !== "" && (
             <Text
               style={styles.accountInfo}
               numberOfLines={1}
               testID="mypage.email.text"
             >
-              {email}
+              {emailDisplay}
             </Text>
           )}
           <View style={styles.providerRow}>
             <Ionicons
-              name={isSocialAccount ? "logo-google" : "mail-outline"}
+              name={providerDisplay.icon}
               size={14}
               color={Colors.onSurfaceVariant}
             />
-            <Text style={styles.providerText}>
-              {isSocialAccount ? "Google 계정" : "이메일 가입"}
-            </Text>
+            <Text style={styles.providerText}>{providerDisplay.label}</Text>
           </View>
         </View>
 
@@ -363,34 +455,93 @@ export default function MyPageScreen() {
               </Pressable>
             </>
           )}
+
+          {/* 이용약관 / 개인정보처리방침 — 스토어 심사가 요구하는 앱 내 링크.
+              URL이 설정되지 않은 빌드(local/demo)에서는 깨진 링크 대신 행을 숨긴다. */}
+          {TERMS_URL != null && (
+            <>
+              <View style={styles.divider} />
+              <Pressable
+                onPress={() => handleOpenLegalUrl(TERMS_URL)}
+                testID="mypage.terms.link"
+                accessibilityRole="link"
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.menuLabel}>이용약관</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={Colors.outline}
+                />
+              </Pressable>
+            </>
+          )}
+          {PRIVACY_POLICY_URL != null && (
+            <>
+              <View style={styles.divider} />
+              <Pressable
+                onPress={() => handleOpenLegalUrl(PRIVACY_POLICY_URL)}
+                testID="mypage.privacy-policy.link"
+                accessibilityRole="link"
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.menuLabel}>개인정보처리방침</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={Colors.outline}
+                />
+              </Pressable>
+            </>
+          )}
+
+          {/* 앱 버전 — Demo 에서는 어떤 빌드에 어떤 OTA update 가 올라와 있는지도 보인다. */}
+          <View style={styles.divider} />
+          <View style={styles.menuRow} testID="mypage.app-version">
+            <Text style={styles.menuLabel}>앱 버전</Text>
+            <Text style={styles.versionValue} selectable>
+              {APP_VERSION_LABEL}
+            </Text>
+          </View>
         </View>
 
         {/* 로그아웃 */}
         <Pressable
           onPress={handleLogout}
-          disabled={logoutAllSubmitting}
+          disabled={sessionEnding}
           testID="mypage.logout-button"
           accessibilityRole="button"
-          accessibilityState={{ disabled: logoutAllSubmitting }}
+          accessibilityLabel="로그아웃"
+          accessibilityState={{ disabled: sessionEnding, busy: logoutSubmitting }}
           style={({ pressed }) => [
             styles.logoutBtn,
-            logoutAllSubmitting && styles.buttonDisabled,
-            pressed && !logoutAllSubmitting && { opacity: 0.7 },
+            sessionEnding && styles.buttonDisabled,
+            pressed && !sessionEnding && { opacity: 0.7 },
           ]}
         >
-          <Text style={styles.logoutText}>로그아웃</Text>
+          {logoutSubmitting ? (
+            <ActivityIndicator color={Colors.onSurface} />
+          ) : (
+            <Text style={styles.logoutText}>로그아웃</Text>
+          )}
         </Pressable>
 
         <Pressable
           onPress={() => setLogoutAllConfirmVisible(true)}
-          disabled={logoutAllSubmitting}
+          disabled={sessionEnding}
           accessibilityRole="button"
           accessibilityLabel="모든 기기에서 로그아웃"
-          accessibilityState={{ disabled: logoutAllSubmitting }}
+          accessibilityState={{ disabled: sessionEnding }}
           style={({ pressed }) => [
             styles.logoutAllBtn,
-            logoutAllSubmitting && styles.buttonDisabled,
-            pressed && !logoutAllSubmitting && { opacity: 0.7 },
+            sessionEnding && styles.buttonDisabled,
+            pressed && !sessionEnding && { opacity: 0.7 },
           ]}
         >
           {logoutAllSubmitting ? (
@@ -404,6 +555,7 @@ export default function MyPageScreen() {
         {SHOW_DELETE_ACCOUNT && (
           <Pressable
             onPress={handleDeleteAccountStart}
+            disabled={sessionEnding}
             style={({ pressed }) => [
               styles.deleteBtn,
               pressed && { opacity: 0.5 },
@@ -416,17 +568,20 @@ export default function MyPageScreen() {
 
       <ConfirmModal
         visible={logoutAllConfirmVisible}
-        title="모든 기기에서 로그아웃하시겠습니까?"
-        subtitle="현재 기기를 포함해 로그인된 모든 기기에서 로그아웃됩니다."
+        title="모든 기기에서 로그아웃할까요?"
+        subtitle="현재 기기를 포함해 로그인된 모든 기기에서 로그아웃돼요."
         confirmLabel="모두 로그아웃"
         cancelLabel="취소"
         destructive
         onConfirm={handleLogoutAllConfirm}
         onCancel={() => setLogoutAllConfirmVisible(false)}
+        onRequestClose={() => setLogoutAllConfirmVisible(false)}
       />
 
+      {/* 소셜(Google/Apple) 탈퇴 확인. Apple 연결 해제(revoke) 안내 문구는 백엔드
+          revoke 동작이 확인된 뒤에 넣는다 — 지금은 두 provider 문구가 같다. */}
       <ConfirmModal
-        visible={googleConfirmVisible}
+        visible={socialConfirmVisible}
         title="회원 탈퇴"
         subtitle={
           "정말 탈퇴하시겠어요?\n모든 데이터가 삭제되며 복구할 수 없어요."
@@ -434,13 +589,19 @@ export default function MyPageScreen() {
         confirmLabel="탈퇴하기"
         cancelLabel="취소"
         destructive
-        onConfirm={handleDeleteGoogleConfirm}
-        onCancel={() => setGoogleConfirmVisible(false)}
+        onConfirm={handleDeleteSocialConfirm}
+        onCancel={() => setSocialConfirmVisible(false)}
+        // 탈퇴 요청 중에는 버튼·뒤로가기 모두 잠긴다(ConfirmModal이 처리) —
+        // "취소했는데 계정이 삭제되는" 경로를 막는다.
+        onRequestClose={() => setSocialConfirmVisible(false)}
+        confirmLoading={deleteSubmitting}
       />
 
       <DeletePasswordModal
         visible={passwordModalVisible}
         submitting={deleteSubmitting}
+        errorMessage={deleteError}
+        onPasswordChange={() => setDeleteError("")}
         onConfirm={handleDeleteLocalConfirm}
         onCancel={() => setPasswordModalVisible(false)}
       />
@@ -537,6 +698,13 @@ const styles = StyleSheet.create({
     fontSize: FontSize.bodyMd,
     fontWeight: FontWeight.medium,
     color: Colors.onSurface,
+  },
+  versionValue: {
+    flexShrink: 1,
+    marginLeft: Spacing.md,
+    textAlign: "right",
+    fontSize: FontSize.labelMd,
+    color: Colors.outline,
   },
   logoutBtn: {
     width: "100%",

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import {
   Modal,
   View,
@@ -7,6 +7,7 @@ import {
   TextInput,
   ScrollView,
   StyleSheet,
+  ActivityIndicator,
   Platform,
   KeyboardAvoidingView,
   Keyboard,
@@ -36,6 +37,14 @@ const MAX_RESULTS = 50;
 type PickerCategory = { id: number; name: string };
 type PickerIngredient = { id: number; subCategoryId: number; name: string };
 
+/** Shared empty list so a category without items keeps a stable prop. */
+const NO_ITEMS: PickerIngredient[] = [];
+
+/** `idx` and its immediate neighbours, clamped to `[0, count)`. */
+function neighborIndices(idx: number, count: number): number[] {
+  return [idx - 1, idx, idx + 1].filter((i) => i >= 0 && i < count);
+}
+
 interface IngredientPickerSheetProps {
   visible: boolean;
   /** Currently selected ingredient name (for the active checkmark). */
@@ -58,7 +67,7 @@ export function IngredientPickerSheet({
   initialQuery,
 }: IngredientPickerSheetProps) {
   const insets = useSafeAreaInsets();
-  const { snapshot } = useIngredientMaster();
+  const { snapshot, status, refresh } = useIngredientMaster();
   const [search, setSearch] = useState("");
   const [recents, setRecents] = useState<RecentEntry[]>([]);
   // Stage-3 anchor: when set, the placeholder category modal is open and
@@ -142,6 +151,18 @@ export function IngredientPickerSheet({
     [onClose, onSelect],
   );
 
+  // Category-grid pick: same path as recents/search picks (persists to
+  // recents, closes the outer picker, fires onSelect upward) after closing
+  // the category overlay. Stable identity matters — it reaches the memoised
+  // CategoryPage cells, and a fresh closure per render would re-render them.
+  const handlePickFromCategory = useCallback(
+    (ing: PickerIngredient) => {
+      setActiveCategory(null);
+      handlePick(ing);
+    },
+    [handlePick],
+  );
+
   const handleClose = useCallback(() => {
     Keyboard.dismiss();
     onClose();
@@ -181,6 +202,42 @@ export function IngredientPickerSheet({
     return hits;
   }, [trimmed, snapshot]);
 
+  // The provider's snapshot stays null until the first master fetch settles
+  // (up to the request timeout on a slow link). Until then an empty category
+  // grid / "no results" would be a lie — and would nudge the user into a
+  // custom ingredient that recipe recommendations ignore — so both panes
+  // show this block instead and "직접 추가하기" stays hidden.
+  const masterStateBlock = !snapshot ? (
+    <View style={styles.placeholderBlock}>
+      {status === "error" ? (
+        <>
+          <Text style={styles.placeholderText}>
+            식재료 목록을 불러오지 못했어요
+          </Text>
+          <Pressable
+            onPress={() => {
+              refresh();
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.customAddButton,
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <Text style={styles.customAddText}>다시 시도</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          <ActivityIndicator color={Colors.primary} />
+          <Text style={styles.placeholderHint}>
+            식재료 목록을 불러오는 중이에요
+          </Text>
+        </>
+      )}
+    </View>
+  ) : null;
+
   return (
     <Modal
       visible={visible}
@@ -204,6 +261,8 @@ export function IngredientPickerSheet({
             <Pressable
               testID="ingredient-picker.close-button"
               onPress={handleClose}
+              accessibilityRole="button"
+              accessibilityLabel="뒤로"
               style={({ pressed }) => [
                 styles.backButton,
                 pressed && { opacity: 0.6 },
@@ -233,9 +292,17 @@ export function IngredientPickerSheet({
                 autoCorrect={false}
                 autoCapitalize="none"
                 returnKeyType="search"
+                // 검색어가 그대로 "직접 추가하기"의 이름(customName)이 된다 —
+                // 서버 상한 100자.
+                maxLength={100}
               />
               {search.length > 0 && (
-                <Pressable onPress={() => setSearch("")}>
+                <Pressable
+                  onPress={() => setSearch("")}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="검색어 지우기"
+                >
                   <Ionicons
                     name="close-circle"
                     size={20}
@@ -268,6 +335,7 @@ export function IngredientPickerSheet({
                         <Pressable
                           key={`recent-${entry.id}`}
                           onPress={() => handlePick(entry)}
+                          accessibilityRole="button"
                           style={({ pressed }) => [
                             styles.recentRow,
                             pressed && { opacity: 0.6 },
@@ -302,6 +370,7 @@ export function IngredientPickerSheet({
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                   >
+                    {masterStateBlock}
                     <View style={styles.categoryGrid}>
                       {categories.map((cat) => {
                         const iconId = categoryIconIds.get(cat.id) ?? null;
@@ -309,6 +378,7 @@ export function IngredientPickerSheet({
                           <Pressable
                             key={cat.id}
                             onPress={() => setActiveCategory(cat)}
+                            accessibilityRole="button"
                             style={({ pressed }) => [
                               styles.categoryCell,
                               pressed && { opacity: 0.7 },
@@ -342,7 +412,9 @@ export function IngredientPickerSheet({
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
               >
-                {searchResults.length > 0 ? (
+                {masterStateBlock ? (
+                  masterStateBlock
+                ) : searchResults.length > 0 ? (
                   searchResults.map((entry) => (
                     <PickerRow
                       key={`hit-${entry.id}`}
@@ -366,6 +438,7 @@ export function IngredientPickerSheet({
                       <Pressable
                         testID="ingredient-picker.custom-add.button"
                         onPress={handlePickCustom}
+                        accessibilityRole="button"
                         style={({ pressed }) => [
                           styles.customAddButton,
                           pressed && { opacity: 0.8 },
@@ -376,9 +449,6 @@ export function IngredientPickerSheet({
                         </Text>
                       </Pressable>
                     )}
-                    <Text style={styles.placeholderRequest}>
-                      KeepEat 팀에 알리기
-                    </Text>
                   </View>
                 )}
               </ScrollView>
@@ -396,12 +466,7 @@ export function IngredientPickerSheet({
               categories={categories}
               ingredientsByCategory={ingredientsByCategory}
               onChangeCategory={setActiveCategory}
-              onPickIngredient={(ing) => {
-                // Same path as recents/search picks: persists to recents,
-                // closes the outer picker, fires onSelect upward.
-                setActiveCategory(null);
-                handlePick(ing);
-              }}
+              onPickIngredient={handlePickFromCategory}
               onClose={() => setActiveCategory(null)}
               insets={insets}
             />
@@ -446,6 +511,31 @@ function CategoryGridModal({
   ).current;
   const activeIndex = categories.findIndex((c) => c.id === activeCategory.id);
 
+  // Lazy page mount: the pager keeps all 10 `<View key>` children (count and
+  // keys must stay fixed or Android loses the page index), but the grid inside
+  // a page is only rendered once that page has been visited or is adjacent to
+  // the active one — so opening a category mounts ~3 pages of cells instead of
+  // all 613. Once mounted a page stays mounted for the modal session, which
+  // keeps swipe-back and repeated tab taps free of blank frames.
+  const pageCount = categories.length;
+  const [mountedPages, setMountedPages] = useState<ReadonlySet<number>>(
+    () => new Set(neighborIndices(initialPageIndex, pageCount)),
+  );
+  const mountAround = useCallback(
+    (idx: number) => {
+      setMountedPages((prev) => {
+        const missing = neighborIndices(idx, pageCount).filter(
+          (i) => !prev.has(i),
+        );
+        if (missing.length === 0) return prev;
+        const next = new Set(prev);
+        missing.forEach((i) => next.add(i));
+        return next;
+      });
+    },
+    [pageCount],
+  );
+
   const centerTab = useCallback((idx: number) => {
     const layout = tabLayouts.current[idx];
     const scrollView = tabScrollRef.current;
@@ -457,20 +547,47 @@ function CategoryGridModal({
 
   const handleTabPress = useCallback(
     (idx: number) => {
-      pagerRef.current?.setPage(idx);
+      // Mount the target (and its neighbours) in this same event so the page
+      // has content by the time the pager lands on it — onPageSelected alone
+      // would be too late (iOS fires it only after the scroll settles).
+      mountAround(idx);
+      // An animated setPage scrolls through every page in between; animate
+      // only when all of them are already mounted, otherwise the user would
+      // watch blank pages fly past — jump instantly instead.
+      const from = Math.max(0, activeIndex);
+      const lo = Math.min(from, idx);
+      const hi = Math.max(from, idx);
+      const allMounted = Array.from(
+        { length: hi - lo + 1 },
+        (_, i) => lo + i,
+      ).every((i) => mountedPages.has(i));
+      if (allMounted) {
+        pagerRef.current?.setPage(idx);
+      } else {
+        pagerRef.current?.setPageWithoutAnimation(idx);
+      }
       onChangeCategory(categories[idx]);
       centerTab(idx);
     },
-    [categories, onChangeCategory, centerTab],
+    [
+      activeIndex,
+      mountedPages,
+      mountAround,
+      categories,
+      onChangeCategory,
+      centerTab,
+    ],
   );
 
   const handlePageSelected = useCallback(
     (e: { nativeEvent: { position: number } }) => {
       const idx = e.nativeEvent.position;
+      // Pre-mount the next neighbour so the following swipe reveals content.
+      mountAround(idx);
       onChangeCategory(categories[idx]);
       centerTab(idx);
     },
-    [categories, onChangeCategory, centerTab],
+    [mountAround, categories, onChangeCategory, centerTab],
   );
 
   // Center the initial active tab once layout completes — onLayout callbacks
@@ -501,6 +618,8 @@ function CategoryGridModal({
       >
         <Pressable
           onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.backButton,
             pressed && { opacity: 0.6 },
@@ -533,7 +652,12 @@ function CategoryGridModal({
             returnKeyType="search"
           />
           {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")}>
+            <Pressable
+              onPress={() => setSearch("")}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="검색어 지우기"
+            >
               <Ionicons
                 name="close-circle"
                 size={20}
@@ -562,6 +686,8 @@ function CategoryGridModal({
                 key={cat.id}
                 onPress={() => handleTabPress(idx)}
                 onLayout={onTabLayout(idx)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
                 style={styles.tab}
               >
                 <Text
@@ -583,59 +709,84 @@ function CategoryGridModal({
         initialPage={initialPageIndex}
         onPageSelected={handlePageSelected}
       >
-        {categories.map((cat) => {
-          const all = ingredientsByCategory.get(cat.id) ?? [];
-          const filtered =
-            trimmedSearch === ""
-              ? all
-              : all.filter((i) =>
-                  i.name.toLowerCase().includes(trimmedSearch),
-                );
-          return (
-            <View key={cat.id} style={{ flex: 1 }}>
-              <ScrollView
-                contentContainerStyle={[
-                  styles.gridContent,
-                  {
-                    paddingBottom: Math.max(insets.bottom, Spacing.xl),
-                  },
-                ]}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-              >
-                {filtered.length > 0 ? (
-                  <View style={styles.itemsGrid}>
-                    {filtered.map((ing) => (
-                      <Pressable
-                        key={ing.id}
-                        onPress={() => onPickIngredient(ing)}
-                        style={({ pressed }) => [
-                          styles.itemCell,
-                          pressed && { opacity: 0.7 },
-                        ]}
-                      >
-                        <IngredientIcon ingredientId={ing.id} size={56} />
-                        <Text style={styles.itemName} numberOfLines={1}>
-                          {ing.name}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : (
-                  <View style={styles.emptyGrid}>
-                    <Text style={styles.emptyGridText}>
-                      검색 결과가 없어요
-                    </Text>
-                  </View>
-                )}
-              </ScrollView>
-            </View>
-          );
-        })}
+        {categories.map((cat, idx) => (
+          // Wrapper count/keys are fixed for PagerView; only the grid inside
+          // is lazy. Unmounted pages are empty until visited (see mountedPages).
+          <View key={cat.id} style={{ flex: 1 }}>
+            {mountedPages.has(idx) ? (
+              <CategoryPage
+                items={ingredientsByCategory.get(cat.id) ?? NO_ITEMS}
+                query={trimmedSearch}
+                bottomInset={insets.bottom}
+                onPick={onPickIngredient}
+              />
+            ) : null}
+          </View>
+        ))}
       </PagerView>
     </View>
   );
 }
+
+// ─── Category page ───────────────────────────────────────────────────────────
+// One pager page: 3-col ingredient grid filtered by the in-modal search. Every
+// mounted page receives the live query so swiping never shows an unfiltered
+// page. `memo` keeps a tab switch or another page mounting from rebuilding
+// this page's cells — hence the primitive/stable props (items come from the
+// memoised Map, onPick is a stable callback).
+
+const CategoryPage = memo(function CategoryPage({
+  items,
+  query,
+  bottomInset,
+  onPick,
+}: {
+  items: PickerIngredient[];
+  /** Trimmed, lower-cased search text; "" shows every item. */
+  query: string;
+  bottomInset: number;
+  onPick: (ing: PickerIngredient) => void;
+}) {
+  const filtered =
+    query === ""
+      ? items
+      : items.filter((i) => i.name.toLowerCase().includes(query));
+  return (
+    <ScrollView
+      contentContainerStyle={[
+        styles.gridContent,
+        { paddingBottom: Math.max(bottomInset, Spacing.xl) },
+      ]}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      {filtered.length > 0 ? (
+        <View style={styles.itemsGrid}>
+          {filtered.map((ing) => (
+            <Pressable
+              key={ing.id}
+              onPress={() => onPick(ing)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.itemCell,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <IngredientIcon ingredientId={ing.id} size={56} />
+              <Text style={styles.itemName} numberOfLines={1}>
+                {ing.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <View style={styles.emptyGrid}>
+          <Text style={styles.emptyGridText}>검색 결과가 없어요</Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+});
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
@@ -653,6 +804,8 @@ function PickerRow({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
       style={({ pressed }) => [
         styles.categoryItem,
         isSelected && styles.categoryItemSelected,
@@ -792,16 +945,19 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
     textAlign: "center",
   },
+  // 좌측 칼럼은 폭 100 − 좌우 패딩 20 = 80pt. bodySm(13)이면 둘째 줄
+  // "재료가 없어요"(한글 6자 ≈ 80pt+)가 넘쳐 "요"만 셋째 줄로 떨어진다 —
+  // 칼럼의 다른 라벨(paneLabel·recentName)과 같은 11pt 로 맞추고 가로 패딩을
+  // 없애 두 줄로 고정한다.
   recentEmpty: {
     paddingVertical: Spacing.xl,
-    paddingHorizontal: Spacing.xs,
   },
   recentEmptyText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.labelSm,
     fontWeight: FontWeight.medium,
     color: Colors.outline,
     textAlign: "center",
-    lineHeight: 18,
+    lineHeight: 16,
   },
   categoryGrid: {
     flexDirection: "row",
@@ -970,13 +1126,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.medium,
     color: Colors.outline,
     textAlign: "center",
-  },
-  placeholderRequest: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    textAlign: "center",
-    marginTop: Spacing.xs,
   },
   customAddButton: {
     marginTop: Spacing.lg,

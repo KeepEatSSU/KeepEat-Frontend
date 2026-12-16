@@ -17,12 +17,11 @@
  *     clearLocalSession/endLocalSession을 호출하지 않고 /login으로 보낸다.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,10 +30,12 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useToast } from "@/components/Toast";
+import { ConfirmModal } from "@/components/ConfirmModal";
 import {
   findPassword,
   getErrorCode,
@@ -75,6 +76,7 @@ type CooldownKey = "send" | "verify" | "reset";
 
 export default function FindPasswordScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { showTopToast } = useToast();
 
@@ -90,6 +92,8 @@ export default function FindPasswordScreen() {
 
   // step1
   const [email, setEmail] = useState("");
+  // 형식 오류를 첫 글자부터 빨갛게 보이지 않게 — 입력칸을 떠난(blur) 뒤에 켠다.
+  const [emailTouched, setEmailTouched] = useState(false);
   // step2
   const [code, setCode] = useState("");
   // step3 — resetToken은 메모리에만. 저장/로그 금지.
@@ -102,6 +106,9 @@ export default function FindPasswordScreen() {
 
   const [submitting, setSubmitting] = useState(false);
   const [stepError, setStepError] = useState("");
+  // 3단계에서의 후퇴는 resetToken을 버리고 인증을 처음부터 다시 받아야 하므로
+  // 한 번 확인한다(발송은 이메일당 3회/15분 제한이라 재시작 비용이 크다).
+  const [restartModalVisible, setRestartModalVisible] = useState(false);
   const [cooldowns, setCooldowns] = useState<Record<CooldownKey, number>>({
     send: 0,
     verify: 0,
@@ -158,7 +165,7 @@ export default function FindPasswordScreen() {
         // 계정에도 같은 문구를 준다. 여기서 계정 존재를 추측하지 않는다.
         const message = await findPassword(email.trim());
         showTopToast({
-          message: message || "인증번호가 이메일로 발송되었어요",
+          message: message || "인증번호를 이메일로 전송했어요",
           variant: "success",
         });
         if (!isResend) {
@@ -172,7 +179,7 @@ export default function FindPasswordScreen() {
             e,
             getErrorStatus(e) === null
               ? "네트워크 연결을 확인하고 다시 시도해주세요"
-              : "인증번호 발송에 실패했어요. 잠시 후 다시 시도해주세요",
+              : "인증번호 전송에 실패했어요. 잠시 후 다시 시도해주세요",
           ),
         );
       } finally {
@@ -244,11 +251,24 @@ export default function FindPasswordScreen() {
       try {
         await resetPassword(resetToken, newPassword);
         // 204 — 비로그인 플로우라 지울 로컬 세션이 없다. 로그인 화면으로.
+        // 한 문장으로 두면 토스트 폭에서 '…로그인해 주세\n요' 처럼 글자 단위로
+        // 꺾였다(QA L-3) — 문장 경계에서 두 줄로 나눈다(토스트는 최대 2줄).
+        // 둘째 줄이 혼자 다시 꺾이면 3줄째가 말줄임으로 잘리므로 짧게 둔다.
+        // 추정치(Hangul ≈0.92em, 확인 필요): 411dp 폭에서 ~1.9배 글꼴까지 한 줄.
+        // '로그인해 주세요'는 180% 에서 넘쳐 '…로그인해 주…'로 잘렸다.
         showTopToast({
-          message: "비밀번호가 변경되었습니다. 새 비밀번호로 로그인해주세요",
+          message: "비밀번호를 변경했어요\n새 비밀번호로 로그인하세요",
           variant: "success",
         });
-        router.replace("/login");
+        // 스택은 [login, 여기] 다 — pop 으로 원래 login 에 돌아간다. replace 는
+        // 최상단만 바꿔 [login, login] 이 되고, 로그인 화면에서 Android
+        // 뒤로가기가 입력값이 남은 이전 로그인 화면으로 돌아갔다. 딥링크로 이
+        // 화면만 열린 경우(pop 불가)에만 replace.
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/login");
+        }
       } catch (e) {
         if (handleRateLimit(e, "reset")) return;
         const status = getErrorStatus(e);
@@ -280,21 +300,54 @@ export default function FindPasswordScreen() {
     });
 
   // ── back: 단계 내 후퇴. 화면을 벗어나면 토큰은 그대로 소멸한다. ──────────
-  const handleBack = () => {
-    setStepError("");
+  // 헤더 ←, Android 하드웨어 뒤로가기가 모두 이 함수를 쓴다.
+  const handleBack = useCallback(() => {
     if (step === "email") {
       router.back();
       return;
     }
+    // 요청 진행 중에 step을 되돌리면 응답이 도착하면서 submitCode가
+    // setStep("password")로 다시 밀어 올려 화면이 튄다 — 끝날 때까지 무시.
+    if (submitting) return;
+    setStepError("");
     if (step === "code") {
       setCode("");
       setStep("email");
       return;
     }
+    Keyboard.dismiss();
+    setRestartModalVisible(true);
+  }, [router, step, submitting]);
+
+  // Android 하드웨어 뒤로가기 — 2·3단계에서는 화면 이탈(resetToken 소실)이
+  // 아니라 단계 후퇴로 처리한다. 1단계는 구독하지 않아 기본 동작(화면 pop).
+  // 확인 모달이 열려 있을 때는 Modal의 onRequestClose가 먼저 받는다.
+  useEffect(() => {
+    if (step === "email") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      handleBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [step, handleBack]);
+
+  // iOS 엣지 스와이프백도 같은 이유로 2·3단계에서만 끈다. _layout에서 정적으로
+  // 끄면 1단계의 login ↔ find-password 기본 제스처까지 사라진다.
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: step === "email" });
+  }, [navigation, step]);
+
+  const handleRestartConfirm = () => {
+    setRestartModalVisible(false);
+    setStepError("");
     discardTokenAndRestart();
   };
 
   const canSubmitEmail = isEmailValid && !submitting && cooldowns.send <= 0;
+  // 형식 오류 표시는 blur 뒤 또는 '@' 까지 친 뒤에만(signup.tsx 와 동일). 제출
+  // 버튼은 그와 무관하게 isEmailValid 로 잠긴다.
+  const showEmailFormatError =
+    email.length > 0 && !isEmailValid && (emailTouched || email.includes("@"));
   const canResend = !submitting && cooldowns.send <= 0;
   const canSubmitCode = isCodeValid && !submitting && cooldowns.verify <= 0;
   const canSubmitPassword =
@@ -315,10 +368,19 @@ export default function FindPasswordScreen() {
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <KeyboardAvoidingView
         style={[styles.screen, { paddingTop: insets.top }]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // keyboard-controller 의 KAV(recipe-detail·add-confirm·신고 시트와 같은
+        // 방식). RN 코어 KAV 의 Android behavior="height" 는 edge-to-edge 에서
+        // 키보드가 닫힌 뒤에도 줄인 높이를 다 돌려놓지 않아 화면 아래에 ~50dp
+        // 빈 띠가 남았다(QA M-3). padding 은 키보드와 겹치는 만큼만 넣고 닫히면
+        // 0 이 된다 — ScrollView 가 줄어든 영역을 채워 입력칸·버튼으로 스크롤된다.
+        behavior="padding"
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          // 하단 inset 을 더해 3버튼 내비게이션에서 마지막 버튼이 바 밑으로 들어가지 않게 한다(login 과 같음).
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: styles.scrollContent.paddingBottom + insets.bottom },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -326,6 +388,8 @@ export default function FindPasswordScreen() {
           <View style={styles.headerRow}>
             <Pressable
               onPress={handleBack}
+              accessibilityRole="button"
+              accessibilityLabel="뒤로 가기"
               testID="find-password.back-button"
               style={({ pressed }) => [
                 styles.backBtn,
@@ -343,7 +407,7 @@ export default function FindPasswordScreen() {
               {step === "email" &&
                 "가입한 이메일로 인증번호를 보내드려요"}
               {step === "code" &&
-                `${email.trim()} 으로 발송된\n6자리 인증번호를 입력해주세요`}
+                `${email.trim()} 주소로 전송된\n6자리 인증번호를 입력해주세요`}
               {step === "password" &&
                 (expiresInMinutes !== null
                   ? `${expiresInMinutes}분 안에 새 비밀번호를 설정해주세요`
@@ -378,14 +442,15 @@ export default function FindPasswordScreen() {
                       autoCapitalize="none"
                       autoCorrect={false}
                       returnKeyType="done"
+                      onBlur={() => setEmailTouched(true)}
                       onSubmitEditing={() => {
                         if (canSubmitEmail) submitEmail(false);
                       }}
                     />
                   </View>
-                  {email.length > 0 && !isEmailValid && (
+                  {showEmailFormatError && (
                     <Text style={styles.fieldError}>
-                      이메일 형식을 확인해주세요
+                      올바른 이메일 형식을 입력해주세요
                     </Text>
                   )}
                 </View>
@@ -455,6 +520,8 @@ export default function FindPasswordScreen() {
                       placeholderTextColor={Colors.outline}
                       style={styles.input}
                       keyboardType="number-pad"
+                      autoComplete="one-time-code"
+                      textContentType="oneTimeCode"
                       maxLength={6}
                       returnKeyType="done"
                       onSubmitEditing={() => {
@@ -549,7 +616,14 @@ export default function FindPasswordScreen() {
                       returnKeyType="next"
                       onSubmitEditing={() => confirmRef.current?.focus()}
                     />
-                    <Pressable onPress={() => setShowNew((v) => !v)}>
+                    <Pressable
+                      onPress={() => setShowNew((v) => !v)}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        showNew ? "비밀번호 숨기기" : "비밀번호 보기"
+                      }
+                    >
                       <Ionicons
                         name={showNew ? "eye-off-outline" : "eye-outline"}
                         size={18}
@@ -574,7 +648,7 @@ export default function FindPasswordScreen() {
                           isPwLengthOk && styles.checkTextPass,
                         ]}
                       >
-                        8자리 이상 16자리 미만
+                        8~15자리
                       </Text>
                     </View>
                     <View style={styles.checkItem}>
@@ -630,7 +704,14 @@ export default function FindPasswordScreen() {
                         if (canSubmitPassword) submitNewPassword();
                       }}
                     />
-                    <Pressable onPress={() => setShowConfirm((v) => !v)}>
+                    <Pressable
+                      onPress={() => setShowConfirm((v) => !v)}
+                      hitSlop={12}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        showConfirm ? "비밀번호 숨기기" : "비밀번호 보기"
+                      }
+                    >
                       <Ionicons
                         name={showConfirm ? "eye-off-outline" : "eye-outline"}
                         size={18}
@@ -686,6 +767,17 @@ export default function FindPasswordScreen() {
             )}
           </View>
         </ScrollView>
+        <ConfirmModal
+          visible={restartModalVisible}
+          title="처음으로 돌아갈까요?"
+          subtitle={"이메일 인증을 처음부터 다시 받아야 해요"}
+          confirmLabel="돌아가기"
+          cancelLabel="계속하기"
+          destructive
+          onConfirm={handleRestartConfirm}
+          onCancel={() => setRestartModalVisible(false)}
+          onRequestClose={() => setRestartModalVisible(false)}
+        />
       </KeyboardAvoidingView>
     </TouchableWithoutFeedback>
   );

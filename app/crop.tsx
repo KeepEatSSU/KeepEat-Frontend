@@ -6,8 +6,9 @@ import {
   ActivityIndicator,
   StyleSheet,
   Image,
+  BackHandler,
 } from "react-native";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
@@ -27,13 +28,18 @@ import {
   Shadows,
   LetterSpacing,
 } from "@/constants/theme";
-import { OCR_LOADING_TIPS } from "@/mocks";
+import { OCR_LOADING_TIPS } from "@/constants/ocrTips";
 import {
   parseReceiptImage,
   ocrPending,
   OcrParseError,
 } from "@/services/ocr";
 import { useToast } from "@/components/Toast";
+import {
+  getOcrResize,
+  OCR_MAX_UPLOAD_EDGE_PX,
+} from "@/utils/ocrUploadBudget";
+import { computeCropRect } from "@/utils/cropGeometry";
 
 // ─── Corner Handle ────────────────────────────────────────────────────────────
 
@@ -53,9 +59,13 @@ function CornerHandle({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
 function ProcessingOverlay({
   progress,
   tipIndex,
+  bottomInset,
+  onCancel,
 }: {
   progress: number;
   tipIndex: number;
+  bottomInset: number;
+  onCancel: () => void;
 }) {
   return (
     <View style={styles.overlayProcessing}>
@@ -74,11 +84,101 @@ function ProcessingOverlay({
           </Text>
         </View>
       </View>
+      {/* The overlay covers the top-bar "취소", so it needs its own exit.
+          Sits where the (disabled) OCR CTA is, pinned so tips don't move it. */}
+      <View style={[styles.overlayCancelArea, { paddingBottom: bottomInset }]}>
+        <Pressable
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="인식 취소"
+          style={({ pressed }) => [
+            styles.overlayCancelBtn,
+            pressed && { opacity: 0.6 },
+          ]}
+        >
+          <Text style={styles.overlayCancelText}>취소</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 // ─── Crop Screen ──────────────────────────────────────────────────────────────
+
+// Longer than a double-tap interval (~300ms), short enough not to be felt.
+const TAP_THROUGH_GUARD_MS = 500;
+
+// 업로드 전 긴 변 상한은 utils/ocrUploadBudget.ts 의 OCR_MAX_UPLOAD_EDGE_PX(2048).
+// 12MP 촬영의 크롭(창이 정사각형이라 세로 사진 기준 ≈2420×2420)이 그대로 올라가면 수 MB라 저속망에서 120초
+// 타임아웃을 잠식하고 서버 multipart 한도(1 MiB)에 걸린다. 여기서 긴 변을 먼저
+// 줄이고, 파일 크기 예산(900 KiB)은 services/ocr.ts 가 업로드 직전에 재서 맞춘다.
+
+const IMAGE_LOAD_FAILED_MESSAGE =
+  "사진을 불러오지 못했어요. 취소 후 다른 사진을 선택해주세요";
+const NO_CANDIDATES_MESSAGE =
+  "인식된 식재료가 없어요. 영역을 다시 맞춰 시도하거나, 취소 후 직접 추가해주세요";
+
+/**
+ * 크롭 창 영역을 잘라 업로드 원본(JPEG compress 1.0)을 만든다. 원본은 한 번만
+ * 디코드하고, 크롭 좌표는 그 비트맵의 실제 크기로 환산해 같은 비트맵에서 자른다
+ * — Android `Image.getSize` 는 큰 사진을 다운샘플한 크기를 주기 때문이다
+ * (utils/cropGeometry.ts). 디코드 사이에 취소됐으면 null.
+ */
+async function cropImageForOcr(
+  uri: string,
+  geometry: Omit<Parameters<typeof computeCropRect>[0], "pixel">,
+  isStale: () => boolean,
+): Promise<ImageManipulator.ImageResult | null> {
+  const sourceContext = ImageManipulator.ImageManipulator.manipulate(uri);
+  let source: ImageManipulator.ImageRef | null = null;
+  let cropContext: ImageManipulator.ImageManipulatorContext | null = null;
+  let cropped: ImageManipulator.ImageRef | null = null;
+  try {
+    source = await sourceContext.renderAsync();
+    if (isStale()) return null;
+
+    const {
+      originX,
+      originY,
+      width,
+      height,
+      source: rectSource,
+    } = computeCropRect({
+      ...geometry,
+      pixel: { width: source.width, height: source.height },
+    });
+    if (__DEV__) {
+      console.log(
+        `[crop] display ${geometry.display.width}x${geometry.display.height} pixel ${source.width}x${source.height} → ${width}x${height}@${originX},${originY} (${rectSource})`,
+      );
+    }
+    if (width <= 0 || height <= 0) {
+      // OcrParseError so the caller's catch toasts this message as-is.
+      throw new OcrParseError("사진이 영역 안에 들어오도록 다시 맞춰주세요");
+    }
+
+    // crop 뒤에 한 축만 지정한 resize 로 비율을 유지하며 긴 변을
+    // OCR_MAX_UPLOAD_EDGE_PX 로 줄인다. 작으면 업스케일하지 않는다.
+    cropContext = ImageManipulator.ImageManipulator.manipulate(source).crop({
+      originX,
+      originY,
+      width,
+      height,
+    });
+    const resize = getOcrResize({ width, height }, OCR_MAX_UPLOAD_EDGE_PX);
+    if (resize) cropContext.resize(resize);
+    cropped = await cropContext.renderAsync();
+    return await cropped.saveAsync({
+      format: ImageManipulator.SaveFormat.JPEG,
+      compress: 1.0,
+    });
+  } finally {
+    cropped?.release();
+    cropContext?.release();
+    source?.release();
+    sourceContext.release();
+  }
+}
 
 export default function CropScreen() {
   const router = useRouter();
@@ -92,9 +192,24 @@ export default function CropScreen() {
   const [tipIndex, setTipIndex] = useState(0);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const tipRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // OCR run bookkeeping. `runIdRef` is bumped on every start / cancel / unmount
+  // so a response that arrives late can tell it's stale and must not navigate.
+  const runIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The overlay "취소" sits exactly on the OCR CTA, so the second tap of a
+  // double-tap lands on the opposite button (start → instant silent cancel,
+  // cancel → instant restart). These timestamps let each press ignore that.
+  const startedAtRef = useRef(0);
+  const cancelledAtRef = useRef(0);
 
-  // Original image pixel dimensions
+  // 화면 배치용 이미지 크기(Image.getSize). Android 는 Fresco 다운샘플 때문에 긴 변
+  // 2048px 를 넘는 사진이면 실제보다 2·4배 작게 온다 — 크롭 좌표는 CTA 를 누른
+  // 뒤 디코드한 실제 크기로 환산한다(cropImageForOcr).
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
+  // Image.getSize 실패. imageSize 가 {0,0} 인 채로 남아 "불러오는 중" 안내만
+  // 반복되지 않게 실패를 따로 기억하고 CTA 를 잠근다. 성공하면 반드시 되돌린다.
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
   // Container view layout dimensions
   const [layout, setLayout] = useState({ width: 0, height: 0 });
 
@@ -104,11 +219,13 @@ export default function CropScreen() {
         uri,
         (width, height) => {
           setImageSize({ width, height });
+          setImageLoadFailed(false);
           setInlineError("");
         },
         () => {
+          setImageLoadFailed(true);
           showTopToast({
-            message: "이미지 크기를 불러오는데 실패했습니다.",
+            message: "사진을 불러오지 못했어요. 다시 선택해주세요",
             variant: "error",
           });
         }
@@ -172,20 +289,83 @@ export default function CropScreen() {
     if (tipRef.current) clearInterval(tipRef.current);
   }, []);
 
+  // Invalidates the in-flight run: aborts the upload and drops the pending
+  // add-confirm navigation. Safe to call when nothing is running.
+  const invalidateRun = useCallback(() => {
+    runIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (navTimerRef.current) {
+      clearTimeout(navTimerRef.current);
+      navTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
-    return cleanup;
-  }, [cleanup]);
+    return () => {
+      cleanup();
+      invalidateRun();
+    };
+  }, [cleanup, invalidateRun]);
+
+  // User-initiated cancel (overlay button / Android back). Stays on this
+  // screen so the user can re-crop or retry; deliberately no toast.
+  const cancelProcessing = useCallback(() => {
+    invalidateRun();
+    cleanup();
+    setIsProcessing(false);
+    setProgress(0);
+    setTipIndex(0);
+  }, [cleanup, invalidateRun]);
+
+  // Overlay button only — Android back / blur cancel immediately.
+  const handleOverlayCancel = useCallback(() => {
+    if (Date.now() - startedAtRef.current < TAP_THROUGH_GUARD_MS) return;
+    cancelledAtRef.current = Date.now();
+    cancelProcessing();
+  }, [cancelProcessing]);
+
+  // Leaving without unmounting (e.g. a notification tap pushes a route on top
+  // of this modal) counts as a cancel — otherwise the late response would push
+  // add-confirm over wherever the user went, and the back handler below would
+  // swallow that screen's back press. Harmless after our own add-confirm push.
+  useFocusEffect(
+    useCallback(() => {
+      return () => cancelProcessing();
+    }, [cancelProcessing]),
+  );
+
+  // Registered only while processing — this screen stays mounted underneath
+  // add-confirm, so an unconditional handler would hijack its back press.
+  useEffect(() => {
+    if (!isProcessing) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      cancelProcessing();
+      return true;
+    });
+    return () => sub.remove();
+  }, [isProcessing, cancelProcessing]);
 
   const startProcessing = async () => {
     if (!uri) {
       setInlineError("사진을 다시 선택해주세요");
       return;
     }
+    // CTA 는 잠겨 있고 안내는 inline 으로 계속 보인다 — 방어용.
+    if (imageLoadFailed) return;
     if (imageSize.width === 0 || layout.width === 0) {
-      setInlineError("이미지 로딩 중입니다. 잠시만 기다려주세요.");
+      setInlineError("사진을 불러오는 중이에요. 잠시만 기다려주세요");
       return;
     }
     if (isProcessing) return;
+    if (Date.now() - cancelledAtRef.current < TAP_THROUGH_GUARD_MS) return;
+    startedAtRef.current = Date.now();
+
+    invalidateRun();
+    const runId = runIdRef.current;
+    const isStale = () => runIdRef.current !== runId;
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setIsProcessing(true);
     setInlineError("");
@@ -209,90 +389,95 @@ export default function CropScreen() {
       setTipIndex((i) => (i + 1) % OCR_LOADING_TIPS.length);
     }, 3000);
 
+    // 화면 변환은 첫 await 전에 읽어 둔다(디코드 중 값이 바뀌어도 누른 시점 기준).
+    const cropGeometry = {
+      layout,
+      display: imageSize,
+      transform: {
+        translateX: translateX.value,
+        translateY: translateY.value,
+        scale: scale.value,
+      },
+    };
+
     try {
-      // 1. Calculate Crop Box
-      const cw = layout.width;
-      const ch = layout.height;
-      const W = imageSize.width;
-      const H = imageSize.height;
+      // 1–2. Crop — 화면 크롭 창(styles.cropWindow)을 원본 픽셀 사각형으로 바꿔
+      //      자르고 긴 변을 줄인다. 여기서는 compress 1.0 으로 저장하고, 업로드용
+      //      JPEG(0.8부터 예산 사다리)는 parseReceiptImage 가 이 결과에서 매번 새로
+      //      만든다. 디코드 실패는 아래 catch 의 "사진을 처리하지 못했어요"다.
+      const manipResult = await cropImageForOcr(uri, cropGeometry, isStale);
 
-      const coverRatio = Math.max(cw / W, ch / H);
-      const imageRenderWidth = W * coverRatio;
-      const imageRenderHeight = H * coverRatio;
-      const imageContentLeft = (cw - imageRenderWidth) / 2;
-      const imageContentTop = (ch - imageRenderHeight) / 2;
+      // Cancelled while cropping — don't start the upload.
+      if (manipResult === null || isStale()) return;
 
-      // Crop Window layout defined by styles (top 20%, left 10%, width 80%, height 60%)
-      const CROP_LEFT = cw * 0.1;
-      const CROP_TOP = ch * 0.2;
-      const CROP_WIDTH = cw * 0.8;
-      const CROP_HEIGHT = ch * 0.6;
-
-      const tx = translateX.value;
-      const ty = translateY.value;
-      const s = scale.value;
-
-      const getPixelX = (viewX: number) => {
-        const px = viewX - cw / 2;
-        const ix = (px - tx) / s + cw / 2;
-        return (ix - imageContentLeft) / coverRatio;
-      };
-
-      const getPixelY = (viewY: number) => {
-        const py = viewY - ch / 2;
-        const iy = (py - ty) / s + ch / 2;
-        return (iy - imageContentTop) / coverRatio;
-      };
-
-      let pixelX = getPixelX(CROP_LEFT);
-      let pixelY = getPixelY(CROP_TOP);
-      let pixelX_br = getPixelX(CROP_LEFT + CROP_WIDTH);
-      let pixelY_br = getPixelY(CROP_TOP + CROP_HEIGHT);
-
-      // Math.round to make it pixel-perfect integer
-      const originX = Math.round(Math.max(0, Math.min(W, pixelX)));
-      const originY = Math.round(Math.max(0, Math.min(H, pixelY)));
-      const endX = Math.round(Math.max(0, Math.min(W, pixelX_br)));
-      const endY = Math.round(Math.max(0, Math.min(H, pixelY_br)));
-
-      const cropWidth = endX - originX;
-      const cropHeight = endY - originY;
-
-      if (cropWidth <= 0 || cropHeight <= 0) {
-        throw new Error("크롭 영역이 유효하지 않습니다.");
-      }
-
-      // 2. Manipulate Image
-      const manipResult = await ImageManipulator.manipulateAsync(
-        uri,
-        [{ crop: { originX, originY, width: cropWidth, height: cropHeight } }],
-        { format: ImageManipulator.SaveFormat.JPEG, compress: 1.0 }
+      // 3. Upload to OCR — 크기(width/height)도 넘겨 예산 사다리의 축소 단계를
+      //    계산하게 한다.
+      const candidates = await parseReceiptImage(
+        manipResult,
+        controller.signal,
       );
 
-      // 3. Upload to OCR
-      const candidates = await parseReceiptImage(manipResult.uri);
-      
-      cleanup();
-      setProgress(100);
-      ocrPending.set(candidates);
-      setTimeout(() => {
+      // Cancelled / left the screen while the response was in flight. The
+      // canceller already reset the UI (and a newer run may own the timers),
+      // so just drop the result.
+      if (isStale()) return;
+
+      // 후보 0건(형태 미관찰, BE-OCR-3): 100% 로 채우고 빈 카드로 넘기면 인식이
+      // 된 것처럼 보인다. crop 에 머물러 inline 으로 알린다 — iOS fullScreenModal
+      // 에선 토스트가 안 보일 수 있다. 사용자는 영역을 다시 맞춰 재시도하거나
+      // 취소 후 직접 추가한다.
+      if (candidates.length === 0) {
+        cleanup();
+        abortRef.current = null;
         setIsProcessing(false);
         setProgress(0);
         setTipIndex(0);
+        setInlineError(NO_CANDIDATES_MESSAGE);
+        return;
+      }
+
+      cleanup();
+      setProgress(100);
+      navTimerRef.current = setTimeout(() => {
+        navTimerRef.current = null;
+        if (isStale()) return;
+        abortRef.current = null;
+        setIsProcessing(false);
+        setProgress(0);
+        setTipIndex(0);
+        ocrPending.set(candidates);
         router.push("/add-confirm" as never);
       }, 300);
     } catch (e: any) {
+      // Cancel / unmount: checked before anything else so an aborted request
+      // never surfaces as an "OCR 실패" toast. The canceller already reset the
+      // UI (and a newer run may own the timers), so don't touch them here.
+      if (isStale()) return;
+
       cleanup();
+      abortRef.current = null;
       setIsProcessing(false);
       setProgress(0);
       setTipIndex(0);
+      if (e instanceof OcrParseError && e.cancelled) return;
+      // 확정 세션 만료는 원래 요청의 401 로 돌아온다(services/api.ts). 곧 /login
+      // 으로 교체되므로 토스트만 생략한다 — 위의 상태 복구는 이미 끝났다.
+      if (e instanceof OcrParseError && e.status === 401) return;
+      // Non-OcrParseError (e.g. a native ImageManipulator failure) carries a
+      // raw, often English message — never show it.
       const msg =
         e instanceof OcrParseError
           ? e.message
-          : e.message || "OCR을 처리하지 못했어요. 잠시 후 다시 시도해주세요";
+          : "사진을 처리하지 못했어요. 다시 시도해주세요";
       showTopToast({ message: msg, variant: "error" });
     }
   };
+
+  // 로드 실패 안내는 상태에서 파생시켜 onLayout 의 inlineError 초기화에 지워지지 않는다.
+  const shownInlineError = imageLoadFailed
+    ? IMAGE_LOAD_FAILED_MESSAGE
+    : inlineError;
+  const isCtaDisabled = isProcessing || imageLoadFailed;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -300,11 +485,7 @@ export default function CropScreen() {
       <View style={styles.topBar}>
         <Pressable
           onPress={() => {
-            if (isProcessing) {
-              cleanup();
-              setIsProcessing(false);
-              setProgress(0);
-            }
+            if (isProcessing) cancelProcessing();
             router.back();
           }}
           style={({ pressed }) => [
@@ -321,11 +502,14 @@ export default function CropScreen() {
         <View 
           style={styles.imageContainer}
           onLayout={(e) => {
-            setLayout({
-              width: e.nativeEvent.layout.width,
-              height: e.nativeEvent.layout.height,
-            });
-            setInlineError("");
+            const { width, height } = e.nativeEvent.layout;
+            setLayout({ width, height });
+            // 크기가 바뀔 때만 안내를 지운다. inline 안내가 나타나면 mainArea 의
+            // 가운데 정렬이 밀려 이 뷰의 y 만 바뀌어도 onLayout 이 다시 오는데,
+            // 여기서 무조건 지우면 방금 띄운 안내가 같은 프레임에 사라진다.
+            if (width !== layout.width || height !== layout.height) {
+              setInlineError("");
+            }
           }}
         >
           {uri ? (
@@ -377,10 +561,10 @@ export default function CropScreen() {
             영역을 맞추세요 (핀치로 확대/축소)
           </Text>
         </View>
-        {inlineError !== "" && (
+        {shownInlineError !== "" && (
           <View style={styles.inlineValidation}>
             <Ionicons name="alert-circle" size={17} color={Colors.error} />
-            <Text style={styles.inlineValidationText}>{inlineError}</Text>
+            <Text style={styles.inlineValidationText}>{shownInlineError}</Text>
           </View>
         )}
       </View>
@@ -394,28 +578,42 @@ export default function CropScreen() {
       >
         <Pressable
           onPress={startProcessing}
-          disabled={isProcessing}
+          disabled={isCtaDisabled}
+          // Label on the Pressable so the screen reader still has a name for
+          // the button while its visible text is hidden during processing.
+          accessibilityRole="button"
+          accessibilityLabel="식재료 인식하기"
           style={({ pressed }) => [
             styles.ocrButton,
-            isProcessing ? styles.ocrButtonDisabled : styles.ocrButtonActive,
-            !isProcessing &&
+            isCtaDisabled ? styles.ocrButtonDisabled : styles.ocrButtonActive,
+            !isCtaDisabled &&
               pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
           ]}
         >
-          <Text
-            style={[
-              styles.ocrButtonText,
-              isProcessing && styles.ocrButtonTextDisabled,
-            ]}
-          >
-            OCR 하기
-          </Text>
+          {/* Label hidden while processing: the overlay "취소" sits exactly
+              on this button, and any bleed-through mixed the two labels
+              ("식재료 취소 인식하기" on device). The pill keeps its height. */}
+          {!isProcessing && (
+            <Text
+              style={[
+                styles.ocrButtonText,
+                imageLoadFailed && styles.ocrButtonTextDisabled,
+              ]}
+            >
+              식재료 인식하기
+            </Text>
+          )}
         </Pressable>
       </View>
 
       {/* ── Processing Overlay ── */}
       {isProcessing && (
-        <ProcessingOverlay progress={progress} tipIndex={tipIndex} />
+        <ProcessingOverlay
+          progress={progress}
+          tipIndex={tipIndex}
+          bottomInset={Math.max(insets.bottom, 16) + 8}
+          onCancel={handleOverlayCancel}
+        />
       )}
     </View>
   );
@@ -615,8 +813,9 @@ const styles = StyleSheet.create({
     color: Colors.onPrimary,
     letterSpacing: LetterSpacing.tight,
   },
+  // 사진 로드 실패로 잠긴 CTA: 회색 배경 위에 흰 글자가 남지 않게.
   ocrButtonTextDisabled: {
-    color: Colors.outline,
+    color: Colors.onSurfaceVariant,
   },
   overlayProcessing: {
     ...StyleSheet.absoluteFillObject,
@@ -666,5 +865,28 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     textAlign: "center",
     lineHeight: 24,
+  },
+  // Mirrors bottomArea / ocrButton geometry so "취소" lands on the CTA's spot.
+  overlayCancelArea: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: Spacing.xl,
+  },
+  // Opaque, same as ConfirmModal's cancel button — a translucent face let
+  // the disabled CTA underneath show through (device QA 2026-09-24).
+  overlayCancelBtn: {
+    height: 56,
+    borderRadius: Radius.xl,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.surfaceContainerHigh,
+  },
+  overlayCancelText: {
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurfaceVariant,
+    letterSpacing: LetterSpacing.tight,
   },
 });

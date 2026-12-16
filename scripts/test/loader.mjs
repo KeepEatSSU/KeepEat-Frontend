@@ -24,6 +24,10 @@ const STUBS = new Map([
   ["expo-notifications", stubUrl("expo-notifications.mjs")],
   ["expo-constants", stubUrl("expo-constants.mjs")],
   ["react-native", stubUrl("react-native.mjs")],
+  // Sign in with Apple(services/appleAuth.ts). expo-crypto 는 동적 import 로도
+  // 이 훅을 거친다.
+  ["expo-apple-authentication", stubUrl("expo-apple-authentication.mjs")],
+  ["expo-crypto", stubUrl("expo-crypto.mjs")],
 ]);
 
 const EXTENSIONS = ["", ".ts", ".tsx", ".mjs", ".js", "/index.ts", "/index.tsx"];

@@ -58,7 +58,7 @@ appId: com.anonymous.keepeat_front.demo
     timeout: 10000
 # 캡처: 수동 등록 진입 화면
 - takeScreenshot: ${SCREENSHOT_DIR}/add-manual
-# 입력 없이 뒤로 → 홈 복귀 (add-confirm 은 뒤로가기 가로채기 없음)
+# 입력 없이 뒤로 → 홈 복귀 (add-confirm 은 입력이 없으면 뒤로가기를 가로채지 않음 — 입력이 있으면 취소 확인 모달)
 - back
 - extendedWaitUntil:
     visible:

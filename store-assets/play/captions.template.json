@@ -1,0 +1,82 @@
+[
+  {
+    "file": "01-home.png",
+    "title": "냉장고를 {한눈에}",
+    "subtitle": "실온·냉장·냉동별 남은 기한까지",
+    "alt": "KeepEat 냉장고 홈 화면. 식재료 카드마다 실온·냉장·냉동 보관 방법과 남은 소비기한(D-day)이 보이고, 기한이 가까운 재료가 앞에 놓여요.",
+    "screen": "냉장고 홈",
+    "route": "app/(tabs)/index.tsx",
+    "prepare": "실온·냉장·냉동이 섞인 식재료 8개 이상, D-day 가 D-2 ~ D-30 으로 다양하게. 지난 재료(빨간 D+ 배지)와 알림 벨 9+ 배지는 정리하고 찍는다.",
+    "evidence": "보관 칩·D-day 배지: app/(tabs)/index.tsx (STORAGE_CHIP_STYLE, getDDayInfo), 남은 기한 짧은 순 정렬: app/(tabs)/index.tsx:636-643, docs/product/ingredient.md '화면 동작'"
+  },
+  {
+    "file": "02-ai-swipe.png",
+    "title": "있는 재료로 {AI 추천}",
+    "subtitle": "하루 한 번, 맞춤 레시피 5개",
+    "alt": "AI 레시피 추천 화면. 냉장고 재료로 만든 추천 레시피 카드를 넘겨 보며 마음에 드는 레시피를 저장해요.",
+    "screen": "AI 레시피 추천 스와이프",
+    "route": "app/recipe-swipe.tsx",
+    "prepare": "추천 카드 앞면(레시피 이름·재료 N개·칼로리). 추천은 계정당 하루 1회이고 보유 재료 3개 이상·양념 3개 이상이 있어야 생성된다. 전날 받아 둔 결과는 24시간 캐시로 다시 열 수 있다.",
+    "evidence": "5개(보유 재료만 3 + 추가 구매 2)·하루 1회: app/(tabs)/recipe.tsx 안내 모달, backend AsyncRecipeService.java:60-65, RecipeAiService.java (RECIPE_DAILY_LIMIT_EXCEEDED, 재료/양념 각 3개 미만이면 INSUFFICIENT_INGREDIENTS)"
+  },
+  {
+    "file": "03-receipt-crop.png",
+    "title": "{영수증 사진} 한 장으로",
+    "subtitle": "사진 속 식재료를 찾아 바로 등록",
+    "alt": "영수증 사진 인식 화면. 장보기 영수증에서 식재료가 적힌 부분을 잘라 인식을 시작해요.",
+    "screen": "사진 인식(자르기)",
+    "route": "app/crop.tsx",
+    "prepare": "촬영용 장보기 영수증(카드번호·매장 정보 없는 것) 위에 자르기 영역과 '식재료 인식하기' 버튼이 보이게.",
+    "evidence": "갤러리/카메라 → crop → OCR: components/AddMenuSheet.tsx, docs/flows/ocr-flow.md. 서버는 식료품 영수증·온라인 장보기 결제내역을 파싱(backend ocr/OpenAiClient.java SYSTEM_PROMPT). 식재료 실물 사진 인식은 하지 않는다."
+  },
+  {
+    "file": "04-add-confirm.png",
+    "title": "소비기한은 {미리 채워요}",
+    "subtitle": "보관 방법에 맞춘 예상 기한, 수정도 쉽게",
+    "alt": "식재료 등록 확인 화면. 인식된 식재료의 수량, 보관 방법, 예상 소비기한을 확인하고 고칠 수 있어요.",
+    "screen": "등록 확인(인식 결과 확인·수정)",
+    "route": "app/add-confirm.tsx",
+    "prepare": "인식된 카드 3~4장, 보관 칩과 예상 소비기한이 채워진 상태. 빨간 오류 카드(미매칭)가 보이지 않게.",
+    "evidence": "보관 옵션 평균으로 자동 계산된 expiryDate 전송, 빠른 소비기한 선택(QuickExpiryPicker): docs/product/ingredient.md 'API와 매핑', components/IngredientEditCard.tsx:442 (QuickExpiryPicker)"
+  },
+  {
+    "file": "05-expiry-notification.png",
+    "title": "{기한 임박} 알림",
+    "subtitle": "3일 안에 먹을 재료를 아침에 알려요",
+    "alt": "소비기한 임박 알림. 3일 안에 소비기한이 끝나는 식재료를 아침에 알려 줘요.",
+    "screen": "소비기한 알림(알림함 또는 OS 알림)",
+    "route": "components/NotificationPopup.tsx",
+    "prepare": "'식재료 소비기한 임박' 알림이 보이게. 알림 권한 허용 필요. 서버 알림 제목의 이모지는 앱 화면 안이라 괜찮지만 캡션에는 쓰지 않는다.",
+    "evidence": "매일 09:00(KST), 오늘~+3일 소비기한: backend notification/scheduler/IngredientExpiryScheduler.java:33-36"
+  },
+  {
+    "file": "06-recipe-detail.png",
+    "title": "{있는 재료}, 없는 재료",
+    "subtitle": "인분 조절과 부족한 재료 바로 추가",
+    "alt": "레시피 상세 화면. 내 냉장고에 있는 재료와 없는 재료가 나뉘어 보이고, 인분을 바꾸거나 부족한 재료를 바로 추가해요.",
+    "screen": "레시피 상세",
+    "route": "app/recipe-detail.tsx",
+    "prepare": "있는 재료와 없는 재료가 함께 있고 2인분 이상. 레시피 이름이 테스트용 문자열이 아니게.",
+    "evidence": "보유 X/Y, 인분 조절, 부족 재료 냉장고 추가: docs/product/recipe.md '레시피 상세과 조리', '인분 계산'"
+  },
+  {
+    "file": "07-cooking-mode.png",
+    "title": "단계별 {요리 모드}",
+    "subtitle": "조리 시간은 타이머로 바로",
+    "alt": "요리 모드 화면. 조리 단계를 하나씩 보여 주고, 지시문의 조리 시간을 누르면 타이머가 시작돼요.",
+    "screen": "요리 모드",
+    "route": "app/cooking-step.tsx",
+    "prepare": "조리 시간이 든 단계 + 타이머 표시.",
+    "evidence": "지시문의 시간 표현 탭 → 타이머 즉시 시작: app/cooking-step.tsx (handleTimeTap), docs/product/recipe.md '조리 단계 타이머'. 종료 시 백그라운드·잠금 화면 알림은 미구현이라 캡션에서 '알려줘요' 류 표현은 쓰지 않는다."
+  },
+  {
+    "file": "08-recipe-explore.png",
+    "title": "{레시피} 찾아보기",
+    "subtitle": "조리법·난이도·칼로리로 골라 보기",
+    "alt": "레시피 탭 화면. 레시피를 검색하고 조리법, 난이도, 칼로리로 골라 볼 수 있어요.",
+    "screen": "레시피 탭(목록 또는 필터 시트)",
+    "route": "app/(tabs)/explore.tsx",
+    "prepare": "레시피 목록 또는 필터 시트. 데모/테스트 레시피가 위쪽에 보이지 않게.",
+    "evidence": "검색, 조리법·난이도·칼로리 필터: app/(tabs)/explore.tsx, components/RecipeFilterSheet.tsx"
+  }
+]

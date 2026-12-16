@@ -5,9 +5,9 @@ appId: com.anonymous.keepeat_front.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml
-# 레시피 탭 (전체 레시피 목록)
+# 탐색 탭 (전체 레시피 목록)
 - tapOn:
-    text: "레시피"
+    text: "탐색"
 - extendedWaitUntil:
     visible:
       id: "recipe-list.card"

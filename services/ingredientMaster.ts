@@ -15,8 +15,9 @@
  *
  * ETag handling
  *   We persist the server's ETag and send it as `If-None-Match` on the next
- *   fetch. axios's default `validateStatus` rejects 304, so we widen it to
- *   `s === 200 || s === 304` and branch on status.
+ *   fetch — but only when the cached body was restored into memory (see
+ *   `fetchMaster`). axios's default `validateStatus` rejects 304, so we widen
+ *   it to `s === 200 || s === 304` and branch on status.
  *
  * Why bypass `services/api.ts`?
  *   We use the shared `api` instance to inherit the Bearer-token + refresh
@@ -155,7 +156,8 @@ export type FetchMasterSource =
 /**
  * Loads the master into memory. Stale-while-revalidate:
  *   1. Hydrate from AsyncStorage immediately (if memory is empty).
- *   2. Fire GET with the saved ETag (if any).
+ *   2. Fire GET with the saved ETag (if any, and only when a snapshot is in
+ *      memory — otherwise a 304 would leave us with nothing to keep).
  *   3. On 200: replace + persist + save new ETag.
  *   4. On 304: keep current.
  *   5. On error: keep current; return "cached" / "local-fallback".
@@ -189,7 +191,11 @@ export async function fetchMaster(): Promise<FetchMasterSource> {
     const { status, data, headers } = await api.get<MasterResponse>(
       MASTER_URL,
       {
-        headers: etag ? { "If-None-Match": etag } : undefined,
+        // Conditional only when we actually hold a body. An ETag without a
+        // usable snapshot (corrupt cache, schema change) would get a 304 and
+        // pin us to the bundled seed until the server's ETag changes.
+        headers:
+          etag && memorySnapshot ? { "If-None-Match": etag } : undefined,
         // axios's default validateStatus rejects 304. Widen so we can handle
         // both branches in the success path.
         validateStatus: (s: number) => s === 200 || s === 304,

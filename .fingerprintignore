@@ -1,0 +1,12 @@
+# 로컬 Gradle 빌드·IDE가 node_modules 안에 남기는 파일.
+# 이 파일들이 지문에 들어가면 내 컴퓨터의 지문이 CI·EAS 빌드의 지문과 달라진다.
+**/android/.classpath
+**/android/.project
+**/android/.settings
+**/android/.settings/**/*
+**/android/build
+**/android/build/**/*
+**/android/.cxx
+**/android/.cxx/**/*
+**/android/.gradle
+**/android/.gradle/**/*

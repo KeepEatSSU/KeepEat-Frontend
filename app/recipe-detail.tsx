@@ -11,8 +11,10 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { isAxiosError } from "axios";
 import {
   Colors,
   Spacing,
@@ -37,7 +39,8 @@ import {
   type RecipeDetailDto,
   type RecipeIngredientDto,
 } from "@/services/recipes";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
+import { reportRecipe } from "@/services/recipeReports";
 import { formatAmount } from "@/utils/recipeServings";
 import {
   createIngredients,
@@ -47,6 +50,7 @@ import {
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import { IngredientEditCard } from "@/components/IngredientEditCard";
 import { ConfirmModal } from "@/components/ConfirmModal";
+import { RecipeReportSheet } from "@/components/RecipeReportSheet";
 import { BottomGlassActions } from "@/components/BottomGlassActions";
 import { useToast } from "@/components/Toast";
 import { ErrorScreen } from "@/components/ErrorScreen";
@@ -69,9 +73,17 @@ export interface MappedRecipeDetail
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-// parseAmount / formatAmount는 utils/recipeServings.ts로 옮겨 cooking-ready와
-// 공유. recipe-detail 단독으로 쓰던 시절의 인라인 정의에서 옮긴 것일 뿐
-// 동작은 동일.
+// 인분 스케일링(formatAmount)은 utils/recipeServings.ts에 있고 cooking-ready와
+// 공유한다. 표기별 동작은 그 파일 주석과 docs/product/recipe.md 참고.
+
+// 서버가 처리했는지 알 수 없는 실패: 응답 없이 끝난 요청(타임아웃·네트워크
+// 단절)과 5xx(게이트웨이 타임아웃처럼 앱 서버가 커밋한 뒤에도 올 수 있다).
+// 400/404 는 등록이 원자적이라(실측 BE-ING-3) 서버에 남는 것이 없다. 호출부가
+// 직접 취소한 요청은 제외.
+function isUnconfirmedRequestError(error: unknown): boolean {
+  if (!isAxiosError(error) || error.code === "ERR_CANCELED") return false;
+  return !error.response || error.response.status >= 500;
+}
 
 // Reaction toggle semantics (same as explore.tsx's card-level helper):
 //   current === type → clear  (count-1)
@@ -126,6 +138,8 @@ function PortionsStepper({
     <View style={styles.stepperTrack}>
       <Pressable
         onPress={() => onChange(Math.max(1, portions - 1))}
+        accessibilityRole="button"
+        accessibilityLabel="인분 줄이기"
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -136,6 +150,8 @@ function PortionsStepper({
       <Text style={styles.stepperValue}>{portions}인분</Text>
       <Pressable
         onPress={() => onChange(portions + 1)}
+        accessibilityRole="button"
+        accessibilityLabel="인분 늘리기"
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -178,21 +194,33 @@ function OwnedRow({
 function MissingRow({
   item,
   portions,
+  isAdded,
   onAddToFridge,
 }: {
   item: RecipeIngredientDto;
   portions: number;
+  /** 이 화면에서 방금 냉장고에 추가한 재료 — "추가" 대신 "추가됨"을 보여준다. */
+  isAdded: boolean;
   onAddToFridge: () => void;
 }) {
+  const { showTopToast } = useToast();
+
   const handleBuy = () => {
     const url = `https://m.coupang.com/nm/search?q=${encodeURIComponent(item.name)}`;
-    Linking.openURL(url);
+    // openURL 은 열 수 있는 앱(브라우저)이 없으면 reject 한다 — 무반응 대신 안내.
+    Linking.openURL(url).catch(() => {
+      showTopToast({
+        message: "구매 페이지를 열지 못했어요. 잠시 후 다시 시도해주세요",
+        variant: "error",
+      });
+    });
   };
 
   // PENDING ingredients are still being onboarded server-side; hide the
-  // "추가" affordance entirely so the user can't try to register a row
-  // that the backend will reject. The row otherwise renders identically
-  // to ACTIVE missing items — no inline badge.
+  // "추가" affordance so the user can't try to register a row the backend
+  // may not accept yet. The row otherwise renders identically to ACTIVE
+  // missing items — no inline badge. 확인 필요: PENDING 재료가 든 레시피를
+  // `/cook` 이 거절하는지는 미실측이라(probe 2026-09-24) 조리 CTA 는 막지 않는다.
   const isPending = item.status === "PENDING";
 
   return (
@@ -209,6 +237,8 @@ function MissingRow({
         </Text>
         <Pressable
           onPress={handleBuy}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.name} 구매`}
           style={({ pressed }) => [
             styles.actionChip,
             styles.buyChip,
@@ -217,18 +247,32 @@ function MissingRow({
         >
           <Text style={styles.buyChipText}>구매</Text>
         </Pressable>
-        {!isPending && (
-          <Pressable
-            onPress={onAddToFridge}
-            style={({ pressed }) => [
-              styles.actionChip,
-              styles.addChip,
-              pressed && { opacity: 0.7 },
-            ]}
-          >
-            <Text style={styles.addChipText}>추가</Text>
-          </Pressable>
-        )}
+        {!isPending &&
+          (isAdded ? (
+            // View 그대로(Pressable 로 바꾸면 중복 등록 방지 의도가 깨진다) —
+            // 스크린리더에는 비활성 버튼으로 읽히게 role/state 만 준다.
+            <View
+              style={[styles.actionChip, styles.addedChip]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: true }}
+              accessibilityLabel={`${item.name} 냉장고에 추가됨`}
+            >
+              <Text style={styles.addedChipText}>추가됨</Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={onAddToFridge}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name} 냉장고에 추가`}
+              style={({ pressed }) => [
+                styles.actionChip,
+                styles.addChip,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Text style={styles.addChipText}>추가</Text>
+            </Pressable>
+          ))}
       </View>
     </View>
   );
@@ -290,6 +334,11 @@ function StepRow({
 
 const SHEET_HEIGHT = 520;
 
+// 본문 하단 보호 여백 = 이 값 + insets.bottom. 하단 CTA 는 glass overlay 라 마지막
+// 내용(조리 순서·신고 링크)이 버튼 뒤에 가려지지 않게 둔다. 104 + 제스처 내비
+// (Pixel 실측 약 24dp) = 예전 고정값 128.
+const SCROLL_BOTTOM_PADDING_BASE = 104;
+
 export default function RecipeDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -301,6 +350,8 @@ export default function RecipeDetailScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
+  // ErrorScreen의 "다시 시도하기"가 올리는 카운터 — 같은 id로 상세를 다시 받는다.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchRecipeDetail = async () => {
@@ -351,7 +402,16 @@ export default function RecipeDetailScreen() {
     };
 
     fetchRecipeDetail();
-  }, [id]);
+  }, [id, reloadKey]);
+
+  // 딥링크 등으로 뒤 스택 없이 진입했으면 back()이 무동작이라 탭으로 보낸다.
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/(tabs)");
+  };
 
   const [portions, setPortions] = useState(1);
   // True while the "내 레시피에 추가" PATCH is in-flight — gates the button
@@ -360,6 +420,9 @@ export default function RecipeDetailScreen() {
   // Unregister (내 레시피에서 해제) flow — confirm modal + in-flight gate.
   const [unregisterModalVisible, setUnregisterModalVisible] = useState(false);
   const [unregistering, setUnregistering] = useState(false);
+  // 레시피 신고 시트 — 공용 레시피는 AI 생성 + 사용자 저장으로 공유되는
+  // 콘텐츠라 Play 정책상 앱 안 신고 경로가 필요하다(docs/product/recipe.md "신고").
+  const [reportVisible, setReportVisible] = useState(false);
 
   // ── Add-to-fridge modal ──
   const [addModalVisible, setAddModalVisible] = useState(false);
@@ -373,6 +436,18 @@ export default function RecipeDetailScreen() {
     expirationDate: null,
   });
   const [addSubmitting, setAddSubmitting] = useState(false);
+  // 시트를 연 레시피 재료명. 시트 안에서 "내 재료"로 이름을 바꿔도
+  // 어느 행을 "추가됨"으로 표시할지는 이 값으로 정한다.
+  const [addTargetName, setAddTargetName] = useState<string | null>(null);
+  // 이 화면에서 냉장고에 추가한 재료명(세션 한정). by-recipe 재조회가 커스텀
+  // 재료를 매칭하지 않아 '없는 재료'에 남더라도 "추가" 버튼을 "추가됨"으로
+  // 바꿔 중복 등록을 막는다.
+  const [addedNames, setAddedNames] = useState<string[]>([]);
+  const ownedRefreshIdRef = useRef(0);
+  // 직전 "추가" 요청이 응답 없음·5xx 로 실패해 서버 반영 여부를 모르는 상태. 등록은
+  // 멱등이 아니라(같은 마스터 재전송 → 중복 행, 실측 BE-ING-1) 재시도 전에
+  // 보유 매칭으로 먼저 확인한다. 시트를 새로 열면 초기화.
+  const addUnconfirmedRef = useRef(false);
 
   const addValidationMessage = getFirstIngredientDraftValidationError(
     draftItem,
@@ -410,7 +485,9 @@ export default function RecipeDetailScreen() {
       expirationDate: initial.expirationDate ?? addDays(today, 7),
       expirationManuallySet: false,
     });
+    setAddTargetName(ingredientName);
     setAddSubmitting(false);
+    addUnconfirmedRef.current = false;
     setAddModalVisible(true);
     backdropOpacity.setValue(0);
     sheetTranslateY.setValue(SHEET_HEIGHT);
@@ -450,24 +527,85 @@ export default function RecipeDetailScreen() {
     [backdropOpacity, sheetTranslateY],
   );
 
+  // 제출 중에는 시트를 닫지 않는다(뒤로가기/백드롭/취소 공통). 닫고 다른 재료
+  // 시트를 연 뒤에 앞선 요청이 끝나면 새 시트가 닫혀 버린다.
+  const dismissAddModal = () => {
+    if (addSubmitting) return;
+    closeAddModal();
+  };
+
+  // 부족 재료 추가 직후 보유 매칭만 다시 받아 isOwned를 재매핑한다. 실패하면
+  // 기존 isOwned를 그대로 둔다 — 그 경우에도 addedNames의 "추가됨" 표시는 남는다.
+  // 연속 추가로 재조회가 겹치면 마지막 요청의 응답만 반영한다(늦게 도착한
+  // 앞선 응답이 최신 매칭을 덮어쓰지 않게). 반환값은 반영된 보유 재료명
+  // 집합(실패·추월된 요청은 null) — 재시도 전 중복 확인에 쓴다.
+  const refreshOwnedIngredients = async (): Promise<Set<string> | null> => {
+    const recipeId = Number(id);
+    if (!id || Number.isNaN(recipeId)) return null;
+    const myRefreshId = ++ownedRefreshIdRef.current;
+    try {
+      const ownedItems = await getOwnedIngredientsByRecipe(recipeId);
+      if (ownedRefreshIdRef.current !== myRefreshId) return null;
+      const ownedSet = new Set(ownedItems.map((o) => o.name));
+      setRecipe((prev) =>
+        prev && prev.recipeId === recipeId
+          ? {
+              ...prev,
+              ingredients: prev.ingredients.map((ing) => ({
+                ...ing,
+                isOwned: ownedSet.has(ing.name),
+              })),
+            }
+          : prev,
+      );
+      return ownedSet;
+    } catch {
+      // 무시 — 초기 로드와 같은 정책(보유 매칭 실패는 조용히 넘어간다).
+      return null;
+    }
+  };
+
   const handleAddToFridge = async () => {
     if (addSubmitting || addValidationMessage !== null) return;
     setAddSubmitting(true);
-    try {
-      const req = mapIngredientToCreateRequest(draftItem);
-      await createIngredients([req]);
+    const addedName = addTargetName ?? draftItem.name;
+    const finishAsAdded = (message: string, variant: "success" | "info") => {
+      setAddedNames((prev) =>
+        prev.includes(addedName) ? prev : [...prev, addedName],
+      );
       closeAddModal(() => {
         setAddSubmitting(false);
-        showTopToast({
-          message: `${draftItem.name}을(를) 냉장고에 추가했어요`,
-          variant: "success",
-        });
+        showTopToast({ message, variant });
       });
+    };
+    try {
+      // 응답 없음·5xx 뒤의 재시도: 서버가 앞선 요청을 이미 처리했을 수 있으므로
+      // 보유 매칭을 먼저 다시 받아 이 재료가 잡히면 다시 보내지 않는다. 매칭은
+      // 마스터 ingredientId 기준이라(실측 BE-RCP-6) 커스텀 재료는 확인할 수 없어
+      // 그대로 재전송한다.
+      if (addUnconfirmedRef.current && draftItem.ingredientId != null) {
+        const ownedNames = await refreshOwnedIngredients();
+        if (ownedNames?.has(addedName)) {
+          addUnconfirmedRef.current = false;
+          finishAsAdded(`${draftItem.name}은(는) 이미 냉장고에 있어요`, "info");
+          return;
+        }
+      }
+      const req = mapIngredientToCreateRequest(draftItem);
+      await createIngredients([req]);
+      addUnconfirmedRef.current = false;
+      refreshOwnedIngredients();
+      finishAsAdded(`${draftItem.name}을(를) 냉장고에 추가했어요`, "success");
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(e, "냉장고 추가에 실패했어요"),
-        variant: "error",
-      });
+      addUnconfirmedRef.current = isUnconfirmedRequestError(e);
+      // 401(세션 만료 → 강제 로그아웃)은 곧 /login 으로 교체 — 안내만 생략하고
+      // 제출 잠금은 그대로 푼다.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "냉장고 추가에 실패했어요"),
+          variant: "error",
+        });
+      }
       setAddSubmitting(false);
     }
   };
@@ -483,10 +621,12 @@ export default function RecipeDetailScreen() {
       await toggleReaction(recipe.recipeId, type);
     } catch (e) {
       setRecipe(original);
-      showTopToast({
-        message: getErrorMessage(e, "반응 처리에 실패했어요"),
-        variant: "error",
-      });
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "좋아요/싫어요를 반영하지 못했어요"),
+          variant: "error",
+        });
+      }
     }
   };
 
@@ -505,10 +645,12 @@ export default function RecipeDetailScreen() {
         variant: "success",
       });
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(e, "내 레시피 추가에 실패했어요"),
-        variant: "error",
-      });
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "내 레시피 추가에 실패했어요"),
+          variant: "error",
+        });
+      }
     } finally {
       setIsAddingToMyRecipes(false);
     }
@@ -530,10 +672,12 @@ export default function RecipeDetailScreen() {
         variant: "success",
       });
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(e, "제거에 실패했어요"),
-        variant: "error",
-      });
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(e, "제거에 실패했어요"),
+          variant: "error",
+        });
+      }
     } finally {
       setUnregistering(false);
     }
@@ -542,10 +686,20 @@ export default function RecipeDetailScreen() {
   if (isError) {
     return (
       <ErrorScreen
-        message={getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")}
+        // 401(세션 만료)은 곧 /login 으로 교체 — 서버의 토큰 문구 대신 기본 문구.
+        message={
+          getErrorStatus(loadError) === 401
+            ? "레시피 정보를 불러오지 못했어요"
+            : getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")
+        }
         subMessage="일시적인 오류일 수 있으니 잠시 후 다시 시도해주세요."
         buttonLabel="이전으로 돌아가기"
-        onPressHome={() => router.back()}
+        onPressHome={handleBack}
+        onRetry={() => {
+          setIsError(false);
+          setIsLoading(true);
+          setReloadKey((k) => k + 1);
+        }}
       />
     );
   }
@@ -569,7 +723,9 @@ export default function RecipeDetailScreen() {
       {/* ── Header ── */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel="뒤로 가기"
           style={({ pressed }) => [
             styles.headerBtn,
             pressed && { opacity: 0.6 },
@@ -604,7 +760,13 @@ export default function RecipeDetailScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          // 하단 CTA(BottomGlassActions)는 하단 inset 만큼 키가 커진다. 3버튼
+          // 내비(48dp)에서도 마지막 '이 레시피 신고하기'가 CTA 뒤로 들어가지
+          // 않게 inset 을 더한다 — 제스처 내비(약 24dp)는 예전 값 128 과 같다.
+          { paddingBottom: SCROLL_BOTTOM_PADDING_BASE + insets.bottom },
+        ]}
       >
         {/* ── Hero ── */}
         <View style={styles.hero}>
@@ -644,6 +806,9 @@ export default function RecipeDetailScreen() {
           <Pressable
             onPress={() => handleReact("LIKE")}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`좋아요 ${recipe.likeCount ?? 0}개`}
+            accessibilityState={{ selected: recipe.myReaction === "LIKE" }}
             style={({ pressed }) => [
               styles.reactionBtn,
               pressed && { opacity: 0.6 },
@@ -670,6 +835,9 @@ export default function RecipeDetailScreen() {
           <Pressable
             onPress={() => handleReact("DISLIKE")}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`싫어요 ${recipe.dislikeCount ?? 0}개`}
+            accessibilityState={{ selected: recipe.myReaction === "DISLIKE" }}
             style={({ pressed }) => [
               styles.reactionBtn,
               pressed && { opacity: 0.6 },
@@ -722,6 +890,7 @@ export default function RecipeDetailScreen() {
                   key={item.name}
                   item={item}
                   portions={portions}
+                  isAdded={addedNames.includes(item.name)}
                   onAddToFridge={() => openAddModal(item.name)}
                 />
               ))}
@@ -741,6 +910,22 @@ export default function RecipeDetailScreen() {
             />
           ))}
         </View>
+
+        {/* ── Report ── 강조는 낮추되 본문 끝에서 찾을 수 있는 텍스트 버튼. */}
+        <Pressable
+          testID="recipe-detail.report-button"
+          onPress={() => setReportVisible(true)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="이 레시피 신고하기"
+          style={({ pressed }) => [
+            styles.reportLink,
+            pressed && { opacity: 0.6 },
+          ]}
+        >
+          <Ionicons name="flag-outline" size={14} color={Colors.outline} />
+          <Text style={styles.reportLinkText}>이 레시피 신고하기</Text>
+        </Pressable>
       </ScrollView>
 
       {/* ── Bottom CTA ──
@@ -759,12 +944,15 @@ export default function RecipeDetailScreen() {
                   params: { id: recipe.recipeId },
                 } as never)
               }
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.shortcutBtn,
                 pressed && { opacity: 0.5 },
               ]}
             >
-              <Text style={styles.shortcutText}>바로 완성하기</Text>
+              {/* 조리 단계 없이 cooking-complete 로 가서 요리 기록을 남기는
+                  동작 — "바로 완성하기"는 기록이 남는다는 뜻이 없었다. */}
+              <Text style={styles.shortcutText}>요리 완료로 기록하기</Text>
             </Pressable>
           ) : undefined
         }
@@ -826,6 +1014,17 @@ export default function RecipeDetailScreen() {
         onCancel={() =>
           !unregistering && setUnregisterModalVisible(false)
         }
+        onRequestClose={() => setUnregisterModalVisible(false)}
+        confirmLoading={unregistering}
+      />
+
+      {/* ── Report Sheet ── 결과 토스트·실패 inline·뒤로가기는 시트가 맡는다. */}
+      <RecipeReportSheet
+        visible={reportVisible}
+        recipeName={recipe.name}
+        recipeId={recipe.recipeId}
+        onSubmit={(payload) => reportRecipe(recipe.recipeId, payload)}
+        onClose={() => setReportVisible(false)}
       />
 
       {/* ── Add to Fridge Modal ── */}
@@ -834,15 +1033,20 @@ export default function RecipeDetailScreen() {
         transparent
         animationType="none"
         statusBarTranslucent
-        onRequestClose={() => closeAddModal()}
+        onRequestClose={dismissAddModal}
       >
-        <View style={styles.modalContainer}>
+        {/* keyboard-controller 의 KAV — RN Modal 은 키보드를 피하지 않고(edge-to-
+            edge 에서는 ADJUST_RESIZE 도 무효), RN 코어 KAV 는 Modal 안에서 Keyboard
+            이벤트가 보장되지 않는다. 이 KAV 는 KeyboardProvider 의 이벤트를 쓰고
+            Modal 창에도 붙는다(add-confirm·CapacityInput 과 같은 전제). padding 이
+            들어가면 시트(flexShrink)와 안쪽 ScrollView 가 줄어 CTA 가 남는다. */}
+        <KeyboardAvoidingView style={styles.modalContainer} behavior="padding">
           <Animated.View
             style={[styles.modalBackdrop, { opacity: backdropOpacity }]}
           >
             <Pressable
               style={StyleSheet.absoluteFill}
-              onPress={() => closeAddModal()}
+              onPress={dismissAddModal}
             />
           </Animated.View>
 
@@ -869,6 +1073,22 @@ export default function RecipeDetailScreen() {
                 }
                 hideDelete
               />
+              {/* 마스터 미매칭(커스텀) 재료는 by-recipe 보유 매칭이 이름을 보지
+                  않아 등록해도 이 레시피의 보유 재료로 잡히지 않는다(실측
+                  BE-RCP-6). 토글로 마스터를 다시 고르면 안내가 사라진다. */}
+              {(draftItem.isCustom === true || draftItem.ingredientId == null) && (
+                <View style={styles.modalInlineNotice}>
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={17}
+                    color={Colors.onSurfaceVariant}
+                  />
+                  <Text style={styles.modalInlineNoticeText}>
+                    목록에 없는 재료는 직접 추가돼요. 레시피 보유 재료로는
+                    표시되지 않아요
+                  </Text>
+                </View>
+              )}
               {addValidationMessage !== null && (
                 <View style={styles.modalInlineValidation}>
                   <Ionicons
@@ -885,7 +1105,8 @@ export default function RecipeDetailScreen() {
 
             <View style={styles.modalActions}>
               <Pressable
-                onPress={() => closeAddModal()}
+                onPress={dismissAddModal}
+                disabled={addSubmitting}
                 style={({ pressed }) => [
                   styles.modalCancelBtn,
                   pressed && { opacity: 0.7 },
@@ -923,7 +1144,7 @@ export default function RecipeDetailScreen() {
               </Pressable>
             </View>
           </Animated.View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -956,12 +1177,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  // Scroll
+  // Scroll — paddingBottom 은 inset 에 따라 JSX 에서 준다
+  // (SCROLL_BOTTOM_PADDING_BASE).
   scrollContent: {
     paddingHorizontal: Spacing.xl,
-    // bottomCta는 glass overlay라 마지막 조리 순서가 버튼 뒤에 과하게
-    // 가려지지 않도록 보호 여백을 둔다.
-    paddingBottom: 128,
   },
 
   // Hero
@@ -1157,6 +1376,14 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.bold,
     color: Colors.onSecondaryContainer,
   },
+  addedChip: {
+    backgroundColor: Colors.surfaceContainerLow,
+  },
+  addedChipText: {
+    fontSize: FontSize.labelSm,
+    fontWeight: FontWeight.bold,
+    color: Colors.outline,
+  },
 
   // Steps (timeline)
   stepRow: {
@@ -1213,6 +1440,22 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
 
+  // Report link — 조리 순서 아래, 하단 CTA(glass overlay) 보호 여백 안쪽.
+  reportLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: Spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+  },
+  reportLinkText: {
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.medium,
+    color: Colors.outline,
+    textDecorationLine: "underline",
+  },
+
   // Bottom CTA
   ctaButton: {
     width: "100%",
@@ -1260,6 +1503,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.xxl,
     paddingHorizontal: Spacing.xl,
     maxHeight: "80%",
+    // 키보드가 KAV padding 으로 공간을 줄이면 시트가 위로 넘치지 않고 줄어든다
+    // (RN 기본 flexShrink 0). 키보드가 없을 때는 영향 없다.
+    flexShrink: 1,
     ...Shadows.ambient,
   },
   modalHandle: {
@@ -1275,6 +1521,24 @@ const styles = StyleSheet.create({
   },
   modalScroll: {
     flexGrow: 0,
+    // 시트가 줄면 스크롤 영역이 줄고 하단 modalActions(CTA)는 남는다.
+    flexShrink: 1,
+  },
+  modalInlineNotice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.surfaceContainerLow,
+    marginTop: Spacing.md,
+  },
+  modalInlineNoticeText: {
+    flex: 1,
+    fontSize: FontSize.bodySm,
+    lineHeight: 18,
+    fontWeight: FontWeight.medium,
+    color: Colors.onSurfaceVariant,
   },
   modalInlineValidation: {
     flexDirection: "row",

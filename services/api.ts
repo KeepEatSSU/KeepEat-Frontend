@@ -5,8 +5,11 @@
  *   - Auto-attaches `Authorization: Bearer <accessToken>` when present.
  *   - On 401, transparently refreshes via /api/users/refresh and retries
  *     the original request once. Concurrent 401s share a single refresh.
- *   - On refresh failure, clears tokens and emits an "auth:logout" event
- *     for screens (e.g. _layout.tsx) to subscribe to and route to /login.
+ *   - When refresh is definitively rejected (a 4xx other than 408/429, or no
+ *     stored refresh token), clears tokens and emits an "auth:logout" event
+ *     with reason "expired" for AuthContext to drop the session.
+ *   - When refresh fails transiently (no response, timeout, 5xx, 408/429),
+ *     tokens are kept and the waiting requests reject with that error.
  *
  * Usage:
  *   import { api, authEvents } from "@/services/api";
@@ -34,15 +37,42 @@ import axios, {
 
 // ─── Error message helper ────────────────────────────────────────────────────
 
+const NETWORK_ERROR_MESSAGE = "네트워크 연결을 확인하고 다시 시도해주세요";
+const TIMEOUT_ERROR_MESSAGE =
+  "서버 응답이 지연되고 있어요. 잠시 후 다시 시도해주세요";
+const SERVER_ERROR_MESSAGE =
+  "서버에 일시적인 문제가 생겼어요. 잠시 후 다시 시도해주세요";
+
 /**
  * Extracts a user-facing message from an axios error.
- * Prefers `error.response.data.message` (backend's localized text), falls back
- * to the caller-supplied default. Only the `message` field is consulted — we
+ *
+ *   no response (offline, DNS, TLS)  → network guidance
+ *   no response + timeout code       → "server is slow" guidance
+ *   5xx                              → generic server-error guidance; the
+ *                                      backend `message` is never shown, it may
+ *                                      carry exception text
+ *   4xx                              → `error.response.data.message` (backend's
+ *                                      localized text), else the caller fallback
+ *
+ * The transport-level cases win over `fallback` on purpose: callers pass
+ * input-oriented fallbacks ("인증번호가 일치하지 않아요") that would mislead
+ * a user who is simply offline. Only the `message` field is consulted — we
  * never echo arbitrary fields from the server payload back to the user.
  */
 export function getErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError(error)) {
-    const msg = (error.response?.data as { message?: unknown } | undefined)
+    if (!error.response) {
+      // 호출부가 직접 취소한 요청(AbortSignal)은 네트워크 장애가 아니다.
+      if (error.code === "ERR_CANCELED") return fallback;
+      return error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
+        ? TIMEOUT_ERROR_MESSAGE
+        : NETWORK_ERROR_MESSAGE;
+    }
+    const status: unknown = error.response.status;
+    if (typeof status === "number" && status >= 500) {
+      return SERVER_ERROR_MESSAGE;
+    }
+    const msg = (error.response.data as { message?: unknown } | undefined)
       ?.message;
     if (typeof msg === "string" && msg.trim().length > 0) return msg;
   }
@@ -91,7 +121,15 @@ export function getErrorCode(error: unknown): string | null {
 // ─── Auth event bus ───────────────────────────────────────────────────────────
 // Avoid coupling the service layer to expo-router. Screens subscribe.
 
-type LogoutListener = () => void;
+/**
+ * 왜 로컬 세션이 정리되는지.
+ *   "expired" — 서버가 세션을 확정적으로 거절해 강제 로그아웃됨. 사용자에게
+ *               만료 안내를 1회 보여줄 대상.
+ *   "silent"  — 안내 없이 로컬 정리만 (탈퇴 완료, 이미 토큰이 없는 상태의 401).
+ */
+export type LogoutReason = "expired" | "silent";
+
+type LogoutListener = (reason: LogoutReason) => void;
 type TokensRefreshedListener = () => void;
 const logoutListeners = new Set<LogoutListener>();
 const tokensRefreshedListeners = new Set<TokensRefreshedListener>();
@@ -101,8 +139,8 @@ export const authEvents = {
     logoutListeners.add(listener);
     return () => logoutListeners.delete(listener);
   },
-  emitLogout(): void {
-    logoutListeners.forEach((l) => l());
+  emitLogout(reason: LogoutReason = "silent"): void {
+    logoutListeners.forEach((l) => l(reason));
   },
   onTokensRefreshed(listener: TokensRefreshedListener): () => void {
     tokensRefreshedListeners.add(listener);
@@ -126,10 +164,21 @@ const SENSITIVE_BODY_KEYS = new Set([
   "devicetoken",
   "resettoken",
   "token",
+  // Sign in with Apple — 마스킹은 소문자 정확 일치라 기존 `token`/`code` 로는
+  // 가려지지 않는다. identityToken 은 JWT, authorizationCode 는 1회용 code,
+  // nonce 는 재전송 방지 값 — 셋 다 로그에 남기지 않는다.
+  "identitytoken",
+  "authorizationcode",
+  "nonce",
 ]);
 const SENSITIVE_REQUEST_BODY_KEYS = new Set([
   ...SENSITIVE_BODY_KEYS,
   "code",
+  // Apple 최초 동의 때 1회만 오는 이름·이메일. 요청 로그에서 가린다.
+  "email",
+  "fullname",
+  "givenname",
+  "familyname",
 ]);
 
 function maskBody(
@@ -260,12 +309,22 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
+// `AUTH_ENDPOINTS.logout` / `logoutAll`은 의도적으로 이 목록에 없다. 실측
+// (docs/quality/backend-contract-probe-2026-09-24.md BE-PUSH-3)상 POST
+// /api/users/logout 은 유효한 access token 이 필수다 — Bearer 없이/만료 상태로
+// 보내면 보안 필터가 body 를 보기 전에 401 로 끝나고 서버 세션(refresh 14일)과
+// 기기 푸시 토큰이 그대로 남는다. 그래서 access token 이 만료된 로그아웃은 다른
+// 인증 API 처럼 401 → refresh → 1회 재시도를 타야 한다. 재시도 body 의
+// refreshToken 은 회전 전 값이지만, 인증된 logout 은 stale refreshToken 이어도
+// 200 이고 `sid` 전체(access token 포함)를 즉시 폐기한다(실측 1회).
 const REFRESH_EXCLUDED_PATHS = new Set<string>([
   AUTH_ENDPOINTS.login,
   AUTH_ENDPOINTS.signup,
   AUTH_ENDPOINTS.refresh,
   AUTH_ENDPOINTS.oauthExchange,
-  AUTH_ENDPOINTS.logout,
+  // 아래 prefix `/oauth2/` 는 경로 시작 일치라 `/api/users/oauth2/apple` 을 잡지
+  // 못한다. 이 엔드포인트의 401 은 "Apple 토큰 검증 실패"이지 세션 만료가 아니다.
+  AUTH_ENDPOINTS.oauthApple,
   AUTH_ENDPOINTS.emailSend,
   AUTH_ENDPOINTS.emailVerify,
 ]);
@@ -350,6 +409,38 @@ async function requestRefreshTokens(refreshToken: string): Promise<unknown> {
   }
 }
 
+/**
+ * refresh 요청 실패 중 "세션이 무효라는 증거가 아닌" 것들. 응답 자체가 없거나
+ * (오프라인·타임아웃), 서버 장애(5xx)이거나, 408/429처럼 다시 보내면 되는
+ * 응답이다. 이 경우 토큰을 지우지 않는다 — 그 밖의 4xx만 세션 만료로 본다.
+ *
+ * 실측(demo, 2026-09-24, BE-AUTH-1): 무효 refresh token 은 관찰된 4가지 변형
+ * (무작위 문자열·위조 JWT·회전으로 폐기된 옛 토큰·로그아웃으로 폐기된 토큰)
+ * 모두 401 `{ status: "error", code: "INVALID_TOKEN", message }`, body 누락은
+ * 400 `INVALID_INPUT`, access token 을 refreshToken 으로 보내도 401
+ * `INVALID_TOKEN`. 어떤 무효 케이스에서도 5xx 는 없었다. 즉 "응답 있는 4xx =
+ * 만료" 분류가 그대로 맞는다. 서명은 유효한데 exp 만 지난 refresh token(14일)은
+ * 재현 불가라 미확인. prod 는 별도 호스트라 미확인.
+ */
+function isTransientRefreshError(error: unknown): boolean {
+  if (!isAxiosError(error)) return false;
+  const status = error.response?.status;
+  if (typeof status !== "number") return true;
+  return status >= 500 || status === 408 || status === 429;
+}
+
+async function hasStoredTokens(): Promise<boolean> {
+  try {
+    const [accessToken, refreshToken] = await Promise.all([
+      tokenStorage.getAccessToken(),
+      tokenStorage.getRefreshToken(),
+    ]);
+    return Boolean(accessToken) || Boolean(refreshToken);
+  } catch {
+    return true;
+  }
+}
+
 const refreshCoordinator = createAuthRefreshCoordinator({
   getRefreshToken: tokenStorage.getRefreshToken,
   requestRefresh: requestRefreshTokens,
@@ -361,12 +452,16 @@ const refreshCoordinator = createAuthRefreshCoordinator({
     }
   },
   expireSession: async () => {
+    // 이미 토큰이 없는 상태(로그아웃/탈퇴 직후 늦게 도착한 401)라면 만료 안내
+    // 대상이 아니다. 읽기 실패 시에는 안내하는 쪽으로 둔다.
+    const hadStoredSession = await hasStoredTokens();
     try {
       await tokenStorage.clearTokens();
     } finally {
-      authEvents.emitLogout();
+      authEvents.emitLogout(hadStoredSession ? "expired" : "silent");
     }
   },
+  isTransientError: isTransientRefreshError,
 });
 
 api.interceptors.response.use(
@@ -406,19 +501,26 @@ api.interceptors.response.use(
 
     original._retry = true;
 
+    let newAccessToken: string;
     try {
-      return await refreshCoordinator.retryAfterRefresh(
-        async (newAccessToken) => {
-          const headers = AxiosHeaders.from(original.headers);
-          headers.set("Authorization", `Bearer ${newAccessToken}`);
-          original.headers = headers;
-
-          return api.request(original);
-        },
-      );
+      newAccessToken = await refreshCoordinator.refresh();
     } catch (refreshError) {
-      return Promise.reject(refreshError);
+      // 일시적 실패(오프라인·5xx)는 원인을 그대로 넘겨 화면이 네트워크 안내를
+      // 하게 한다. 확정 만료라면 호출부가 받아야 할 것은 "내 요청이 401로
+      // 거절됨"이다 — refresh 요청의 400/403이나 'No refresh token' plain Error를
+      // 넘기면 화면들의 `status === 401 → 토스트/ErrorScreen 생략` 가드에 걸리지
+      // 않아, 강제 로그아웃과 함께 실패 토스트·오류 화면이 /login 위에 겹친다.
+      return Promise.reject(
+        isTransientRefreshError(refreshError) ? refreshError : error,
+      );
     }
+
+    // 재시도한 요청 자체의 실패는 그 응답이 진짜 결과이므로 그대로 전달된다.
+    const headers = AxiosHeaders.from(original.headers);
+    headers.set("Authorization", `Bearer ${newAccessToken}`);
+    original.headers = headers;
+
+    return api.request(original);
   },
 );
 
@@ -438,9 +540,11 @@ export type UserInfo = {
   role: string;
   /**
    * 가입/로그인 경로. 백엔드가 "LOCAL"(이메일) 또는 "google"(소셜)로 보냄.
-   * 대소문자가 일관되지 않으므로 비교 시 항상 `.toLowerCase()` 적용.
+   * "apple" 은 Sign in with Apple 계약 제안값(소문자, google 과 같은 표기)이며
+   * 백엔드 회신 전이다. 대소문자가 일관되지 않으므로 비교 시 항상
+   * `.toLowerCase()` 적용 — 판정은 utils/authProvider.ts 에 모아 둔다.
    */
-  provider: "LOCAL" | "google";
+  provider: "LOCAL" | "google" | "apple";
   /**
    * 서버가 기억하는 전체 푸시 알림 ON/OFF 상태. /me에서 받음.
    * `updateNotificationSetting(enabled)` 성공 시 같은 컬럼이 바뀌므로
@@ -470,6 +574,63 @@ export async function exchangeOAuthCode(
   const tokens = parseAuthTokens(data);
   if (!tokens) {
     throw new Error("The OAuth exchange response did not contain valid tokens.");
+  }
+  return tokens;
+}
+
+/**
+ * Sign in with Apple 요청 body — **제안 계약**(docs/decisions/2026-09-21-sign-in-with-apple.md
+ * §2.2, 백엔드 회신 전). 필드명·필수 여부가 바뀌면 이 타입과 `loginWithApple`,
+ * `services/appleAuth.ts` 의 payload 생성만 고친다.
+ *
+ *   identityToken     Apple 이 서명한 JWT. 서버가 JWKS 로 검증하는 신뢰 원천.
+ *   authorizationCode 1회용(5분). revoke 용 refresh_token 교환에 쓴다.
+ *   nonce             raw 값. 토큰의 nonce claim 은 이 값의 SHA-256 hex.
+ *   fullName / email  Apple 이 최초 동의 때 1회만 준다. 없으면 필드째 생략 —
+ *                     서버는 "없으면 기존 값 유지"여야 한다.
+ */
+export type AppleLoginPayload = {
+  identityToken: string;
+  authorizationCode: string;
+  nonce: string;
+  fullName?: {
+    givenName?: string;
+    familyName?: string;
+  };
+  email?: string;
+};
+
+/**
+ * Apple 시스템 시트에서 받은 자격 증명을 기존 로그인과 같은 토큰 쌍으로 바꾼다.
+ * `exchangeOAuthCode` 와 같은 모양 — public 엔드포인트이며 refresh 제외 경로다
+ * (여기서 401 은 "Apple 토큰 검증 실패"이지 세션 만료가 아니므로 refresh 도
+ * 강제 로그아웃도 일으키지 않는다). 응답은 `parseAuthTokens` 로 검증한다.
+ *
+ * 요청 body 의 identityToken/authorizationCode/nonce/fullName/email 은 이 모듈의
+ * 요청 로그 마스킹 목록이 가린다. 여기서도 값을 로그에 싣지 않는다.
+ */
+export async function loginWithApple(
+  payload: AppleLoginPayload,
+  config?: AxiosRequestConfig,
+): Promise<AuthTokens> {
+  if (
+    !payload.identityToken.trim() ||
+    !payload.authorizationCode.trim() ||
+    !payload.nonce.trim()
+  ) {
+    throw new Error(
+      "Apple login requires identityToken, authorizationCode and nonce.",
+    );
+  }
+
+  const { data } = await api.post<unknown>(
+    AUTH_ENDPOINTS.oauthApple,
+    payload,
+    config,
+  );
+  const tokens = parseAuthTokens(data);
+  if (!tokens) {
+    throw new Error("The Apple login response did not contain valid tokens.");
   }
   return tokens;
 }
@@ -669,8 +830,10 @@ export async function updateNotificationSetting(
 
 /**
  * Permanently deletes the current account.
- *   LOCAL  → body `{ password }` is required so the server can re-verify.
- *   GOOGLE → no body (no client-held credential to confirm with).
+ *   LOCAL         → body `{ password }` is required so the server can re-verify.
+ *   소셜(Google/Apple) → no body (no client-held credential to confirm with).
+ *   Apple 토큰 revoke 는 서버 몫이다(ADR §2.6 R1 기준). R2(탈퇴 시 재인증)로
+ *   정해지면 이 함수의 body 가 `{ authorizationCode }` 를 받도록 확장한다.
  *
  * On success we mirror logout's cleanup: clear tokens, then emit the logout
  * event so AuthContext drops `user` and AuthGate routes to /login. On
@@ -685,7 +848,8 @@ export async function deleteAccount(password?: string): Promise<void> {
     data: password != null ? { password } : undefined,
   });
   await tokenStorage.clearTokens();
-  authEvents.emitLogout();
+  // 사용자가 직접 탈퇴한 것이므로 "만료" 안내가 뜨면 안 된다.
+  authEvents.emitLogout("silent");
 }
 
 export type LogoutRequest = {
@@ -696,9 +860,25 @@ export type LogoutRequest = {
 /**
  * Invalidates the current backend session. Local cleanup is owned by
  * AuthContext so it still runs when this request fails.
+ *
+ * 서버는 유효한 access token 을 요구한다(실측 BE-PUSH-3). 이 경로는 refresh
+ * 제외 목록에 없으므로 access token 이 만료돼 401 이 오면 인터셉터가 refresh 후
+ * 같은 body 로 1회 재시도한다 — body 의 refreshToken 이 회전 전 값이어도 서버는
+ * access token 의 `sid` 기준으로 세션을 폐기한다. refresh 가 확정 거절되면
+ * 인터셉터의 expireSession 이 토큰을 지우고 `emitLogout("expired")` 를 내지만,
+ * AuthContext 는 logout 진행 중(logoutInFlightRef)에는 만료 안내를 켜지 않는다.
+ * 성공 body 는 JSON 이 아닌 plain 문자열("로그아웃되었습니다.")이며 쓰지 않는다.
+ *
+ * `config` 는 axios 의 세 번째 인자로만 넘긴다(body 와 섞이지 않게). 호출부
+ * (AuthContext.logout)가 응답 없는 망에서 버튼이 잠긴 채 기본 15s 를 다 기다리지
+ * 않도록 더 짧은 `timeout` 을 준다 — 인터셉터의 401→refresh→재시도 경로에서
+ * 재시도 요청도 같은 config 를 쓴다.
  */
-export async function logout(request: LogoutRequest): Promise<void> {
-  await api.post(AUTH_ENDPOINTS.logout, request);
+export async function logout(
+  request: LogoutRequest,
+  config?: AxiosRequestConfig,
+): Promise<void> {
+  await api.post(AUTH_ENDPOINTS.logout, request, config);
 }
 
 /** Invalidates every authenticated session for the current user. */

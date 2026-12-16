@@ -1,9 +1,9 @@
 /**
  * KeepEat — domain types & UI constants.
  *
- * Single source of truth for the app's domain shapes. Persists past the
- * mock-data era — when the backend is wired up, only `mocks/index.ts`
- * should disappear; the types and constants here stay.
+ * Single source of truth for the app's domain shapes. The mock-data era is
+ * over (`mocks/index.ts` is gone — only the dev-only `mocks/devAuth.ts`
+ * remains); the types and constants here stay.
  */
 
 import { CATEGORIES } from "@/constants/ingredients-master";
@@ -20,7 +20,13 @@ export interface Ingredient {
   nickname: string; // 유저 입력 별명 (예: "햇양파", "매일 소화잘되는 우유")
   storageType: StorageType;
   quantity: string;
+  /** 표시용 "MM.DD" (연도 없음). 연도가 필요하면 `purchaseDateISO` 를 쓴다. */
   purchaseDate: string;
+  /**
+   * 서버 원문 구매일("YYYY-MM-DD" 기대). API 매퍼가 그대로 실어 준다 — 형식이
+   * 다르거나 없을 수 있으니 소비처에서 정규식으로 확인하고 폴백할 것.
+   */
+  purchaseDateISO?: string;
   expirationDate: string | Date | null;
   /** Server-computed days until expiry. Optional because mocks may omit it. */
   daysLeft?: number;

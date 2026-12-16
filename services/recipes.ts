@@ -1,4 +1,4 @@
-import { api } from "@/services/api";
+import { api, getErrorStatus } from "@/services/api";
 import type { ReactionType, RecipeListItem } from "@/constants/domain";
 
 // ─── DTO Types ───────────────────────────────────────────────────────────────
@@ -12,13 +12,22 @@ export interface RecipeIngredientDto {
   status?: "ACTIVE" | "PENDING";
 }
 
-/** AI 생성 응답 — calories/cookingTime은 서버가 string으로 줌. */
+/**
+ * AI 생성 응답. cookingTime은 "N분" 문자열, calories는 number — 목록·상세·
+ * `/result`·저장 요청 어디서도 문자열이 아니다(실측 2026-09-24). 도메인
+ * `Recipe.kcal`은 string이라 매핑에서 `String()`으로 바꾼다.
+ * `/result`의 requiredIngredients에는 `isOwned` 키가 없다(실측).
+ */
 export interface GeneratedRecipeDto {
   recipeName: string;
   difficulty: string;
   cookingMethod: string;
   cookingTime: string;
-  calories: string;
+  calories: number;
+  /**
+   * AI 생성 JSON이라 null·빈 배열로 올 수 있다(실측 표본 5건에는 없었음).
+   * 저장 전 `isSavableGeneratedRecipe`로 거른다 — 하나만 섞여도 400이다.
+   */
   requiredIngredients: RecipeIngredientDto[];
   instructions: string[];
 }
@@ -79,6 +88,77 @@ export function mapDifficulty(difficulty?: string): string {
   }
 }
 
+/**
+ * 저장 가능한 생성 DTO인지. `POST /api/v1/recipes`는 requiredIngredients /
+ * instructions가 null·빈 배열인 레시피가 하나만 섞여도 400 INVALID_INPUT으로
+ * 묶음 전체를 거절한다(실측 2026-09-24, my-recipes 생성 없음). 저장 전에 이
+ * 조건으로 걸러 나머지 저장이 계속 막히지 않게 한다.
+ */
+export function isSavableGeneratedRecipe(dto: GeneratedRecipeDto): boolean {
+  return (
+    Array.isArray(dto.requiredIngredients) &&
+    dto.requiredIngredients.length > 0 &&
+    Array.isArray(dto.instructions) &&
+    dto.instructions.length > 0
+  );
+}
+
+/**
+ * 저장 실패가 "서버에는 저장됐을 수도 있는" 실패인지. 응답이 없거나(타임아웃·
+ * 네트워크) 5xx면 서버가 저장을 끝냈는지 알 수 없다. 4xx는 요청이 거절된
+ * 것이라 저장되지 않았다(실측: null DTO 400 → my-recipes 생성 없음). axios
+ * 오류가 아니면 판단할 수 없으므로 안전하게 "확인 필요"로 본다.
+ */
+export function isUnconfirmedSaveFailure(error: unknown): boolean {
+  const status = getErrorStatus(error);
+  return status === null || status >= 500;
+}
+
+function normalizeRecipeName(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * 응답 없는 실패 뒤 재전송 묶음에서 이미 저장된 레시피를 걸러낸다.
+ *
+ * `POST /api/v1/recipes`는 멱등이 아니고 201 body가 비어 생성 id를 알 수
+ * 없으며, 중복은 공용 레시피에도 생겨 지울 API가 없다(실측 2026-09-24). 그래서
+ * 내 레시피 목록에서 recipeName이 같고 createdAt(시간 없는 YYYY-MM-DD)이
+ * `savedOn` 중 하나인 항목을 "이미 저장됨"으로 본다. 같은 이름이 묶음에 여러
+ * 개면 서버 항목 수만큼만 제외한다. createdAt이 없는 항목은 날짜를 알 수 없어
+ * 세지 않는다(이름만으로 빼면 예전에 저장한 동명 레시피까지 걸러진다).
+ */
+export function excludeAlreadySavedRecipes(
+  dtos: GeneratedRecipeDto[],
+  myRecipes: MyRecipeListEntryDto[],
+  savedOn: readonly string[],
+): { toSave: GeneratedRecipeDto[]; alreadySaved: GeneratedRecipeDto[] } {
+  const dates = new Set(savedOn);
+  const savedCountByName = new Map<string, number>();
+  for (const entry of myRecipes) {
+    const createdOn =
+      typeof entry.createdAt === "string" ? entry.createdAt.slice(0, 10) : "";
+    if (!createdOn || !dates.has(createdOn)) continue;
+    const name = normalizeRecipeName(entry.recipeName);
+    if (!name) continue;
+    savedCountByName.set(name, (savedCountByName.get(name) ?? 0) + 1);
+  }
+
+  const toSave: GeneratedRecipeDto[] = [];
+  const alreadySaved: GeneratedRecipeDto[] = [];
+  for (const dto of dtos) {
+    const name = normalizeRecipeName(dto.recipeName);
+    const remaining = name ? (savedCountByName.get(name) ?? 0) : 0;
+    if (remaining > 0) {
+      savedCountByName.set(name, remaining - 1);
+      alreadySaved.push(dto);
+    } else {
+      toSave.push(dto);
+    }
+  }
+  return { toSave, alreadySaved };
+}
+
 export function mapDifficultyToBackend(difficulty?: string): string {
   switch (difficulty) {
     case "어려움":
@@ -126,6 +206,11 @@ export async function getAiRecipeResult(
 /**
  * 레시피 DB 저장 (POST /api/v1/recipes) — 벌크.
  * 스와이프 화면 등에서 유저가 '저장'을 선택한 레시피를 백엔드에 등록합니다.
+ *
+ * 실측(2026-09-24): 멱등 아님·중복 제거 없음. 201 body는 비어 생성 id를 알 수
+ * 없고, 공용 레시피 생성 + 내 레시피 등록을 함께 한다. 내 레시피 삭제는 등록
+ * 해제일 뿐 공용 레시피는 남으며 지울 API가 없다. 응답 없는 실패 뒤 재전송은
+ * 호출부가 `excludeAlreadySavedRecipes`로 걸러야 한다.
  */
 export async function saveRecipes(recipes: GeneratedRecipeDto[]): Promise<void> {
   await api.post("/api/v1/recipes", { recipes });

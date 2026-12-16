@@ -100,10 +100,28 @@ export function getDDayInfo(
   let target: Date;
 
   if (expirationDate instanceof Date) {
-    target = expirationDate;
+    // 복사본 — 아래 setHours가 호출자의 Date(state에 든 값)를 변형하지 않게.
+    target = new Date(expirationDate.getTime());
   } else if (expirationDate.includes("-") || expirationDate.length >= 8) {
     // ISO format or "YYYY.MM.DD"
-    target = new Date(expirationDate.replace(/\./g, "-"));
+    // 구분자 치환은 "YYYY.MM.DD"에만 — ISO 문자열의 소수 초(".000Z")까지
+    // 바꾸면 Invalid Date가 된다.
+    const normalized = expirationDate.includes("-")
+      ? expirationDate
+      : expirationDate.replace(/\./g, "-");
+    // 날짜만 있는 "YYYY-MM-DD"를 new Date()에 넘기면 UTC 자정으로 파싱돼 UTC보다
+    // 서쪽 시간대에서 하루 앞당겨진다(오늘이 D+1) → 로컬 자정으로 직접 만든다.
+    // 시각이 붙은 문자열은 기존대로 new Date()에 맡긴다.
+    const dateOnly = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(
+      normalized,
+    );
+    target = dateOnly
+      ? new Date(
+          Number(dateOnly[1]),
+          Number(dateOnly[2]) - 1,
+          Number(dateOnly[3]),
+        )
+      : new Date(normalized);
   } else {
     // "MM.DD" format — assume current year
     const [month, day] = expirationDate.split(".").map(Number);
@@ -177,6 +195,8 @@ const TZ_SUFFIX_RE = /(Z|[+-]\d{2}:?\d{2})$/;
 export function formatRelativeTime(isoDate: string): string {
   const normalized = TZ_SUFFIX_RE.test(isoDate) ? isoDate : `${isoDate}Z`;
   const target = new Date(normalized);
+  // 해석 불가 입력은 NaN이 아래 비교를 전부 통과해 "NaN월 NaN일"이 된다.
+  if (Number.isNaN(target.getTime())) return "";
   const diffMs = Date.now() - target.getTime();
 
   if (diffMs < 60_000) return "방금 전";

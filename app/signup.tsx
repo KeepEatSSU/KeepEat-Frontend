@@ -8,15 +8,20 @@ import {
   Shadows,
   Spacing,
 } from "@/constants/theme";
-import { getErrorMessage, sendEmailCode, verifyEmailCode } from "@/services/api";
+import {
+  getErrorMessage,
+  getErrorStatus,
+  getRetryAfterSeconds,
+  sendEmailCode,
+  verifyEmailCode,
+} from "@/services/api";
+import { isRetryableVerifyCodeError } from "@/utils/accountErrors";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +30,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // ─── Validation ───────────────────────────────────────────────────────────────
@@ -46,22 +52,73 @@ export default function SignupScreen() {
   const { showTopToast } = useToast();
 
   const [email, setEmail] = useState("");
+  // 형식 오류를 첫 글자부터 빨갛게 보이지 않게 — 입력칸을 떠난(blur) 뒤에 켠다.
+  const [emailTouched, setEmailTouched] = useState(false);
 
   // Email-verification state. Real send/verify endpoints handle the full flow.
   const [codeSent, setCodeSent] = useState(false);
   const [verifyCode, setVerifyCode] = useState("");
   const [verifyError, setVerifyError] = useState("");
+  // 직전 검증 실패가 서버 판정을 못 받은 실패(무응답·408·429·5xx)인지. 이때만
+  // "다시 확인"을 보인다 — 불일치·만료·5회 초과는 같은 번호로 다시 보내도 성공할
+  // 수 없다(QA L-2, utils/accountErrors.ts). verifyError 가 있을 때만 읽는다.
+  const [verifyRetryable, setVerifyRetryable] = useState(false);
   // send 단계 전용 에러 — 이메일 중복("이미 가입된 이메일") 등을 이메일 입력
   // 필드 바로 아래 인라인 표시. verifyError는 인증번호 입력 영역(codeSent 후)
   // 에서만 보이므로 분리해서 send 실패가 사용자에게 안 보이는 버그를 막는다.
   const [sendError, setSendError] = useState("");
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  // verifying은 state라 같은 tick의 두 번째 호출(자동 검증 + "다시 확인" 탭)을
+  // 막지 못한다 — change-password의 submittingRef와 같은 동기 가드.
+  const verifyingRef = useRef(false);
+  // 429 + Retry-After(초)가 올 때만 그 초만큼 전송/재전송을 잠근다. 값은 서버
+  // 헤더에서만 온다 — find-password와 같은 정책(프론트가 대기 시간을 지어내지
+  // 않음). 가입용 발송 API의 rate limit 정책 자체는 확인 필요.
+  const [sendCooldown, setSendCooldown] = useState(0);
 
-  const isEmailValid = EMAIL_REGEX.test(email);
+  const sendCooldownActive = sendCooldown > 0;
+
+  useEffect(() => {
+    if (!sendCooldownActive) return;
+    const id = setInterval(() => {
+      setSendCooldown((c) => Math.max(0, c - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sendCooldownActive]);
+
+  // signup-profile의 "이메일 인증 다시 하기" 진입(router.dismissTo + reverify
+  // nonce). 이 화면은 스택에 남아 있어(login → signup → signup-profile) codeSent와
+  // 옛 인증번호가 그대로라, 인증 전 상태로 되돌려 "인증번호 전송"부터 다시
+  // 시작하게 한다. 스택에 없어 새로 열린 경우(딥링크)에는 이메일만 채운다.
+  // 발송 쿨다운은 그 이메일에 대한 서버 응답이므로 건드리지 않는다. 정상
+  // 진입(login → signup)에는 param이 없어 아무 일도 하지 않는다.
+  const params = useLocalSearchParams<{ email?: string; reverify?: string }>();
+  const reverifyNonce =
+    typeof params.reverify === "string" ? params.reverify : "";
+  const reverifyEmail =
+    typeof params.email === "string" ? params.email.trim() : "";
+
+  useEffect(() => {
+    if (reverifyNonce === "") return;
+    if (reverifyEmail !== "") setEmail(reverifyEmail);
+    setCodeSent(false);
+    setVerifyCode("");
+    setVerifyError("");
+    setSendError("");
+  }, [reverifyNonce, reverifyEmail]);
+
+  // 자동완성이 붙이는 끝 공백은 형식 오류가 아니다 — 전송/검증/params가 모두
+  // email.trim()을 쓰므로 검사도 같은 값 기준(find-password와 동일).
+  const isEmailValid = EMAIL_REGEX.test(email.trim());
+  const canSendCode = isEmailValid && !sending && !sendCooldownActive;
+  // 형식 오류 표시는 blur 뒤 또는 '@' 까지 친 뒤에만 — 타이핑 중 내내 빨간
+  // 테두리가 보이지 않게. 전송 버튼은 그와 무관하게 isEmailValid 로 잠긴다.
+  const showEmailFormatError =
+    email.length > 0 && !isEmailValid && (emailTouched || email.includes("@"));
 
   const handleSendCode = async () => {
-    if (!isEmailValid || sending) return;
+    if (!canSendCode) return;
     Keyboard.dismiss();
     setSending(true);
     setSendError("");
@@ -78,20 +135,21 @@ export default function SignupScreen() {
       setSendError(
         getErrorMessage(e, "인증번호 전송에 실패했어요. 잠시 후 다시 시도해주세요"),
       );
+      if (getErrorStatus(e) === 429) {
+        const seconds = getRetryAfterSeconds(e);
+        if (seconds !== null) setSendCooldown(seconds);
+      }
     } finally {
       setSending(false);
     }
   };
 
-  const handleCodeChange = async (next: string) => {
-    // number-pad only allows digits but be defensive in case keyboard variants
-    // emit other chars.
-    const digits = next.replace(/\D/g, "").slice(0, 6);
-    setVerifyCode(digits);
-    setVerifyError("");
-    if (digits.length < 6 || verifying) return;
-
+  // 6자리 입력 완료 시 자동 호출 + 실패 후 "다시 확인" 버튼이 같은 함수를 쓴다.
+  const submitVerifyCode = async (digits: string) => {
+    if (verifyingRef.current) return;
+    verifyingRef.current = true;
     setVerifying(true);
+    setVerifyError("");
     try {
       await verifyEmailCode(email.trim(), digits);
       Keyboard.dismiss();
@@ -111,20 +169,43 @@ export default function SignupScreen() {
         400,
       );
     } catch (e) {
+      // 오프라인/타임아웃/5xx는 getErrorMessage가 공용 문구로 바꾼다 — 폴백은
+      // message 없는 4xx에서만 쓰인다.
       setVerifyError(getErrorMessage(e, "인증번호가 일치하지 않아요"));
+      setVerifyRetryable(isRetryableVerifyCodeError(e));
     } finally {
+      verifyingRef.current = false;
       setVerifying(false);
     }
+  };
+
+  const handleCodeChange = (next: string) => {
+    // number-pad only allows digits but be defensive in case keyboard variants
+    // emit other chars.
+    const digits = next.replace(/\D/g, "").slice(0, 6);
+    setVerifyCode(digits);
+    setVerifyError("");
+    if (digits.length < 6) return;
+    void submitVerifyCode(digits);
   };
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <KeyboardAvoidingView
         style={[styles.screen, { paddingTop: insets.top }]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        // keyboard-controller 의 KAV(recipe-detail·add-confirm·신고 시트와 같은
+        // 방식). RN 코어 KAV 의 Android behavior="height" 는 edge-to-edge 에서
+        // 키보드가 닫힌 뒤에도 줄인 높이를 다 돌려놓지 않아 화면 아래에 ~50dp
+        // 빈 띠가 남았다(QA M-3). padding 은 키보드와 겹치는 만큼만 넣고 닫히면
+        // 0 이 된다 — ScrollView 가 줄어든 영역을 채워 입력칸·버튼으로 스크롤된다.
+        behavior="padding"
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          // 하단 inset 을 더해 3버튼 내비게이션에서 마지막 버튼이 바 밑으로 들어가지 않게 한다(login 과 같음).
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: styles.scrollContent.paddingBottom + insets.bottom },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -132,6 +213,8 @@ export default function SignupScreen() {
           <View style={styles.headerRow}>
             <Pressable
               onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="뒤로 가기"
               style={({ pressed }) => [
                 styles.backBtn,
                 pressed && { opacity: 0.6 },
@@ -155,7 +238,7 @@ export default function SignupScreen() {
               <View
                 style={[
                   styles.inputRow,
-                  email.length > 0 && !isEmailValid && styles.inputRowError,
+                  showEmailFormatError && styles.inputRowError,
                 ]}
               >
                 <Ionicons
@@ -171,6 +254,9 @@ export default function SignupScreen() {
                     // 이메일 수정 시 send 에러 클리어 — 다른 이메일로 재시도
                     // 직전까지 옛 에러("이미 가입된 이메일")가 따라오면 혼란.
                     if (sendError) setSendError("");
+                    // 쿨다운은 직전 이메일에 대한 서버 응답이다 — 주소를 고치면
+                    // 풀어주고, 여전히 제한이면 서버가 다시 429를 준다.
+                    if (sendCooldown > 0) setSendCooldown(0);
                     // Editing the email after sending invalidates the code.
                     if (codeSent) {
                       setCodeSent(false);
@@ -186,6 +272,7 @@ export default function SignupScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="done"
+                  onBlur={() => setEmailTouched(true)}
                 />
                 {email.length > 0 && isEmailValid && (
                   <Ionicons
@@ -195,9 +282,9 @@ export default function SignupScreen() {
                   />
                 )}
               </View>
-              {email.length > 0 && !isEmailValid && (
+              {showEmailFormatError && (
                 <Text style={styles.fieldError}>
-                  올바른 이메일 형식을 입력하세요
+                  올바른 이메일 형식을 입력해주세요
                 </Text>
               )}
               {/* send 단계 에러("이미 가입된 이메일입니다." 등) — 형식 에러는
@@ -213,12 +300,11 @@ export default function SignupScreen() {
             {!codeSent && (
               <Pressable
                 onPress={handleSendCode}
-                disabled={!isEmailValid || sending}
+                disabled={!canSendCode}
                 style={({ pressed }) => [
                   styles.primaryBtn,
-                  (!isEmailValid || sending) && styles.primaryBtnDisabled,
-                  isEmailValid &&
-                    !sending &&
+                  !canSendCode && styles.primaryBtnDisabled,
+                  canSendCode &&
                     pressed && {
                       opacity: 0.85,
                       transform: [{ scale: 0.98 }],
@@ -231,10 +317,12 @@ export default function SignupScreen() {
                   <Text
                     style={[
                       styles.primaryBtnText,
-                      !isEmailValid && styles.primaryBtnTextDisabled,
+                      !canSendCode && styles.primaryBtnTextDisabled,
                     ]}
                   >
-                    인증번호 전송
+                    {sendCooldownActive
+                      ? `인증번호 전송 (${sendCooldown}초 후 가능)`
+                      : "인증번호 전송"}
                   </Text>
                 )}
               </Pressable>
@@ -262,6 +350,8 @@ export default function SignupScreen() {
                     placeholderTextColor={Colors.outline}
                     style={styles.input}
                     keyboardType="number-pad"
+                    autoComplete="one-time-code"
+                    textContentType="oneTimeCode"
                     maxLength={6}
                   />
                 </View>
@@ -269,18 +359,47 @@ export default function SignupScreen() {
                   <Text style={styles.fieldError}>{verifyError}</Text>
                 )}
 
+                {/* 검증은 6자리 입력 시 자동 호출뿐이라, 실패(네트워크 순단 등)
+                    뒤에는 숫자를 지웠다 다시 쳐야 했다 — 같은 코드로 재시도.
+                    서버가 판정한 실패(불일치·만료 등)에는 보이지 않는다. */}
+                {verifyCode.length === 6 &&
+                  ((verifyError !== "" && verifyRetryable) || verifying) && (
+                  <Pressable
+                    onPress={() => {
+                      void submitVerifyCode(verifyCode);
+                    }}
+                    disabled={verifying}
+                    accessibilityRole="button"
+                    testID="signup.verify-retry-button"
+                    style={({ pressed }) => [
+                      styles.resendBtn,
+                      pressed && !verifying && { opacity: 0.6 },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.resendText, verifying && { opacity: 0.5 }]}
+                    >
+                      {verifying ? "확인 중..." : "다시 확인"}
+                    </Text>
+                  </Pressable>
+                )}
+
                 <Pressable
                   onPress={handleSendCode}
-                  disabled={sending}
+                  disabled={!canSendCode}
                   style={({ pressed }) => [
                     styles.resendBtn,
-                    pressed && !sending && { opacity: 0.6 },
+                    pressed && canSendCode && { opacity: 0.6 },
                   ]}
                 >
                   <Text
-                    style={[styles.resendText, sending && { opacity: 0.5 }]}
+                    style={[styles.resendText, !canSendCode && { opacity: 0.5 }]}
                   >
-                    {sending ? "전송 중..." : "인증번호 재전송"}
+                    {sending
+                      ? "전송 중..."
+                      : sendCooldownActive
+                        ? `인증번호 재전송 (${sendCooldown}초 후 가능)`
+                        : "인증번호 재전송"}
                   </Text>
                 </Pressable>
               </View>

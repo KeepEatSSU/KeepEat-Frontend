@@ -45,6 +45,7 @@
 | AI 추천/스와이프 저장 | `docs/flows/recipe-recommendation.md`, `docs/frontend/state-management.md` |
 | 로그인, 회원가입, 구글 OAuth, 탈퇴 | `docs/product/auth.md`, `docs/frontend/api-contracts.md` |
 | local/demo/prod 환경, API URL, EAS Build/Update | `docs/frontend/environment-configuration.md` |
+| Play 출시·스토어 제출 | `docs/quality/android-launch-runbook.md` |
 | 알림함, 배지, 푸시 탭 라우팅 | `docs/product/notification.md`, `docs/frontend/state-management.md` |
 | UI 토큰/컴포넌트 스타일 | `docs/frontend/design-system.md` |
 | 린트/타입체크/수동 검증 | `docs/quality/verification.md` |

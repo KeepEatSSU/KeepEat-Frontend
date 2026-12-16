@@ -20,17 +20,23 @@ import {
   createIngredients,
   mapIngredientToCreateRequest,
 } from "@/services/userIngredients";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { ocrPending, mapOcrCandidateToDraft } from "@/services/ocr";
 import {
   getFirstIngredientDraftValidationError,
+  reanchorAutoExpiryToPurchaseDate,
   resolveInitialStorageAndExpiry,
 } from "@/utils/ingredientEntryRules";
 import { CommonActions } from "@react-navigation/native";
-import { useNavigation, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import {
+  useFocusEffect,
+  useNavigation,
+  useLocalSearchParams,
+} from "expo-router";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,6 +62,38 @@ function createEmptyDraft(): IngredientDraft {
   };
 }
 
+// 카드 하나의 한 글자 입력마다 모든 카드가 재렌더되지 않게(OCR 다건에서 controlled
+// TextInput 의 한글 조합이 끊길 위험) 카드별 클로저는 이 안에서 만들고 memo 로
+// 감싼다. 부모가 넘기는 updateItem/deleteItem/openCategoryPicker 는 setter 만
+// 닫는 useCallback([]) 이라 참조가 고정되고, item 은 바뀐 카드만 새 객체다 →
+// 다른 카드는 props 가 같아 건너뛴다. IngredientEditCard 의 API·testID 는 그대로.
+const AddConfirmCard = memo(function AddConfirmCard({
+  item,
+  purchaseDate,
+  showAllErrors,
+  onUpdateItem,
+  onDeleteItem,
+  onOpenPicker,
+}: {
+  item: IngredientDraft;
+  purchaseDate: Date;
+  showAllErrors: boolean;
+  onUpdateItem: (id: string, patch: Partial<IngredientDraft>) => void;
+  onDeleteItem: (id: string) => void;
+  onOpenPicker: (id: string) => void;
+}) {
+  return (
+    <IngredientEditCard
+      item={item}
+      purchaseDate={purchaseDate}
+      showAllErrors={showAllErrors}
+      onUpdate={(patch) => onUpdateItem(item.id, patch)}
+      onDelete={() => onDeleteItem(item.id)}
+      onCategoryPress={() => onOpenPicker(item.id)}
+    />
+  );
+});
+
 export default function AddConfirmScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -76,7 +114,14 @@ export default function AddConfirmScreen() {
   });
   const [purchaseDate, setPurchaseDate] = useState(new Date());
   const [submitting, setSubmitting] = useState(false);
+  // 동기 가드 — 제출 시작 또는 '나가기' 확정 이후의 추가 제출/뒤로가기를 막는다.
+  // state(submitting)는 다음 렌더에야 반영돼 빠른 재탭을 못 막는다. 성공·나가기
+  // 경로는 화면이 곧 언마운트되므로 되돌리지 않고, 실패(catch)에서만 푼다.
+  const actionLockRef = useRef(false);
   const [validationError, setValidationError] = useState("");
+  // 비활성 '완료'를 탭한 시점에 있던 카드 id — 그 카드들은 빈 필드의 오류까지
+  // 모두 드러낸다. 그 뒤 추가된 새 카드는 다시 손대기 전까지 조용하다.
+  const [revealedIds, setRevealedIds] = useState<readonly string[]>([]);
 
   // Modal state
   const [isCancelModalVisible, setIsCancelModalVisible] = useState(false);
@@ -98,17 +143,22 @@ export default function AddConfirmScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const updateItem = (id: string, patch: Partial<IngredientDraft>) => {
-    setValidationError("");
-    setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, ...patch } : it)),
-    );
-  };
+  // setter 만 닫아 참조를 고정한다 — AddConfirmCard(memo) 가 카드별로 건너뛰는
+  // 근거. 다른 state 를 읽어야 하면 함수형 setState 로 읽을 것.
+  const updateItem = useCallback(
+    (id: string, patch: Partial<IngredientDraft>) => {
+      setValidationError("");
+      setItems((prev) =>
+        prev.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+      );
+    },
+    [],
+  );
 
-  const deleteItem = (id: string) => {
+  const deleteItem = useCallback((id: string) => {
     setValidationError("");
     setItems((prev) => prev.filter((it) => it.id !== id));
-  };
+  }, []);
 
   const addEmpty = () => {
     setValidationError("");
@@ -123,7 +173,38 @@ export default function AddConfirmScreen() {
   };
 
   const hasAnyError = items.some(
-    (it) => getFirstIngredientDraftValidationError(it, snapshot) !== null,
+    (it) =>
+      getFirstIngredientDraftValidationError(it, snapshot, purchaseDate) !==
+      null,
+  );
+  // 카드를 전부 삭제하면 hasAnyError(some)가 false 라 빈 목록이 제출될 수 있다.
+  const noItems = items.length === 0;
+  const cannotSubmit = hasAnyError || noItems;
+
+  // 잃을 입력이 있는지 — 수동 모드의 빈 카드만 있는 상태는 확인 없이 뒤로 보낸다.
+  const hasUnsavedInput = items.some(
+    (it) =>
+      it.name !== "" ||
+      it.nickname !== "" ||
+      it.quantity != null ||
+      it.storage != null ||
+      it.ingredientId != null ||
+      it.isCustom === true,
+  );
+
+  // Intercept Android back button — 화면 내 '취소'와 같은 확인 모달을 거친다.
+  // 피커/ConfirmModal 은 RN Modal 이라 떠 있는 동안엔 자체 onRequestClose 가 먼저.
+  // 푸시 탭으로 다른 화면이 위에 push 된 동안 가로채지 않도록 focus 동안에만 등록.
+  useFocusEffect(
+    useCallback(() => {
+      const handler = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (actionLockRef.current) return true;
+        if (!hasUnsavedInput) return false;
+        setIsCancelModalVisible(true);
+        return true;
+      });
+      return () => handler.remove();
+    }, [hasUnsavedInput]),
   );
 
   const resetToHome = () => {
@@ -142,7 +223,13 @@ export default function AddConfirmScreen() {
   };
 
   const handleConfirm = async () => {
-    if (hasAnyError || submitting) return;
+    if (submitting || actionLockRef.current) return;
+    // 비활성 상태의 '완료'는 제출하지 않고, 아직 숨겨 둔 빈 필드 오류를 카드에
+    // 드러내기만 한다 — 사용자가 "입력 확인 필요"가 무엇인지 볼 수 있게.
+    if (cannotSubmit) {
+      setRevealedIds(items.map((it) => it.id));
+      return;
+    }
 
     // Every non-custom draft must be linked to a master ingredient before
     // submit. OCR can return UNMATCHED rows that look filled but have no
@@ -158,6 +245,7 @@ export default function AddConfirmScreen() {
       return;
     }
 
+    actionLockRef.current = true;
     setSubmitting(true);
     setValidationError("");
     try {
@@ -173,22 +261,29 @@ export default function AddConfirmScreen() {
       });
       resetToHome();
     } catch (e) {
-      showTopToast({
-        message: getErrorMessage(
-          e,
-          "등록하지 못했어요. 잠시 후 다시 시도해 주세요",
-        ),
-        variant: "error",
-      });
-    } finally {
+      // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject 된 경우는 곧
+      // /login 으로 교체된다 — 그 위에 실패 안내를 겹쳐 띄우지 않는다(냉장고
+      // 탭과 동일). 잠금 해제는 그대로.
+      if (getErrorStatus(e) !== 401) {
+        showTopToast({
+          message: getErrorMessage(
+            e,
+            "등록하지 못했어요. 잠시 후 다시 시도해 주세요",
+          ),
+          variant: "error",
+        });
+      }
+      // 실패 시에만 되돌린다 — 성공 경로는 resetToHome 으로 언마운트되며,
+      // finally 에서 풀면 전환 중 '완료'가 다시 눌려 중복 등록될 수 있다.
+      actionLockRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const openCategoryPicker = (itemId: string) => {
+  const openCategoryPicker = useCallback((itemId: string) => {
     setEditingItemId(itemId);
     setCategoryPickerVisible(true);
-  };
+  }, []);
 
   const handleCategorySelect = (entry: { id: number; name: string }) => {
     if (!editingItemId) return;
@@ -264,19 +359,36 @@ export default function AddConfirmScreen() {
           <ExpandableDatePicker
             label="구매일자"
             value={purchaseDate}
-            onChange={setPurchaseDate}
+            // 달력은 maximumDate 로 막히지만 빠른 이동(+1일/+7일)은 상한을 보지
+            // 않는다 — 미래 구매일이 등록되지 않게 여기서 한 번 더 자른다 (detail 과 동일).
+            onChange={(next) => {
+              const now = new Date();
+              const clamped = next.getTime() > now.getTime() ? now : next;
+              setPurchaseDate(clamped);
+              // 카드의 자동 소비기한은 식재료/보관을 고른 시점의 구매일 기준
+              // (OCR 카드는 오늘 기준)이라 구매일을 옮기면 '구매일+평균' 이 깨진
+              // 채 등록됐다 — 직접 고른 값(expirationManuallySet, 빠른 칩 포함)은
+              // 두고 자동값만 새 구매일로 다시 맞춘다.
+              setItems((prev) =>
+                prev.map((it) =>
+                  reanchorAutoExpiryToPurchaseDate(it, snapshot, clamped),
+                ),
+              );
+            }}
+            maximumDate={new Date()}
             variant="compact"
           />
 
           {/* Ingredient cards */}
           {items.map((item) => (
-            <IngredientEditCard
+            <AddConfirmCard
               key={item.id}
               item={item}
               purchaseDate={purchaseDate}
-              onUpdate={(patch) => updateItem(item.id, patch)}
-              onDelete={() => deleteItem(item.id)}
-              onCategoryPress={() => openCategoryPicker(item.id)}
+              showAllErrors={revealedIds.includes(item.id)}
+              onUpdateItem={updateItem}
+              onDeleteItem={deleteItem}
+              onOpenPicker={openCategoryPicker}
             />
           ))}
 
@@ -314,8 +426,10 @@ export default function AddConfirmScreen() {
       >
         <Pressable
           onPress={() => setIsCancelModalVisible(true)}
+          disabled={submitting}
           style={({ pressed }) => [
             styles.cancelBtn,
+            submitting && styles.cancelBtnDisabled,
             pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] },
           ]}
         >
@@ -324,11 +438,15 @@ export default function AddConfirmScreen() {
 
         <Pressable
           onPress={handleConfirm}
-          disabled={hasAnyError || submitting}
+          // cannotSubmit 이어도 탭은 받는다(제출은 handleConfirm 이 막고 카드의
+          // 숨은 오류만 드러냄). 모양·보조기술 상태는 그대로 비활성.
+          disabled={submitting}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: cannotSubmit || submitting }}
           style={({ pressed }) => [
             styles.confirmBtn,
-            (hasAnyError || submitting) && styles.confirmBtnDisabled,
-            !hasAnyError &&
+            (cannotSubmit || submitting) && styles.confirmBtnDisabled,
+            !cannotSubmit &&
               !submitting &&
               pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
           ]}
@@ -340,13 +458,15 @@ export default function AddConfirmScreen() {
               <Text
                 style={[
                   styles.confirmBtnText,
-                  hasAnyError && styles.confirmBtnTextDisabled,
+                  cannotSubmit && styles.confirmBtnTextDisabled,
                 ]}
               >
                 완료
               </Text>
-              {hasAnyError && (
-                <Text style={styles.confirmHint}>(입력 확인 필요)</Text>
+              {cannotSubmit && (
+                <Text style={styles.confirmHint}>
+                  {noItems ? "(식재료 추가 필요)" : "(입력 확인 필요)"}
+                </Text>
               )}
             </>
           )}
@@ -357,15 +477,18 @@ export default function AddConfirmScreen() {
       <ConfirmModal
         visible={isCancelModalVisible}
         title="등록 취소"
-        subtitle={"입력 중인 식재료 정보가 사라집니다.\n정말 나가시겠습니까?"}
+        subtitle={"입력한 식재료 정보가 사라져요.\n정말 나갈까요?"}
         confirmLabel="나가기"
         cancelLabel="계속 작성"
         destructive
         onConfirm={() => {
+          // reset 까지의 200ms 동안 '완료'가 눌려 나간 뒤 등록되는 일을 막는다.
+          actionLockRef.current = true;
           setIsCancelModalVisible(false);
           goHome();
         }}
         onCancel={() => setIsCancelModalVisible(false)}
+        onRequestClose={() => setIsCancelModalVisible(false)}
       />
 
       {/* ── Category Picker Modal ── */}
@@ -456,6 +579,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...GlassAction.topHighlight,
     ...GlassAction.elevated,
+  },
+  cancelBtnDisabled: {
+    opacity: 0.4,
   },
   cancelBtnText: {
     fontSize: FontSize.bodyLg,

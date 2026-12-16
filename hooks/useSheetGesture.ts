@@ -18,8 +18,8 @@
  *     setVisible(false)이 그때서야 발생 → Modal close 글리치 없음.
  */
 
-import { useCallback, useEffect } from "react";
-import { Dimensions } from "react-native";
+import { useCallback, useEffect, useRef } from "react";
+import { useWindowDimensions } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import {
   Easing,
@@ -28,10 +28,6 @@ import {
   useSharedValue,
   withTiming
 } from "react-native-reanimated";
-
-// 한 번만 측정 — 시트가 off-screen에서 시작하기에 충분히 큰 값이면 OK.
-// 회전 시 약간 부정확하지만 시트 슬라이드 거리는 시각적 영향 없음.
-const SLIDE_DISTANCE = Dimensions.get("window").height;
 
 // open spring은 snappier (기존 220/22 → 320/26). 무빙 타겟 시간 단축으로
 // "열리는 중 버튼 안 눌림" 증상도 자연 완화.
@@ -44,13 +40,28 @@ const DRAG_CLOSE_DY = 100; // 100px+ 내리면 닫기
 const DRAG_CLOSE_VY = 1000; // 빠른 플릭(>1000 px/s)도 닫기
 
 export function useSheetGesture(visible: boolean, onClose: () => void) {
-  const translateY = useSharedValue(SLIDE_DISTANCE);
+  // 시트 슬라이드 거리 = 창 높이(시트가 화면 밖에서 시작·끝나면 충분). 모듈
+  // 스코프 Dimensions 는 부팅 시 높이에 고정돼 폴더블 펼침·대화면 회전·멀티윈도우로
+  // 창이 커지면 시트가 화면 밖까지 내려가지 못한 채 열리고 닫힐 수 있다. 아래 open
+  // effect 가 창 크기 변화로 다시 돌면 열린 시트가 다시 미끄러져 들어오므로, 거리는
+  // ref 로 들고 effect·콜백 안에서만 읽는다. JS thread 에서만 쓰는 값이라 shared
+  // value 로 두면 읽을 때마다 UI runtime 동기 호출이 생기고, 같은 tick 의 쓰기가
+  // 늦게 반영돼 이전 높이를 읽을 수 있다.
+  const { height: windowHeight } = useWindowDimensions();
+  const slideDistanceRef = useRef(windowHeight);
+  const translateY = useSharedValue(windowHeight);
   const backdropOpacity = useSharedValue(0);
+
+  // open effect 보다 먼저 선언해야 같은 커밋에서 창 높이·visible 이 함께 바뀌어도
+  // 새 높이에서 출발한다.
+  useEffect(() => {
+    slideDistanceRef.current = windowHeight;
+  }, [windowHeight]);
 
   // visible=true가 되면 open 애니메이션. 재오픈 시 stale 값을 리셋 후 시작.
   useEffect(() => {
     if (visible) {
-      translateY.value = SLIDE_DISTANCE;
+      translateY.value = slideDistanceRef.current;
       backdropOpacity.value = 0;
       backdropOpacity.value = withTiming(1, {
         duration: BACKDROP_OPEN_DURATION,
@@ -67,7 +78,7 @@ export function useSheetGesture(visible: boolean, onClose: () => void) {
       duration: BACKDROP_CLOSE_DURATION,
     });
     translateY.value = withTiming(
-      SLIDE_DISTANCE,
+      slideDistanceRef.current,
       { duration: CLOSE_DURATION },
       (finished) => {
         if (finished) runOnJS(onClose)();

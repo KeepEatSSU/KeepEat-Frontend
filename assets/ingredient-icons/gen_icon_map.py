@@ -14,11 +14,11 @@ id -> require() 매핑 TypeScript 파일(iconMap.ts)을 자동 생성한다.
 사용법:
   # 1) 이 스크립트를 아이콘 폴더 또는 아무 곳에 두고
   # 2) 아이콘 폴더를 인자로 주거나, 폴더 안에서 인자 없이 실행
-  cd /Users/seonyong/keepeat_front/assets/ingredient-icons
+  cd assets/ingredient-icons
   python3 gen_icon_map.py
 
   # 또는 경로 지정
-  python3 gen_icon_map.py /Users/seonyong/keepeat_front/assets/ingredient-icons
+  python3 gen_icon_map.py .
 
 결과:
   같은 폴더에 iconMap.ts 생성.

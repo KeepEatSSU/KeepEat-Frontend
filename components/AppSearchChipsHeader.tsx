@@ -10,9 +10,10 @@
  * the expanded-categories area felt over-wide.
  *
  * Layout stability rules baked in here
- *   1. Every chip is exactly `height: 36`. Selected vs. unselected differs
- *      only in `backgroundColor` (and text color) — no padding/border swap,
- *      so flipping selection cannot reflow the row.
+ *   1. Every chip is `minHeight: 36` (36 exactly at 1x font scale; the label
+ *      is capped at 1.3x so it grows a little, never past the chip). Selected
+ *      vs. unselected differs only in `backgroundColor` (and text color) — no
+ *      padding/border swap, so flipping selection cannot reflow the row.
  *   2. The chip ScrollView has no fixed `height`; it adopts the chip's 36px
  *      intrinsic height. Removing the cross-axis container height eliminates
  *      any centering ambiguity that could shift chips between states.
@@ -39,9 +40,26 @@ import {
 } from "react-native";
 import Animated, {
   LinearTransition,
+  ReduceMotion,
   SlideInRight,
   SlideOutRight,
 } from "react-native-reanimated";
+
+// 큰 글꼴 상한 — 냉장고 탭은 6칩 고정 한 줄(fitted)이라 라벨이 시스템 배율을
+// 그대로 따르면 130%(360dp)·180%(412dp)부터 오른쪽 '삭제' 칩이 화면 밖으로
+// 잘렸다. 라벨은 2~3글자라 1.3x 까지만 키워도 가독성은 유지된다. count 배지도
+// 같은 상한을 둬 라벨보다 커지지 않게 한다.
+const CHIP_MAX_FONT_SCALE = 1.3;
+
+// Android 애니메이션 배율 0(접근성 '애니메이션 제거')에서는 Reanimated exiting
+// 뷰가 언마운트되지 않고 남는다(냉장고 탭 실기 재현). 검색 행이 닫힌 뒤에도
+// 남지 않게 배율과 무관하게 항상 돌린다.
+const ENTER_SEARCH_ROW = SlideInRight.duration(250).reduceMotion(
+  ReduceMotion.Never,
+);
+const EXIT_SEARCH_ROW = SlideOutRight.duration(180).reduceMotion(
+  ReduceMotion.Never,
+);
 
 export interface ChipConfig {
   key: string;
@@ -152,6 +170,7 @@ export function AppSearchChipsHeader({
                 : styles.chipTextSelected),
           ]}
           numberOfLines={1}
+          maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
         >
           {chip.label}
         </Text>
@@ -167,6 +186,7 @@ export function AppSearchChipsHeader({
                 styles.countBadgeText,
                 chip.isSelected && styles.countBadgeTextSelected,
               ]}
+              maxFontSizeMultiplier={CHIP_MAX_FONT_SCALE}
             >
               {chip.count}
             </Text>
@@ -187,8 +207,8 @@ export function AppSearchChipsHeader({
           기반의 슬라이드로 회피.) */}
       {showSearch && (
         <Animated.View
-          entering={SlideInRight.duration(250)}
-          exiting={SlideOutRight.duration(180)}
+          entering={ENTER_SEARCH_ROW}
+          exiting={EXIT_SEARCH_ROW}
           style={styles.searchRow}
         >
           <View style={styles.searchBar}>
@@ -307,7 +327,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   chip: {
-    height: 36,
+    // minHeight(고정 height 아님) — 1x 에서는 36 그대로, 큰 글꼴에서는 라벨
+    // (lineHeight 20 × ≤1.3)이 칩 밖으로 삐져나오지 않게 칩이 따라 자란다.
+    minHeight: 36,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -323,6 +345,12 @@ const styles = StyleSheet.create({
   // screen widths.
   chipFitted: {
     flexGrow: 1,
+    // flexShrink 는 일부러 주지 않는다(RN 기본 0). 칩의 flex basis 가 곧 내용
+    // 폭이라 1dp 라도 줄어드는 순간 라벨(numberOfLines 1)이 '전…'/'냉…' 으로
+    // 말줄임돼 냉장/냉동을 구분할 수 없게 된다 — 360dp 기기에서 라벨이 1.3x
+    // 가 되면 6칩 합(≈373dp)이 폭을 넘어 모든 칩이 함께 줄어든다. 큰 글꼴
+    // 넘침은 라벨 배율 상한(CHIP_MAX_FONT_SCALE)으로 막고, 그래도 남는 몇 dp
+    // 는 row 의 paddingHorizontal 24 안으로 흘려보낸다(화면 밖 아님).
     paddingHorizontal: Spacing.xs,
     gap: 2,
   },

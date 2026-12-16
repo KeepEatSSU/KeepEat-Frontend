@@ -1,0 +1,1443 @@
+From 23976648b0c5709c297bec38e4f181b99b495fc2 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=EC=9D=B4=EC=84=A0=EC=9A=A9?= <dltjsdyd63@hanmail.net>
+Date: Sat, 24 Oct 2026 15:33:21 +0900
+Subject: [PATCH] =?UTF-8?q?[BE]=20feat:=20=EB=A0=88=EC=8B=9C=ED=94=BC=20?=
+ =?UTF-8?q?=EC=8B=A0=EA=B3=A0=20API=20=EC=B6=94=EA=B0=80=20(=EA=B3=B5?=
+ =?UTF-8?q?=EC=9A=A9=20=EB=A0=88=EC=8B=9C=ED=94=BC=20+=20=EC=A0=80?=
+ =?UTF-8?q?=EC=9E=A5=20=EC=A0=84=20AI=20=EC=B6=94=EC=B2=9C)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Google Play AI 생성 콘텐츠 정책(앱을 벗어나지 않는 신고·플래그 수단) 대응.
+프론트 제안서 docs/decisions/2026-10-24-recipe-content-report.md 의 계약 A·B 구현.
+
+- POST /api/v1/recipes/{recipeId}/reports {reason, detail?} → 201 {reportId}
+  - 없는 레시피는 저장 전에 404 RECIPE_NOT_FOUND (FK 위반 → 409 DATA_CONFLICT 방지)
+  - 같은 사용자 재신고는 명시적 확인으로 409 DUPLICATE_REPORT, unique(recipe_id, reporter_user_id)는 동시 요청 안전망
+  - reason enum 밖·누락, detail 500자 초과는 400 INVALID_INPUT. detail 은 varchar(500), trim 후 빈 값은 null
+- POST /api/v1/recipes/result/reports {reason, detail?, recipe} → 201 {reportId}
+  - recipe(GeneratedRecipeDto 원본)는 느슨하게 받아 TEXT 스냅샷으로 저장(객체 아님·16KB 초과만 400 INVALID_REPORT_SNAPSHOT)
+  - 신고 시점의 recipe_generation_job id 와 attempt_id 를 함께 저장(작업이 없어도 접수)
+  - 중복 기준: 같은 사용자 + 같은 생성 시도(attempt_id) + 같은 recipeName → 409 DUPLICATE_REPORT
+- 관리자: /admin/recipes/reports 읽기 전용 목록(최근 200건), 접수 시 INFO 로그([RECIPE_REPORT]/[GENERATED_RECIPE_REPORT], detail 제외)
+- 관리자 레시피 삭제 시 해당 레시피의 신고를 먼저 지운다(FK)
+- 테스트: RecipeReportServiceTest(단위 10), RecipeReportIntegrationTest(MockMvc + Postgres 13)
+
+---
+ .../domain/admin/AdminRecipeController.java   |   9 +
+ .../domain/admin/AdminRecipeService.java      |  37 ++
+ .../admin/dto/AdminRecipeReportItemDto.java   |  20 +
+ .../common/enums/RecipeReportReason.java      |  10 +
+ .../common/enums/RecipeReportStatus.java      |   7 +
+ .../domain/common/exception/ErrorCode.java    |   2 +
+ .../domain/recipe/RecipeReportController.java |  67 ++++
+ .../dto/GeneratedRecipeReportRequestDto.java  |  22 ++
+ .../recipe/dto/RecipeReportRequestDto.java    |  15 +
+ .../recipe/dto/RecipeReportResponseDto.java   |   5 +
+ .../recipe/entity/GeneratedRecipeReport.java  |  90 +++++
+ .../domain/recipe/entity/RecipeReport.java    |  74 ++++
+ .../GeneratedRecipeReportRepository.java      |  21 ++
+ .../repository/RecipeReportRepository.java    |  24 ++
+ .../recipe/service/RecipeReportService.java   | 132 +++++++
+ .../resources/templates/admin/layout.html     |   1 +
+ .../templates/admin/recipe-report-list.html   |  58 +++
+ .../service/RecipeReportServiceTest.java      | 263 +++++++++++++
+ .../RecipeReportIntegrationTest.java          | 349 ++++++++++++++++++
+ 19 files changed, 1206 insertions(+)
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/admin/dto/AdminRecipeReportItemDto.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportReason.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportStatus.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/RecipeReportController.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/dto/GeneratedRecipeReportRequestDto.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportRequestDto.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportResponseDto.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/entity/GeneratedRecipeReport.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/entity/RecipeReport.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/repository/GeneratedRecipeReportRepository.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/repository/RecipeReportRepository.java
+ create mode 100644 backend/src/main/java/com/keepeat/backend/domain/recipe/service/RecipeReportService.java
+ create mode 100644 backend/src/main/resources/templates/admin/recipe-report-list.html
+ create mode 100644 backend/src/test/java/com/keepeat/backend/domain/recipe/service/RecipeReportServiceTest.java
+ create mode 100644 backend/src/test/java/com/keepeat/backend/integration/RecipeReportIntegrationTest.java
+
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeController.java b/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeController.java
+index e224afb..fc83956 100644
+--- a/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeController.java
++++ b/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeController.java
+@@ -20,6 +20,8 @@ public class AdminRecipeController {
+ 
+     private final AdminRecipeService adminRecipeService;
+ 
++    private static final int REPORT_LIST_LIMIT = 200;
++
+     @GetMapping
+     public String list(
+             @RequestParam(required = false) String keyword,
+@@ -42,6 +44,13 @@ public class AdminRecipeController {
+         return "admin/recipe-list";
+     }
+ 
++    @GetMapping("/reports")
++    public String reports(Model model){
++        model.addAttribute("reports", adminRecipeService.getLatestRecipeReports(REPORT_LIST_LIMIT));
++        model.addAttribute("limit", REPORT_LIST_LIMIT);
++        return "admin/recipe-report-list";
++    }
++
+     @PostMapping("/{id}/delete")
+     public String delete(@PathVariable Long id) {
+         try {
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeService.java b/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeService.java
+index fc6e2f9..866c76e 100644
+--- a/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeService.java
++++ b/backend/src/main/java/com/keepeat/backend/domain/admin/AdminRecipeService.java
+@@ -1,21 +1,29 @@
+ package com.keepeat.backend.domain.admin;
+ 
+ import com.keepeat.backend.domain.admin.dto.AdminRecipeListItemDto;
++import com.keepeat.backend.domain.admin.dto.AdminRecipeReportItemDto;
+ import com.keepeat.backend.domain.common.enums.AdminRecipeSearchSort;
+ import com.keepeat.backend.domain.common.enums.ReactionType;
+ import com.keepeat.backend.domain.common.exception.ErrorCode;
+ import com.keepeat.backend.domain.common.exception.KeepEatException;
+ import com.keepeat.backend.domain.recipe.dto.ReactionCountDto;
+ import com.keepeat.backend.domain.recipe.entity.Recipe;
++import com.keepeat.backend.domain.recipe.repository.GeneratedRecipeReportRepository;
+ import com.keepeat.backend.domain.recipe.repository.RecipeReactionRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeReportRepository;
+ import com.keepeat.backend.domain.recipe.repository.RecipeRepository;
+ import com.keepeat.backend.domain.recipe.repository.UserRecipeRepository;
+ import lombok.RequiredArgsConstructor;
+ import org.springframework.data.domain.Page;
++import org.springframework.data.domain.PageRequest;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+ 
++import java.time.LocalDateTime;
++import java.time.ZoneId;
++import java.util.ArrayList;
++import java.util.Comparator;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.stream.Collectors;
+@@ -27,6 +35,10 @@ public class AdminRecipeService {
+     private final RecipeRepository recipeRepository;
+     private final UserRecipeRepository userRecipeRepository;
+     private final RecipeReactionRepository recipeReactionRepository;
++    private final RecipeReportRepository recipeReportRepository;
++    private final GeneratedRecipeReportRepository generatedRecipeReportRepository;
++
++    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+ 
+ 
+     @Transactional(readOnly = true)
+@@ -87,7 +99,32 @@ public class AdminRecipeService {
+         }
+ 
+         recipeReactionRepository.deleteAllByRecipeId(recipeId);
++        // 신고는 recipe_id FK 로 묶여 있어 먼저 지운다(조치 완료로 본다)
++        recipeReportRepository.deleteAllByRecipeId(recipeId);
+         recipeRepository.delete(recipe);
+ 
+     }
++
++    // 최근 신고 목록(공용 레시피 + 저장 전 AI 추천, 최신순). 처리(상태 변경)·숨김은 아직 없다
++    @Transactional(readOnly = true)
++    public List<AdminRecipeReportItemDto> getLatestRecipeReports(int limit){
++        PageRequest top = PageRequest.of(0, limit);
++        List<AdminRecipeReportItemDto> items = new ArrayList<>();
++
++        recipeReportRepository.findLatestWithRecipe(top).forEach(r -> items.add(new AdminRecipeReportItemDto(
++                "RECIPE", r.getId(), r.getRecipe().getId(), r.getRecipe().getRecipeName(),
++                r.getReason(), r.getDetail(), r.getStatus(), r.getReporterUserId(),
++                LocalDateTime.ofInstant(r.getCreatedAt(), KST), null
++        )));
++        generatedRecipeReportRepository.findLatest(top).forEach(r -> items.add(new AdminRecipeReportItemDto(
++                "GENERATED", r.getId(), null, r.getRecipeName(),
++                r.getReason(), r.getDetail(), r.getStatus(), r.getReporterUserId(),
++                LocalDateTime.ofInstant(r.getCreatedAt(), KST), r.getRecipeSnapshot()
++        )));
++
++        return items.stream()
++                .sorted(Comparator.comparing(AdminRecipeReportItemDto::createdAtKst).reversed())
++                .limit(limit)
++                .toList();
++    }
+ }
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/admin/dto/AdminRecipeReportItemDto.java b/backend/src/main/java/com/keepeat/backend/domain/admin/dto/AdminRecipeReportItemDto.java
+new file mode 100644
+index 0000000..031c036
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/admin/dto/AdminRecipeReportItemDto.java
+@@ -0,0 +1,20 @@
++package com.keepeat.backend.domain.admin.dto;
++
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.common.enums.RecipeReportStatus;
++
++import java.time.LocalDateTime;
++
++// 관리자 신고 목록 한 행. type: RECIPE(공용 레시피) / GENERATED(저장 전 AI 추천)
++public record AdminRecipeReportItemDto(
++        String type,
++        Long reportId,
++        Long recipeId,
++        String recipeName,
++        RecipeReportReason reason,
++        String detail,
++        RecipeReportStatus status,
++        Long reporterUserId,
++        LocalDateTime createdAtKst,
++        String recipeSnapshot
++) { }
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportReason.java b/backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportReason.java
+new file mode 100644
+index 0000000..1b49bae
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportReason.java
+@@ -0,0 +1,10 @@
++package com.keepeat.backend.domain.common.enums;
++
++// 레시피 신고 사유. 앱(RecipeReportSheet)의 라디오 5종과 1:1로 맞춘다.
++public enum RecipeReportReason {
++    OFFENSIVE,   // 불쾌하거나 부적절한 내용
++    DANGEROUS,   // 위험한 조리법·안전 문제
++    INACCURATE,  // 잘못된 정보
++    SPAM,        // 스팸·광고
++    OTHER        // 기타
++}
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportStatus.java b/backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportStatus.java
+new file mode 100644
+index 0000000..355db91
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/common/enums/RecipeReportStatus.java
+@@ -0,0 +1,7 @@
++package com.keepeat.backend.domain.common.enums;
++
++public enum RecipeReportStatus {
++    PENDING,    // 접수, 검토 전
++    ACTIONED,   // 검토 후 조치함 (숨김·삭제 등)
++    DISMISSED   // 검토 후 조치 없음
++}
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/common/exception/ErrorCode.java b/backend/src/main/java/com/keepeat/backend/domain/common/exception/ErrorCode.java
+index 2c93b75..9cb7c16 100644
+--- a/backend/src/main/java/com/keepeat/backend/domain/common/exception/ErrorCode.java
++++ b/backend/src/main/java/com/keepeat/backend/domain/common/exception/ErrorCode.java
+@@ -32,6 +32,8 @@ public enum ErrorCode {
+     RECIPE_GENERATING(HttpStatus.CONFLICT, "레시피를 생성 중입니다. 잠시 후 다시 확인해주세요."),
+     RECIPE_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AI 레시피 생성은 하루에 한 번만 가능합니다."),
+     RECIPE_JOB_NOT_FOUND(HttpStatus.NOT_FOUND, "진행 중이거나 완료된 레시피 생성 작업이 없습니다."),
++    DUPLICATE_REPORT(HttpStatus.CONFLICT, "이미 신고한 레시피입니다."),
++    INVALID_REPORT_SNAPSHOT(HttpStatus.BAD_REQUEST, "신고할 레시피 정보가 올바르지 않습니다."),
+ 
+     // 유저
+     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 유저를 찾을 수 없습니다."),
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/RecipeReportController.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/RecipeReportController.java
+new file mode 100644
+index 0000000..0517bee
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/RecipeReportController.java
+@@ -0,0 +1,67 @@
++package com.keepeat.backend.domain.recipe;
++
++import com.keepeat.backend.domain.recipe.dto.GeneratedRecipeReportRequestDto;
++import com.keepeat.backend.domain.recipe.dto.RecipeReportRequestDto;
++import com.keepeat.backend.domain.recipe.dto.RecipeReportResponseDto;
++import com.keepeat.backend.domain.recipe.service.RecipeReportService;
++import io.swagger.v3.oas.annotations.Operation;
++import io.swagger.v3.oas.annotations.Parameter;
++import io.swagger.v3.oas.annotations.media.Content;
++import io.swagger.v3.oas.annotations.responses.ApiResponse;
++import io.swagger.v3.oas.annotations.responses.ApiResponses;
++import io.swagger.v3.oas.annotations.tags.Tag;
++import jakarta.validation.Valid;
++import lombok.RequiredArgsConstructor;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.security.core.annotation.AuthenticationPrincipal;
++import org.springframework.web.bind.annotation.*;
++
++@Tag(name = "Recipe Report", description = "레시피 신고 API (Google Play AI 생성 콘텐츠 정책 대응)")
++@RestController
++@RequiredArgsConstructor
++public class RecipeReportController {
++    private final RecipeReportService recipeReportService;
++
++    @Operation(
++            summary = "공용 레시피 신고",
++            description = "공용/내 레시피를 신고한다. 같은 사용자는 같은 레시피를 한 번만 신고할 수 있다. " +
++                    "reason 은 OFFENSIVE / DANGEROUS / INACCURATE / SPAM / OTHER, detail 은 선택(500자 이하, 공백만이면 저장하지 않음)."
++    )
++    @ApiResponses({
++            @ApiResponse(responseCode = "201", description = "신고 접수"),
++            @ApiResponse(responseCode = "400", description = "사유 누락·enum 밖 값, detail 500자 초과 (INVALID_INPUT)", content = @Content),
++            @ApiResponse(responseCode = "404", description = "레시피를 찾을 수 없음 (RECIPE_NOT_FOUND)", content = @Content),
++            @ApiResponse(responseCode = "409", description = "이미 신고한 레시피 (DUPLICATE_REPORT)", content = @Content)
++    })
++    @PostMapping("/api/v1/recipes/{recipeId}/reports")
++    public ResponseEntity<RecipeReportResponseDto> reportRecipe(
++            @Parameter(description = "신고할 레시피 ID", example = "1")
++            @PathVariable Long recipeId,
++            @Valid @RequestBody RecipeReportRequestDto request,
++            @AuthenticationPrincipal Long userId
++    ){
++        Long reportId = recipeReportService.reportRecipe(userId, recipeId, request.reason(), request.detail());
++        return ResponseEntity.status(HttpStatus.CREATED).body(new RecipeReportResponseDto(reportId));
++    }
++
++    @Operation(
++            summary = "저장 전 AI 추천 레시피 신고",
++            description = "`/api/v1/recipes/result` 로 받은 레시피(저장 전)를 신고한다. 생성 결과는 다음 생성에서 덮이므로 " +
++                    "신고 대상 원문을 recipe 에 그대로 담아 보낸다(필드 누락 허용, 직렬화 16KB 이하). " +
++                    "같은 사용자·같은 생성 시도·같은 recipeName 재신고는 409."
++    )
++    @ApiResponses({
++            @ApiResponse(responseCode = "201", description = "신고 접수"),
++            @ApiResponse(responseCode = "400", description = "사유·detail 규칙 위반 (INVALID_INPUT), recipe 가 객체가 아니거나 16KB 초과 (INVALID_REPORT_SNAPSHOT)", content = @Content),
++            @ApiResponse(responseCode = "409", description = "이미 신고한 추천 레시피 (DUPLICATE_REPORT)", content = @Content)
++    })
++    @PostMapping("/api/v1/recipes/result/reports")
++    public ResponseEntity<RecipeReportResponseDto> reportGeneratedRecipe(
++            @Valid @RequestBody GeneratedRecipeReportRequestDto request,
++            @AuthenticationPrincipal Long userId
++    ){
++        Long reportId = recipeReportService.reportGeneratedRecipe(userId, request.reason(), request.detail(), request.recipe());
++        return ResponseEntity.status(HttpStatus.CREATED).body(new RecipeReportResponseDto(reportId));
++    }
++}
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/GeneratedRecipeReportRequestDto.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/GeneratedRecipeReportRequestDto.java
+new file mode 100644
+index 0000000..2f7fae4
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/GeneratedRecipeReportRequestDto.java
+@@ -0,0 +1,22 @@
++package com.keepeat.backend.domain.recipe.dto;
++
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.recipe.entity.RecipeReport;
++import io.swagger.v3.oas.annotations.media.Schema;
++import jakarta.validation.constraints.NotNull;
++import jakarta.validation.constraints.Size;
++import tools.jackson.databind.JsonNode;
++
++public record GeneratedRecipeReportRequestDto(
++        @NotNull(message = "신고 사유를 선택해 주세요.")
++        RecipeReportReason reason,
++
++        @Size(max = RecipeReport.DETAIL_MAX_LENGTH, message = "자세한 내용은 500자 이하로 입력해 주세요.")
++        String detail,
++
++        // 신고 대상 AI 출력 원문. 필드가 빠졌거나 enum 밖 값이어도 받아야 하므로 GeneratedRecipeDto 로 바인딩하지 않는다.
++        // 객체인지와 크기만 서비스에서 검사한다.
++        @Schema(implementation = GeneratedRecipeDto.class, description = "/api/v1/recipes/result 로 받은 레시피 1개 원본")
++        @NotNull(message = "신고할 레시피 정보가 누락되었습니다.")
++        JsonNode recipe
++) { }
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportRequestDto.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportRequestDto.java
+new file mode 100644
+index 0000000..55224c6
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportRequestDto.java
+@@ -0,0 +1,15 @@
++package com.keepeat.backend.domain.recipe.dto;
++
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.recipe.entity.RecipeReport;
++import jakarta.validation.constraints.NotNull;
++import jakarta.validation.constraints.Size;
++
++public record RecipeReportRequestDto(
++        @NotNull(message = "신고 사유를 선택해 주세요.")
++        RecipeReportReason reason,
++
++        // 길이는 UTF-16 code unit 기준(String.length) — 앱 TextInput maxLength 와 같다
++        @Size(max = RecipeReport.DETAIL_MAX_LENGTH, message = "자세한 내용은 500자 이하로 입력해 주세요.")
++        String detail
++) { }
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportResponseDto.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportResponseDto.java
+new file mode 100644
+index 0000000..63ce7ce
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/dto/RecipeReportResponseDto.java
+@@ -0,0 +1,5 @@
++package com.keepeat.backend.domain.recipe.dto;
++
++public record RecipeReportResponseDto(
++        Long reportId
++) { }
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/entity/GeneratedRecipeReport.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/entity/GeneratedRecipeReport.java
+new file mode 100644
+index 0000000..cc9e173
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/entity/GeneratedRecipeReport.java
+@@ -0,0 +1,90 @@
++package com.keepeat.backend.domain.recipe.entity;
++
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.common.enums.RecipeReportStatus;
++import jakarta.persistence.*;
++import lombok.AccessLevel;
++import lombok.Builder;
++import lombok.Getter;
++import lombok.NoArgsConstructor;
++
++import java.time.Instant;
++
++// 저장 전 AI 추천(/api/v1/recipes/result) 신고.
++// recipe_generation_job 은 사용자당 1행이고 result_json 이 다음 생성에서 덮이므로, 신고 대상 원문을 snapshot 으로 보관한다.
++// 중복 기준: 같은 사용자 + 같은 생성 시도(attempt_id) + 같은 레시피 이름.
++// job id 는 사용자당 고정이라 "같은 작업"을 가르지 못해 생성 시도마다 새로 발급되는 attempt_id 를 쓴다.
++// attempt_id 가 NULL(작업 없음)이면 Postgres unique 가 NULL 을 서로 다르게 보므로 서비스의 명시적 확인만 중복을 막는다.
++@Entity
++@Getter
++@NoArgsConstructor(access = AccessLevel.PROTECTED)
++@Table(name = "generated_recipe_report", uniqueConstraints = {
++        @UniqueConstraint(
++                name = "uk_generated_recipe_report_reporter_attempt_name",
++                columnNames = {"reporter_user_id", "generation_attempt_id", "recipe_name"}
++        )},
++        indexes = {
++                @Index(name = "idx_generated_recipe_report_status_created", columnList = "status, created_at")
++        }
++)
++public class GeneratedRecipeReport {
++
++    public static final int RECIPE_NAME_MAX_LENGTH = 255;
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(name = "reporter_user_id", nullable = false)
++    private Long reporterUserId;
++
++    // 신고 시점의 recipe_generation_job id / attempt_id. 작업이 없어도 접수하므로 nullable
++    @Column(name = "generation_job_id")
++    private Long generationJobId;
++
++    @Column(name = "generation_attempt_id", length = 36)
++    private String generationAttemptId;
++
++    // 중복 판단·관리자 목록용. snapshot 의 recipeName(trim, 최대 255자). 없으면 빈 문자열
++    @Column(name = "recipe_name", nullable = false, length = RECIPE_NAME_MAX_LENGTH)
++    private String recipeName;
++
++    // 앱이 받은 GeneratedRecipeDto 원본(JSON). 필드가 빠진 AI 출력도 그대로 받는다
++    @Column(name = "recipe_snapshot", nullable = false, columnDefinition = "TEXT")
++    private String recipeSnapshot;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false, length = 20)
++    private RecipeReportReason reason;
++
++    @Column(length = RecipeReport.DETAIL_MAX_LENGTH)
++    private String detail;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false, length = 20)
++    private RecipeReportStatus status;
++
++    @Column(name = "created_at", nullable = false, columnDefinition = "timestamp with time zone")
++    private Instant createdAt;
++
++    @Column(name = "handled_at", columnDefinition = "timestamp with time zone")
++    private Instant handledAt;
++
++    @Column(name = "handled_by")
++    private Long handledBy;
++
++    @Builder
++    public GeneratedRecipeReport(Long reporterUserId, Long generationJobId, String generationAttemptId,
++                                 String recipeName, String recipeSnapshot,
++                                 RecipeReportReason reason, String detail, Instant createdAt) {
++        this.reporterUserId = reporterUserId;
++        this.generationJobId = generationJobId;
++        this.generationAttemptId = generationAttemptId;
++        this.recipeName = recipeName;
++        this.recipeSnapshot = recipeSnapshot;
++        this.reason = reason;
++        this.detail = detail;
++        this.status = RecipeReportStatus.PENDING;
++        this.createdAt = createdAt;
++    }
++}
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/entity/RecipeReport.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/entity/RecipeReport.java
+new file mode 100644
+index 0000000..20a66dc
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/entity/RecipeReport.java
+@@ -0,0 +1,74 @@
++package com.keepeat.backend.domain.recipe.entity;
++
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.common.enums.RecipeReportStatus;
++import jakarta.persistence.*;
++import lombok.AccessLevel;
++import lombok.Builder;
++import lombok.Getter;
++import lombok.NoArgsConstructor;
++
++import java.time.Instant;
++
++// 공용 레시피 신고. 같은 사용자는 같은 레시피를 한 번만 신고할 수 있다.
++// 중복은 서비스에서 먼저 확인해 DUPLICATE_REPORT로 응답하고, unique 제약은 동시 요청 안전망이다.
++@Entity
++@Getter
++@NoArgsConstructor(access = AccessLevel.PROTECTED)
++@Table(name = "recipe_report", uniqueConstraints = {
++        @UniqueConstraint(
++                name = "uk_recipe_report_recipe_reporter",
++                columnNames = {"recipe_id", "reporter_user_id"}
++        )},
++        indexes = {
++                @Index(name = "idx_recipe_report_status_created", columnList = "status, created_at")
++        }
++)
++public class RecipeReport {
++
++    public static final int DETAIL_MAX_LENGTH = 500;
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @ManyToOne(fetch = FetchType.LAZY)
++    @JoinColumn(name = "recipe_id", nullable = false, foreignKey = @ForeignKey(name = "fk_recipe_report_recipe"))
++    private Recipe recipe;
++
++    // 탈퇴 사용자도 soft delete라 행이 남지만, @SQLRestriction 때문에 연관으로 두면 조회가 깨진다 → id만 둔다
++    @Column(name = "reporter_user_id", nullable = false)
++    private Long reporterUserId;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false, length = 20)
++    private RecipeReportReason reason;
++
++    // JPA 기본 길이(255)면 256~500자 신고가 DB 오류(409 DATA_CONFLICT)로 저장되지 않는다
++    @Column(length = DETAIL_MAX_LENGTH)
++    private String detail;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false, length = 20)
++    private RecipeReportStatus status;
++
++    @Column(name = "created_at", nullable = false, columnDefinition = "timestamp with time zone")
++    private Instant createdAt;
++
++    @Column(name = "handled_at", columnDefinition = "timestamp with time zone")
++    private Instant handledAt;
++
++    // 처리한 관리자 user id
++    @Column(name = "handled_by")
++    private Long handledBy;
++
++    @Builder
++    public RecipeReport(Recipe recipe, Long reporterUserId, RecipeReportReason reason, String detail, Instant createdAt) {
++        this.recipe = recipe;
++        this.reporterUserId = reporterUserId;
++        this.reason = reason;
++        this.detail = detail;
++        this.status = RecipeReportStatus.PENDING;
++        this.createdAt = createdAt;
++    }
++}
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/repository/GeneratedRecipeReportRepository.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/repository/GeneratedRecipeReportRepository.java
+new file mode 100644
+index 0000000..0d22070
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/repository/GeneratedRecipeReportRepository.java
+@@ -0,0 +1,21 @@
++package com.keepeat.backend.domain.recipe.repository;
++
++import com.keepeat.backend.domain.recipe.entity.GeneratedRecipeReport;
++import org.springframework.data.domain.Pageable;
++import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Query;
++
++import java.util.List;
++
++public interface GeneratedRecipeReportRepository extends JpaRepository<GeneratedRecipeReport, Long> {
++
++    boolean existsByReporterUserIdAndGenerationAttemptIdAndRecipeName(
++            Long reporterUserId, String generationAttemptId, String recipeName);
++
++    // 생성 작업이 없을 때(attempt_id NULL)의 중복 확인. unique 제약은 NULL 끼리 겹침을 막지 못한다
++    boolean existsByReporterUserIdAndGenerationAttemptIdIsNullAndRecipeName(
++            Long reporterUserId, String recipeName);
++
++    @Query("SELECT r FROM GeneratedRecipeReport r ORDER BY r.createdAt DESC, r.id DESC")
++    List<GeneratedRecipeReport> findLatest(Pageable pageable);
++}
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/repository/RecipeReportRepository.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/repository/RecipeReportRepository.java
+new file mode 100644
+index 0000000..c3e0af4
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/repository/RecipeReportRepository.java
+@@ -0,0 +1,24 @@
++package com.keepeat.backend.domain.recipe.repository;
++
++import com.keepeat.backend.domain.recipe.entity.RecipeReport;
++import org.springframework.data.domain.Pageable;
++import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
++import org.springframework.data.jpa.repository.Query;
++import org.springframework.data.repository.query.Param;
++
++import java.util.List;
++
++public interface RecipeReportRepository extends JpaRepository<RecipeReport, Long> {
++
++    boolean existsByRecipeIdAndReporterUserId(Long recipeId, Long reporterUserId);
++
++    // 관리자 목록: 최신순, 레시피 이름을 함께 쓰므로 recipe 를 fetch join
++    @Query("SELECT r FROM RecipeReport r JOIN FETCH r.recipe ORDER BY r.createdAt DESC, r.id DESC")
++    List<RecipeReport> findLatestWithRecipe(Pageable pageable);
++
++    // 관리자 레시피 삭제 시 FK 정리
++    @Modifying
++    @Query("DELETE FROM RecipeReport r WHERE r.recipe.id = :recipeId")
++    void deleteAllByRecipeId(@Param("recipeId") Long recipeId);
++}
+diff --git a/backend/src/main/java/com/keepeat/backend/domain/recipe/service/RecipeReportService.java b/backend/src/main/java/com/keepeat/backend/domain/recipe/service/RecipeReportService.java
+new file mode 100644
+index 0000000..ed59dcb
+--- /dev/null
++++ b/backend/src/main/java/com/keepeat/backend/domain/recipe/service/RecipeReportService.java
+@@ -0,0 +1,132 @@
++package com.keepeat.backend.domain.recipe.service;
++
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.common.exception.ErrorCode;
++import com.keepeat.backend.domain.common.exception.KeepEatException;
++import com.keepeat.backend.domain.recipe.entity.GeneratedRecipeReport;
++import com.keepeat.backend.domain.recipe.entity.Recipe;
++import com.keepeat.backend.domain.recipe.entity.RecipeGenerationJob;
++import com.keepeat.backend.domain.recipe.entity.RecipeReport;
++import com.keepeat.backend.domain.recipe.repository.GeneratedRecipeReportRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeGenerationJobRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeReportRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeRepository;
++import lombok.RequiredArgsConstructor;
++import lombok.extern.slf4j.Slf4j;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.ObjectMapper;
++
++import java.nio.charset.StandardCharsets;
++import java.time.Instant;
++import java.util.Optional;
++
++// 레시피 신고 (Google Play AI 생성 콘텐츠 정책: 앱을 벗어나지 않는 신고 수단).
++// 중복 신고는 저장 전에 명시적으로 확인해 DUPLICATE_REPORT(409)로 응답한다. 앱은 409 중 이 code 만 "이미 신고함"으로 닫고,
++// 그 밖의 409(동시 요청이 unique 제약에 걸린 DATA_CONFLICT 등)는 재시도 가능한 실패로 본다.
++@Slf4j
++@Service
++@RequiredArgsConstructor
++public class RecipeReportService {
++
++    // AI 추천 스냅샷 상한(직렬화한 JSON 의 UTF-8 바이트). 레시피 1개는 보통 1~3KB 다.
++    static final int SNAPSHOT_MAX_BYTES = 16 * 1024;
++
++    private final RecipeRepository recipeRepository;
++    private final RecipeReportRepository recipeReportRepository;
++    private final GeneratedRecipeReportRepository generatedRecipeReportRepository;
++    private final RecipeGenerationJobRepository recipeGenerationJobRepository;
++    private final ObjectMapper objectMapper;
++
++    @Transactional
++    public Long reportRecipe(Long userId, Long recipeId, RecipeReportReason reason, String detail) {
++        // FK 위반으로 두면 공용 핸들러가 409 DATA_CONFLICT 로 바꾸므로, 없는 레시피는 저장 전에 404 로 끊는다
++        Recipe recipe = recipeRepository.findById(recipeId)
++                .orElseThrow(() -> new KeepEatException(ErrorCode.RECIPE_NOT_FOUND));
++
++        if (recipeReportRepository.existsByRecipeIdAndReporterUserId(recipeId, userId)) {
++            throw new KeepEatException(ErrorCode.DUPLICATE_REPORT);
++        }
++
++        RecipeReport report = recipeReportRepository.save(RecipeReport.builder()
++                .recipe(recipe)
++                .reporterUserId(userId)
++                .reason(reason)
++                .detail(normalizeDetail(detail))
++                .createdAt(Instant.now())
++                .build());
++
++        // 운영 확인용 접수 로그. detail 은 개인정보가 들어올 수 있어 남기지 않는다(관리자 화면 /admin/recipes/reports 에서 본다)
++        log.info("[RECIPE_REPORT] reportId={} recipeId={} reason={}", report.getId(), recipeId, reason);
++        return report.getId();
++    }
++
++    @Transactional
++    public Long reportGeneratedRecipe(Long userId, RecipeReportReason reason, String detail, JsonNode recipe) {
++        String snapshot = serializeSnapshot(recipe);
++        String recipeName = extractRecipeName(recipe);
++
++        // 작업은 사용자당 1행이다. 없어도 접수한다(스냅샷이 증거)
++        Optional<RecipeGenerationJob> job = recipeGenerationJobRepository.findByUserId(userId);
++        Long jobId = job.map(RecipeGenerationJob::getId).orElse(null);
++        String attemptId = job.map(RecipeGenerationJob::getAttemptId).orElse(null);
++
++        boolean duplicated = (attemptId == null)
++                ? generatedRecipeReportRepository.existsByReporterUserIdAndGenerationAttemptIdIsNullAndRecipeName(userId, recipeName)
++                : generatedRecipeReportRepository.existsByReporterUserIdAndGenerationAttemptIdAndRecipeName(userId, attemptId, recipeName);
++        if (duplicated) {
++            throw new KeepEatException(ErrorCode.DUPLICATE_REPORT);
++        }
++
++        GeneratedRecipeReport report = generatedRecipeReportRepository.save(GeneratedRecipeReport.builder()
++                .reporterUserId(userId)
++                .generationJobId(jobId)
++                .generationAttemptId(attemptId)
++                .recipeName(recipeName)
++                .recipeSnapshot(snapshot)
++                .reason(reason)
++                .detail(normalizeDetail(detail))
++                .createdAt(Instant.now())
++                .build());
++
++        log.info("[GENERATED_RECIPE_REPORT] reportId={} jobId={} reason={}", report.getId(), jobId, reason);
++        return report.getId();
++    }
++
++    private String serializeSnapshot(JsonNode recipe) {
++        // "recipe": null 은 NullNode 로 들어온다
++        if (recipe == null || !recipe.isObject()) {
++            throw new KeepEatException(ErrorCode.INVALID_REPORT_SNAPSHOT);
++        }
++        String json = objectMapper.writeValueAsString(recipe);
++        if (json.getBytes(StandardCharsets.UTF_8).length > SNAPSHOT_MAX_BYTES) {
++            throw new KeepEatException(ErrorCode.INVALID_REPORT_SNAPSHOT);
++        }
++        return json;
++    }
++
++    private String extractRecipeName(JsonNode recipe) {
++        JsonNode node = recipe.path("recipeName");
++        String name = node.isString() ? stripNul(node.stringValue()).strip() : "";
++        int max = GeneratedRecipeReport.RECIPE_NAME_MAX_LENGTH;
++        // varchar 길이는 문자(code point) 기준이므로 서로게이트 쌍을 자르지 않게 code point 로 자른다
++        if (name.codePointCount(0, name.length()) > max) {
++            name = name.substring(0, name.offsetByCodePoints(0, max));
++        }
++        return name;
++    }
++
++    // trim 후 빈 값은 null. Postgres text 는 NUL(0x00)을 저장하지 못해 DB 오류가 되므로 지운다
++    private String normalizeDetail(String detail) {
++        if (detail == null) {
++            return null;
++        }
++        String normalized = stripNul(detail).strip();
++        return normalized.isEmpty() ? null : normalized;
++    }
++
++    private String stripNul(String value) {
++        return value.indexOf('\u0000') < 0 ? value : value.replace("\u0000", "");
++    }
++}
+diff --git a/backend/src/main/resources/templates/admin/layout.html b/backend/src/main/resources/templates/admin/layout.html
+index 49b1fbe..d4c7811 100644
+--- a/backend/src/main/resources/templates/admin/layout.html
++++ b/backend/src/main/resources/templates/admin/layout.html
+@@ -14,6 +14,7 @@
+         <div class="navbar-nav me-auto">
+             <a class="nav-link" href="/admin/ingredients">식재료 관리</a>
+             <a class="nav-link" href="/admin/recipes">레시피 관리</a>
++            <a class="nav-link" href="/admin/recipes/reports">레시피 신고</a>
+         </div>
+         <form method="post" th:action="@{/admin/logout}" class="d-flex">
+             <button type="submit" class="btn btn-outline-light btn-sm">로그아웃</button>
+diff --git a/backend/src/main/resources/templates/admin/recipe-report-list.html b/backend/src/main/resources/templates/admin/recipe-report-list.html
+new file mode 100644
+index 0000000..efceb88
+--- /dev/null
++++ b/backend/src/main/resources/templates/admin/recipe-report-list.html
+@@ -0,0 +1,58 @@
++<!DOCTYPE html>
++<html xmlns:th="http://www.thymeleaf.org" lang="ko">
++<head th:replace="~{admin/layout :: head('레시피 신고')}"></head>
++<body class="bg-light">
++<nav th:replace="~{admin/layout :: nav}"></nav>
++
++<div class="container my-4">
++
++    <!-- 페이지 제목 -->
++    <div class="d-flex justify-content-between align-items-center mb-3">
++        <h3 class="mb-0">레시피 신고</h3>
++        <span class="text-muted small" th:text="|최근 ${limit}건, 최신순 (KST)|"></span>
++    </div>
++
++    <!-- 신고 목록 테이블 (읽기 전용: 처리 상태 변경·숨김은 아직 없음) -->
++    <div class="card">
++        <table class="table table-hover mb-0 align-middle">
++            <thead class="table-light">
++            <tr>
++                <th style="width: 150px;">접수</th>
++                <th style="width: 110px;">대상</th>
++                <th>레시피</th>
++                <th style="width: 110px;">사유</th>
++                <th>자세한 내용</th>
++                <th style="width: 90px;">신고자 ID</th>
++                <th style="width: 90px;">상태</th>
++            </tr>
++            </thead>
++            <tbody>
++            <tr th:each="r : ${reports}">
++                <td th:text="${#temporals.format(r.createdAtKst, 'yyyy-MM-dd HH:mm')}"></td>
++                <td>
++                    <span th:if="${r.type == 'RECIPE'}" class="badge bg-primary">공용 레시피</span>
++                    <span th:if="${r.type == 'GENERATED'}" class="badge bg-info text-dark">저장 전 AI 추천</span>
++                </td>
++                <td>
++                    <span th:text="${r.recipeName}"></span>
++                    <span th:if="${r.recipeId != null}" class="text-muted small" th:text="|#${r.recipeId}|"></span>
++                    <details th:if="${r.recipeSnapshot != null}" class="small mt-1">
++                        <summary>원문 보기</summary>
++                        <pre class="mb-0" style="white-space: pre-wrap; max-width: 420px;" th:text="${r.recipeSnapshot}"></pre>
++                    </details>
++                </td>
++                <td th:text="${r.reason}"></td>
++                <td style="white-space: pre-wrap;" th:text="${r.detail}"></td>
++                <td th:text="${r.reporterUserId}"></td>
++                <td th:text="${r.status}"></td>
++            </tr>
++            <tr th:if="${#lists.isEmpty(reports)}">
++                <td colspan="7" class="text-center text-muted py-4">신고가 없습니다.</td>
++            </tr>
++            </tbody>
++        </table>
++    </div>
++
++</div>
++</body>
++</html>
+diff --git a/backend/src/test/java/com/keepeat/backend/domain/recipe/service/RecipeReportServiceTest.java b/backend/src/test/java/com/keepeat/backend/domain/recipe/service/RecipeReportServiceTest.java
+new file mode 100644
+index 0000000..382ffa6
+--- /dev/null
++++ b/backend/src/test/java/com/keepeat/backend/domain/recipe/service/RecipeReportServiceTest.java
+@@ -0,0 +1,263 @@
++package com.keepeat.backend.domain.recipe.service;
++
++import com.keepeat.backend.domain.common.enums.CookingMethod;
++import com.keepeat.backend.domain.common.enums.Difficulty;
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.common.enums.RecipeReportStatus;
++import com.keepeat.backend.domain.common.exception.ErrorCode;
++import com.keepeat.backend.domain.common.exception.KeepEatException;
++import com.keepeat.backend.domain.recipe.entity.GeneratedRecipeReport;
++import com.keepeat.backend.domain.recipe.entity.Recipe;
++import com.keepeat.backend.domain.recipe.entity.RecipeGenerationJob;
++import com.keepeat.backend.domain.recipe.entity.RecipeReport;
++import com.keepeat.backend.domain.recipe.repository.GeneratedRecipeReportRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeGenerationJobRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeReportRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeRepository;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.ArgumentCaptor;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++import org.springframework.test.util.ReflectionTestUtils;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.ObjectMapper;
++import tools.jackson.databind.json.JsonMapper;
++import tools.jackson.databind.node.NullNode;
++
++import java.time.LocalDate;
++import java.util.Optional;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyLong;
++import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.BDDMockito.given;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++
++@ExtendWith(MockitoExtension.class)
++class RecipeReportServiceTest {
++
++    private static final Long USER_ID = 7L;
++    private static final Long RECIPE_ID = 42L;
++
++    @Mock
++    private RecipeRepository recipeRepository;
++
++    @Mock
++    private RecipeReportRepository recipeReportRepository;
++
++    @Mock
++    private GeneratedRecipeReportRepository generatedRecipeReportRepository;
++
++    @Mock
++    private RecipeGenerationJobRepository recipeGenerationJobRepository;
++
++    private final ObjectMapper objectMapper = JsonMapper.builder().build();
++
++    private RecipeReportService service;
++
++    @BeforeEach
++    void setUp() {
++        service = new RecipeReportService(recipeRepository, recipeReportRepository,
++                generatedRecipeReportRepository, recipeGenerationJobRepository, objectMapper);
++    }
++
++    private static Recipe recipe() {
++        Recipe recipe = Recipe.builder()
++                .recipeName("감자 우유 조림")
++                .difficulty(Difficulty.하)
++                .cookingMethod(CookingMethod.찜_조림)
++                .cookingTime("20분")
++                .calories(300)
++                .instructions("졸인다.")
++                .createdAt(LocalDate.now())
++                .build();
++        ReflectionTestUtils.setField(recipe, "id", RECIPE_ID);
++        return recipe;
++    }
++
++    private static RecipeGenerationJob job(Long id, String attemptId) {
++        RecipeGenerationJob job = RecipeGenerationJob.create(USER_ID);
++        ReflectionTestUtils.setField(job, "id", id);
++        ReflectionTestUtils.setField(job, "attemptId", attemptId);
++        return job;
++    }
++
++    private JsonNode json(String raw) {
++        return objectMapper.readTree(raw);
++    }
++
++    // ---------- A. 공용 레시피 신고 ----------
++
++    @Test
++    @DisplayName("없는 레시피는 저장 전에 RECIPE_NOT_FOUND 를 던진다 (FK 위반 → DATA_CONFLICT 로 새지 않게)")
++    void reportRecipe_recipeNotFound_throwsBeforeSaving() {
++        given(recipeRepository.findById(RECIPE_ID)).willReturn(Optional.empty());
++
++        assertThatThrownBy(() -> service.reportRecipe(USER_ID, RECIPE_ID, RecipeReportReason.SPAM, null))
++                .isInstanceOf(KeepEatException.class)
++                .extracting(e -> ((KeepEatException) e).getErrorCode())
++                .isEqualTo(ErrorCode.RECIPE_NOT_FOUND);
++
++        verify(recipeReportRepository, never()).save(any());
++    }
++
++    @Test
++    @DisplayName("같은 사용자의 재신고는 명시적 확인으로 DUPLICATE_REPORT 를 던지고 저장하지 않는다")
++    void reportRecipe_duplicate_throwsDuplicateReport() {
++        given(recipeRepository.findById(RECIPE_ID)).willReturn(Optional.of(recipe()));
++        given(recipeReportRepository.existsByRecipeIdAndReporterUserId(RECIPE_ID, USER_ID)).willReturn(true);
++
++        assertThatThrownBy(() -> service.reportRecipe(USER_ID, RECIPE_ID, RecipeReportReason.OFFENSIVE, "다시"))
++                .isInstanceOf(KeepEatException.class)
++                .extracting(e -> ((KeepEatException) e).getErrorCode())
++                .isEqualTo(ErrorCode.DUPLICATE_REPORT);
++
++        verify(recipeReportRepository, never()).save(any());
++    }
++
++    @Test
++    @DisplayName("신고를 PENDING 으로 저장하고 detail 은 trim 한다")
++    void reportRecipe_savesPendingReportWithTrimmedDetail() {
++        given(recipeRepository.findById(RECIPE_ID)).willReturn(Optional.of(recipe()));
++        given(recipeReportRepository.existsByRecipeIdAndReporterUserId(RECIPE_ID, USER_ID)).willReturn(false);
++        given(recipeReportRepository.save(any(RecipeReport.class))).willAnswer(inv -> inv.getArgument(0));
++
++        service.reportRecipe(USER_ID, RECIPE_ID, RecipeReportReason.DANGEROUS, "  덜 익힌 닭고기를 권해요 \n");
++
++        ArgumentCaptor<RecipeReport> captor = ArgumentCaptor.forClass(RecipeReport.class);
++        verify(recipeReportRepository).save(captor.capture());
++        RecipeReport saved = captor.getValue();
++        assertThat(saved.getRecipe().getId()).isEqualTo(RECIPE_ID);
++        assertThat(saved.getReporterUserId()).isEqualTo(USER_ID);
++        assertThat(saved.getReason()).isEqualTo(RecipeReportReason.DANGEROUS);
++        assertThat(saved.getDetail()).isEqualTo("덜 익힌 닭고기를 권해요");
++        assertThat(saved.getStatus()).isEqualTo(RecipeReportStatus.PENDING);
++        assertThat(saved.getCreatedAt()).isNotNull();
++    }
++
++    @Test
++    @DisplayName("공백뿐인 detail 과 NUL 문자만 있는 detail 은 null 로 저장한다")
++    void reportRecipe_blankDetailIsStoredAsNull() {
++        given(recipeRepository.findById(RECIPE_ID)).willReturn(Optional.of(recipe()));
++        given(recipeReportRepository.save(any(RecipeReport.class))).willAnswer(inv -> inv.getArgument(0));
++
++        service.reportRecipe(USER_ID, RECIPE_ID, RecipeReportReason.OTHER, " \u0000 ");
++
++        ArgumentCaptor<RecipeReport> captor = ArgumentCaptor.forClass(RecipeReport.class);
++        verify(recipeReportRepository).save(captor.capture());
++        assertThat(captor.getValue().getDetail()).isNull();
++    }
++
++    // ---------- B. 저장 전 AI 추천 신고 ----------
++
++    @Test
++    @DisplayName("AI 추천 신고는 스냅샷 원문과 생성 작업 id·attempt id 를 함께 저장한다")
++    void reportGeneratedRecipe_storesSnapshotAndGenerationAttempt() {
++        given(recipeGenerationJobRepository.findByUserId(USER_ID)).willReturn(Optional.of(job(3L, "attempt-1")));
++        given(generatedRecipeReportRepository.existsByReporterUserIdAndGenerationAttemptIdAndRecipeName(
++                USER_ID, "attempt-1", "얼큰 달걀 만둣국")).willReturn(false);
++        given(generatedRecipeReportRepository.save(any(GeneratedRecipeReport.class))).willAnswer(inv -> inv.getArgument(0));
++
++        JsonNode snapshot = json("""
++                {"recipeName":"  얼큰 달걀 만둣국 ","difficulty":"하","cookingMethod":"국/찌개/탕",
++                 "cookingTime":"15분","calories":420,
++                 "requiredIngredients":[{"name":"냉동만두","amount":"8개"}],
++                 "instructions":["물을 끓인다.","만두를 넣는다."]}
++                """);
++        service.reportGeneratedRecipe(USER_ID, RecipeReportReason.INACCURATE, null, snapshot);
++
++        ArgumentCaptor<GeneratedRecipeReport> captor = ArgumentCaptor.forClass(GeneratedRecipeReport.class);
++        verify(generatedRecipeReportRepository).save(captor.capture());
++        GeneratedRecipeReport saved = captor.getValue();
++        assertThat(saved.getGenerationJobId()).isEqualTo(3L);
++        assertThat(saved.getGenerationAttemptId()).isEqualTo("attempt-1");
++        assertThat(saved.getRecipeName()).isEqualTo("얼큰 달걀 만둣국");
++        assertThat(objectMapper.readTree(saved.getRecipeSnapshot())).isEqualTo(snapshot);
++        assertThat(saved.getDetail()).isNull();
++        assertThat(saved.getStatus()).isEqualTo(RecipeReportStatus.PENDING);
++    }
++
++    @Test
++    @DisplayName("생성 작업이 없어도 접수하고, 중복 확인은 attempt id 가 NULL 인 행끼리 한다")
++    void reportGeneratedRecipe_withoutJob_acceptsWithNullAttempt() {
++        given(recipeGenerationJobRepository.findByUserId(USER_ID)).willReturn(Optional.empty());
++        given(generatedRecipeReportRepository.existsByReporterUserIdAndGenerationAttemptIdIsNullAndRecipeName(
++                USER_ID, "")).willReturn(false);
++        given(generatedRecipeReportRepository.save(any(GeneratedRecipeReport.class))).willAnswer(inv -> inv.getArgument(0));
++
++        // 필드가 빠지고 enum 밖 값이 있는 AI 출력도 받는다
++        service.reportGeneratedRecipe(USER_ID, RecipeReportReason.OTHER, "이상해요",
++                json("{\"difficulty\":\"최상\",\"instructions\":[]}"));
++
++        ArgumentCaptor<GeneratedRecipeReport> captor = ArgumentCaptor.forClass(GeneratedRecipeReport.class);
++        verify(generatedRecipeReportRepository).save(captor.capture());
++        assertThat(captor.getValue().getGenerationJobId()).isNull();
++        assertThat(captor.getValue().getGenerationAttemptId()).isNull();
++        assertThat(captor.getValue().getRecipeName()).isEmpty();
++        verify(generatedRecipeReportRepository, never())
++                .existsByReporterUserIdAndGenerationAttemptIdAndRecipeName(anyLong(), anyString(), anyString());
++    }
++
++    @Test
++    @DisplayName("같은 생성 시도·같은 레시피 이름 재신고는 DUPLICATE_REPORT")
++    void reportGeneratedRecipe_duplicate_throwsDuplicateReport() {
++        given(recipeGenerationJobRepository.findByUserId(USER_ID)).willReturn(Optional.of(job(3L, "attempt-1")));
++        given(generatedRecipeReportRepository.existsByReporterUserIdAndGenerationAttemptIdAndRecipeName(
++                USER_ID, "attempt-1", "돼지고기 두부김치")).willReturn(true);
++
++        assertThatThrownBy(() -> service.reportGeneratedRecipe(USER_ID, RecipeReportReason.SPAM, null,
++                json("{\"recipeName\":\"돼지고기 두부김치\"}")))
++                .isInstanceOf(KeepEatException.class)
++                .extracting(e -> ((KeepEatException) e).getErrorCode())
++                .isEqualTo(ErrorCode.DUPLICATE_REPORT);
++
++        verify(generatedRecipeReportRepository, never()).save(any());
++    }
++
++    @Test
++    @DisplayName("recipe 가 객체가 아니면(null·배열·문자열) INVALID_REPORT_SNAPSHOT")
++    void reportGeneratedRecipe_nonObjectSnapshot_isRejected() {
++        for (JsonNode bad : new JsonNode[]{null, NullNode.getInstance(), json("[]"), json("\"감자\"")}) {
++            assertThatThrownBy(() -> service.reportGeneratedRecipe(USER_ID, RecipeReportReason.SPAM, null, bad))
++                    .isInstanceOf(KeepEatException.class)
++                    .extracting(e -> ((KeepEatException) e).getErrorCode())
++                    .isEqualTo(ErrorCode.INVALID_REPORT_SNAPSHOT);
++        }
++        verify(generatedRecipeReportRepository, never()).save(any());
++    }
++
++    @Test
++    @DisplayName("직렬화한 스냅샷이 16KB 를 넘으면 INVALID_REPORT_SNAPSHOT")
++    void reportGeneratedRecipe_oversizedSnapshot_isRejected() {
++        String longText = "가".repeat(RecipeReportService.SNAPSHOT_MAX_BYTES / 3 + 1); // UTF-8 3바이트
++        JsonNode snapshot = json("{\"recipeName\":\"큰 레시피\",\"instructions\":[\"" + longText + "\"]}");
++
++        assertThatThrownBy(() -> service.reportGeneratedRecipe(USER_ID, RecipeReportReason.SPAM, null, snapshot))
++                .isInstanceOf(KeepEatException.class)
++                .extracting(e -> ((KeepEatException) e).getErrorCode())
++                .isEqualTo(ErrorCode.INVALID_REPORT_SNAPSHOT);
++    }
++
++    @Test
++    @DisplayName("255자를 넘는 recipeName 은 서로게이트 쌍을 자르지 않고 255 code point 로 줄여 중복 키로 쓴다")
++    void reportGeneratedRecipe_longRecipeName_isTruncatedByCodePoint() {
++        given(recipeGenerationJobRepository.findByUserId(USER_ID)).willReturn(Optional.empty());
++        given(generatedRecipeReportRepository.save(any(GeneratedRecipeReport.class))).willAnswer(inv -> inv.getArgument(0));
++
++        String name = "🍲".repeat(300); // code point 300개, UTF-16 600 unit
++        service.reportGeneratedRecipe(USER_ID, RecipeReportReason.OTHER, null,
++                json("{\"recipeName\":\"" + name + "\"}"));
++
++        ArgumentCaptor<GeneratedRecipeReport> captor = ArgumentCaptor.forClass(GeneratedRecipeReport.class);
++        verify(generatedRecipeReportRepository).save(captor.capture());
++        String saved = captor.getValue().getRecipeName();
++        assertThat(saved.codePointCount(0, saved.length())).isEqualTo(GeneratedRecipeReport.RECIPE_NAME_MAX_LENGTH);
++        assertThat(saved).isEqualTo("🍲".repeat(GeneratedRecipeReport.RECIPE_NAME_MAX_LENGTH));
++    }
++}
+diff --git a/backend/src/test/java/com/keepeat/backend/integration/RecipeReportIntegrationTest.java b/backend/src/test/java/com/keepeat/backend/integration/RecipeReportIntegrationTest.java
+new file mode 100644
+index 0000000..6540ecb
+--- /dev/null
++++ b/backend/src/test/java/com/keepeat/backend/integration/RecipeReportIntegrationTest.java
+@@ -0,0 +1,349 @@
++package com.keepeat.backend.integration;
++
++import com.keepeat.backend.domain.admin.AdminRecipeService;
++import com.keepeat.backend.domain.common.enums.CookingMethod;
++import com.keepeat.backend.domain.common.enums.Difficulty;
++import com.keepeat.backend.domain.common.enums.RecipeReportReason;
++import com.keepeat.backend.domain.common.enums.RecipeReportStatus;
++import com.keepeat.backend.domain.recipe.entity.GeneratedRecipeReport;
++import com.keepeat.backend.domain.recipe.entity.Recipe;
++import com.keepeat.backend.domain.recipe.entity.RecipeReport;
++import com.keepeat.backend.domain.recipe.repository.GeneratedRecipeReportRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeGenerationJobRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeReportRepository;
++import com.keepeat.backend.domain.recipe.repository.RecipeRepository;
++import com.keepeat.backend.domain.user.entity.AppUser;
++import com.keepeat.backend.domain.user.entity.Role;
++import com.keepeat.backend.domain.user.repository.AppUserRepository;
++import jakarta.persistence.EntityManager;
++import jakarta.persistence.PersistenceContext;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.DisplayName;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.dao.DataIntegrityViolationException;
++import org.springframework.http.MediaType;
++import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
++import org.springframework.security.core.authority.SimpleGrantedAuthority;
++import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.request.RequestPostProcessor;
++import org.springframework.test.web.servlet.setup.MockMvcBuilders;
++import org.springframework.transaction.annotation.Transactional;
++import org.springframework.web.context.WebApplicationContext;
++
++import java.time.Duration;
++import java.time.Instant;
++import java.time.LocalDate;
++import java.util.List;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.hamcrest.Matchers.containsString;
++import static org.hamcrest.Matchers.notNullValue;
++import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++// 레시피 신고 계약(프론트 docs/decisions/2026-10-24-recipe-content-report.md 의 A·B) 고정.
++@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
++@ActiveProfiles("test")
++@Transactional
++class RecipeReportIntegrationTest {
++
++    private static final String SNAPSHOT = """
++            {"recipeName":"얼큰 달걀 만둣국","difficulty":"하","cookingMethod":"국/찌개/탕",
++             "cookingTime":"15분","calories":420,
++             "requiredIngredients":[{"name":"냉동만두","amount":"8개"},{"name":"달걀","amount":"2개"}],
++             "instructions":["물을 끓인다.","만두와 달걀을 넣는다."]}
++            """;
++
++    @Autowired
++    private WebApplicationContext context;
++
++    @Autowired
++    private AppUserRepository appUserRepository;
++
++    @Autowired
++    private RecipeRepository recipeRepository;
++
++    @Autowired
++    private RecipeReportRepository recipeReportRepository;
++
++    @Autowired
++    private GeneratedRecipeReportRepository generatedRecipeReportRepository;
++
++    @Autowired
++    private RecipeGenerationJobRepository recipeGenerationJobRepository;
++
++    @Autowired
++    private AdminRecipeService adminRecipeService;
++
++    @PersistenceContext
++    private EntityManager entityManager;
++
++    private MockMvc mockMvc;
++    private Long user1Id;
++    private Long user2Id;
++    private Long recipeId;
++
++    @BeforeEach
++    void setUp() {
++        mockMvc = MockMvcBuilders.webAppContextSetup(context)
++                .apply(SecurityMockMvcConfigurers.springSecurity())
++                .build();
++
++        AppUser user1 = appUserRepository.save(new AppUser("user1", "report1@test.com", "google", "rg1", Role.ROLE_USER));
++        AppUser user2 = appUserRepository.save(new AppUser("user2", "report2@test.com", "google", "rg2", Role.ROLE_USER));
++        user1Id = user1.getId();
++        user2Id = user2.getId();
++
++        Recipe recipe = recipeRepository.save(Recipe.builder()
++                .recipeName("감자 우유 조림")
++                .difficulty(Difficulty.하)
++                .cookingMethod(CookingMethod.찜_조림)
++                .cookingTime("20분")
++                .calories(300)
++                .instructions("졸인다.")
++                .createdAt(LocalDate.now())
++                .build());
++        recipeId = recipe.getId();
++    }
++
++    private RequestPostProcessor auth(Long userId) {
++        return authentication(new UsernamePasswordAuthenticationToken(
++                userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
++    }
++
++    private org.springframework.test.web.servlet.ResultActions reportRecipe(Long userId, Long targetRecipeId, String body) throws Exception {
++        return mockMvc.perform(post("/api/v1/recipes/{recipeId}/reports", targetRecipeId)
++                .with(auth(userId))
++                .contentType(MediaType.APPLICATION_JSON)
++                .content(body));
++    }
++
++    private org.springframework.test.web.servlet.ResultActions reportGenerated(Long userId, String body) throws Exception {
++        return mockMvc.perform(post("/api/v1/recipes/result/reports")
++                .with(auth(userId))
++                .contentType(MediaType.APPLICATION_JSON)
++                .content(body));
++    }
++
++    // ---------- A. POST /api/v1/recipes/{recipeId}/reports ----------
++
++    @Test
++    @DisplayName("A — 201: 500자 detail 이 잘리지 않고 PENDING 으로 저장된다 (varchar(500))")
++    void reportRecipe_created_withFullLengthDetail() throws Exception {
++        String detail = "가".repeat(RecipeReport.DETAIL_MAX_LENGTH);
++
++        reportRecipe(user1Id, recipeId, "{\"reason\":\"OFFENSIVE\",\"detail\":\"" + detail + "\"}")
++                .andExpect(status().isCreated())
++                .andExpect(jsonPath("$.reportId").value(notNullValue()));
++        entityManager.flush();
++        entityManager.clear();
++
++        List<RecipeReport> reports = recipeReportRepository.findAll();
++        assertThat(reports).hasSize(1);
++        RecipeReport saved = reports.get(0);
++        assertThat(saved.getRecipe().getId()).isEqualTo(recipeId);
++        assertThat(saved.getReporterUserId()).isEqualTo(user1Id);
++        assertThat(saved.getReason()).isEqualTo(RecipeReportReason.OFFENSIVE);
++        assertThat(saved.getDetail()).hasSize(RecipeReport.DETAIL_MAX_LENGTH);
++        assertThat(saved.getStatus()).isEqualTo(RecipeReportStatus.PENDING);
++    }
++
++    @Test
++    @DisplayName("A — detail 키가 없거나 공백뿐이면 detail 은 null 로 저장된다")
++    void reportRecipe_withoutDetail() throws Exception {
++        reportRecipe(user1Id, recipeId, "{\"reason\":\"SPAM\"}").andExpect(status().isCreated());
++        reportRecipe(user2Id, recipeId, "{\"reason\":\"SPAM\",\"detail\":\"   \"}").andExpect(status().isCreated());
++        entityManager.flush();
++
++        assertThat(recipeReportRepository.findAll()).extracting(RecipeReport::getDetail).containsOnlyNulls();
++    }
++
++    @Test
++    @DisplayName("A — 같은 사용자의 재신고는 409 DUPLICATE_REPORT, 다른 사용자는 201")
++    void reportRecipe_duplicate_409() throws Exception {
++        reportRecipe(user1Id, recipeId, "{\"reason\":\"OFFENSIVE\"}").andExpect(status().isCreated());
++
++        reportRecipe(user1Id, recipeId, "{\"reason\":\"SPAM\",\"detail\":\"다시\"}")
++                .andExpect(status().isConflict())
++                .andExpect(jsonPath("$.code").value("DUPLICATE_REPORT"));
++
++        reportRecipe(user2Id, recipeId, "{\"reason\":\"OFFENSIVE\"}").andExpect(status().isCreated());
++        assertThat(recipeReportRepository.count()).isEqualTo(2);
++    }
++
++    @Test
++    @DisplayName("A — 없는 레시피는 404 RECIPE_NOT_FOUND (409 DATA_CONFLICT 아님)")
++    void reportRecipe_unknownRecipe_404() throws Exception {
++        reportRecipe(user1Id, 999_999L, "{\"reason\":\"OFFENSIVE\"}")
++                .andExpect(status().isNotFound())
++                .andExpect(jsonPath("$.code").value("RECIPE_NOT_FOUND"));
++        assertThat(recipeReportRepository.count()).isZero();
++    }
++
++    @Test
++    @DisplayName("A — 사유 누락·enum 밖 값, detail 501자는 400 INVALID_INPUT")
++    void reportRecipe_invalidInput_400() throws Exception {
++        reportRecipe(user1Id, recipeId, "{\"reason\":\"RUDE\"}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
++
++        reportRecipe(user1Id, recipeId, "{\"detail\":\"사유 없음\"}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
++                .andExpect(jsonPath("$.message").value("신고 사유를 선택해 주세요."));
++
++        reportRecipe(user1Id, recipeId, "{\"reason\":\"OTHER\",\"detail\":\"" + "a".repeat(501) + "\"}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
++                .andExpect(jsonPath("$.message").value("자세한 내용은 500자 이하로 입력해 주세요."));
++
++        assertThat(recipeReportRepository.count()).isZero();
++    }
++
++    @Test
++    @DisplayName("A·B — 인증 없으면 401")
++    void report_unauthenticated_401() throws Exception {
++        mockMvc.perform(post("/api/v1/recipes/{recipeId}/reports", recipeId)
++                        .contentType(MediaType.APPLICATION_JSON)
++                        .content("{\"reason\":\"OFFENSIVE\"}"))
++                .andExpect(status().isUnauthorized());
++        mockMvc.perform(post("/api/v1/recipes/result/reports")
++                        .contentType(MediaType.APPLICATION_JSON)
++                        .content("{\"reason\":\"OFFENSIVE\",\"recipe\":" + SNAPSHOT + "}"))
++                .andExpect(status().isUnauthorized());
++    }
++
++    @Test
++    @DisplayName("A — unique(recipe_id, reporter_user_id) 는 명시적 확인을 우회한 동시 저장도 막는다")
++    void reportRecipe_uniqueConstraintIsSafetyNet() {
++        Recipe recipe = recipeRepository.findById(recipeId).orElseThrow();
++        recipeReportRepository.saveAndFlush(RecipeReport.builder()
++                .recipe(recipe).reporterUserId(user1Id).reason(RecipeReportReason.SPAM).createdAt(Instant.now()).build());
++
++        assertThatThrownBy(() -> recipeReportRepository.saveAndFlush(RecipeReport.builder()
++                .recipe(recipe).reporterUserId(user1Id).reason(RecipeReportReason.OTHER).createdAt(Instant.now()).build()))
++                .isInstanceOf(DataIntegrityViolationException.class);
++    }
++
++    // ---------- B. POST /api/v1/recipes/result/reports ----------
++
++    @Test
++    @DisplayName("B — 201: {recipeId} 경로로 잡히지 않고 스냅샷·생성 시도 id 가 저장된다")
++    void reportGenerated_created_withSnapshotAndAttempt() throws Exception {
++        Instant now = Instant.now();
++        recipeGenerationJobRepository.tryStartGeneration(user1Id, LocalDate.now(), "attempt-1", now, now.minus(Duration.ofMinutes(10)));
++        Long jobId = recipeGenerationJobRepository.findByUserId(user1Id).orElseThrow().getId();
++
++        reportGenerated(user1Id, "{\"reason\":\"DANGEROUS\",\"detail\":\" 너무 매워요 \",\"recipe\":" + SNAPSHOT + "}")
++                .andExpect(status().isCreated())
++                .andExpect(jsonPath("$.reportId").value(notNullValue()));
++        entityManager.flush();
++
++        assertThat(recipeReportRepository.count()).isZero();
++        List<GeneratedRecipeReport> reports = generatedRecipeReportRepository.findAll();
++        assertThat(reports).hasSize(1);
++        GeneratedRecipeReport saved = reports.get(0);
++        assertThat(saved.getReporterUserId()).isEqualTo(user1Id);
++        assertThat(saved.getGenerationJobId()).isEqualTo(jobId);
++        assertThat(saved.getGenerationAttemptId()).isEqualTo("attempt-1");
++        assertThat(saved.getRecipeName()).isEqualTo("얼큰 달걀 만둣국");
++        assertThat(saved.getRecipeSnapshot()).contains("\"cookingMethod\":\"국/찌개/탕\"").contains("만두와 달걀을 넣는다.");
++        assertThat(saved.getDetail()).isEqualTo("너무 매워요");
++        assertThat(saved.getReason()).isEqualTo(RecipeReportReason.DANGEROUS);
++    }
++
++    @Test
++    @DisplayName("B — 같은 생성 시도·같은 recipeName 재신고는 409 DUPLICATE_REPORT, 다른 recipeName 은 201")
++    void reportGenerated_duplicate_409() throws Exception {
++        Instant now = Instant.now();
++        recipeGenerationJobRepository.tryStartGeneration(user1Id, LocalDate.now(), "attempt-1", now, now.minus(Duration.ofMinutes(10)));
++
++        reportGenerated(user1Id, "{\"reason\":\"OFFENSIVE\",\"recipe\":" + SNAPSHOT + "}")
++                .andExpect(status().isCreated());
++        reportGenerated(user1Id, "{\"reason\":\"SPAM\",\"recipe\":" + SNAPSHOT + "}")
++                .andExpect(status().isConflict())
++                .andExpect(jsonPath("$.code").value("DUPLICATE_REPORT"));
++        reportGenerated(user1Id, "{\"reason\":\"OFFENSIVE\",\"recipe\":{\"recipeName\":\"돼지고기 두부김치\"}}")
++                .andExpect(status().isCreated());
++
++        assertThat(generatedRecipeReportRepository.count()).isEqualTo(2);
++    }
++
++    @Test
++    @DisplayName("B — 생성 작업이 없어도 접수하고, 그 경우도 같은 recipeName 재신고는 409")
++    void reportGenerated_withoutJob() throws Exception {
++        reportGenerated(user2Id, "{\"reason\":\"OTHER\",\"recipe\":" + SNAPSHOT + "}")
++                .andExpect(status().isCreated());
++        reportGenerated(user2Id, "{\"reason\":\"OTHER\",\"recipe\":" + SNAPSHOT + "}")
++                .andExpect(status().isConflict())
++                .andExpect(jsonPath("$.code").value("DUPLICATE_REPORT"));
++
++        GeneratedRecipeReport saved = generatedRecipeReportRepository.findAll().get(0);
++        assertThat(saved.getGenerationJobId()).isNull();
++        assertThat(saved.getGenerationAttemptId()).isNull();
++    }
++
++    @Test
++    @DisplayName("B — 필드가 빠지고 enum 밖 값이 있는 AI 출력도 400 이 아니라 201 로 받는다")
++    void reportGenerated_looseSnapshotValidation() throws Exception {
++        reportGenerated(user1Id, "{\"reason\":\"INACCURATE\",\"recipe\":{\"recipeName\":\"이상한 요리\",\"difficulty\":\"최상\",\"calories\":\"많음\"}}")
++                .andExpect(status().isCreated());
++    }
++
++    @Test
++    @DisplayName("B — recipe 가 없거나 객체가 아니면 400, reason·detail 규칙은 A 와 같다")
++    void reportGenerated_invalidInput_400() throws Exception {
++        reportGenerated(user1Id, "{\"reason\":\"OFFENSIVE\"}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
++        reportGenerated(user1Id, "{\"reason\":\"OFFENSIVE\",\"recipe\":null}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_REPORT_SNAPSHOT"));
++        reportGenerated(user1Id, "{\"reason\":\"OFFENSIVE\",\"recipe\":[\"감자\"]}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_REPORT_SNAPSHOT"));
++        reportGenerated(user1Id, "{\"reason\":\"NOPE\",\"recipe\":" + SNAPSHOT + "}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
++        reportGenerated(user1Id, "{\"reason\":\"OTHER\",\"detail\":\"" + "a".repeat(501) + "\",\"recipe\":" + SNAPSHOT + "}")
++                .andExpect(status().isBadRequest())
++                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
++
++        assertThat(generatedRecipeReportRepository.count()).isZero();
++    }
++
++    // ---------- 관리자 ----------
++
++    @Test
++    @DisplayName("관리자 — 신고 목록 화면에 두 종류 신고가 보이고, 신고된 레시피 삭제 시 신고도 함께 지워진다")
++    void admin_listAndDeleteReportedRecipe() throws Exception {
++        reportRecipe(user1Id, recipeId, "{\"reason\":\"OFFENSIVE\",\"detail\":\"<script>x</script>\"}").andExpect(status().isCreated());
++        reportGenerated(user1Id, "{\"reason\":\"SPAM\",\"recipe\":" + SNAPSHOT + "}").andExpect(status().isCreated());
++        entityManager.flush();
++
++        mockMvc.perform(get("/admin/recipes/reports")
++                        .with(authentication(new UsernamePasswordAuthenticationToken(
++                                user2Id, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
++                .andExpect(status().isOk())
++                .andExpect(content().string(containsString("감자 우유 조림")))
++                .andExpect(content().string(containsString("얼큰 달걀 만둣국")))
++                .andExpect(content().string(containsString("&lt;script&gt;")));
++
++        // 북마크 없는 레시피는 관리자가 지울 수 있고, recipe_report FK 때문에 막히지 않는다.
++        // 실제로는 별도 요청(새 영속성 컨텍스트)이므로 앞의 신고 엔티티를 비우고 호출한다
++        entityManager.clear();
++        adminRecipeService.deleteRecipe(recipeId);
++        entityManager.flush();
++        assertThat(recipeRepository.findById(recipeId)).isEmpty();
++        assertThat(recipeReportRepository.count()).isZero();
++    }
++}
+-- 
+2.54.0 (Apple Git-157)
+

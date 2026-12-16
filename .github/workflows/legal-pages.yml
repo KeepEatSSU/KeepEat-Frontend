@@ -1,0 +1,60 @@
+name: legal-pages
+
+# docs/legal/site 의 정적 법적 문서(처리방침·약관·계정 삭제 안내)를 GitHub Pages 로 배포한다.
+# 처음 한 번은 저장소 Settings → Pages → Build and deployment → Source 를
+# "GitHub Actions" 로 바꿔야 한다. 절차와 공개 주소는 docs/legal/README.md 3번.
+#
+# 채우지 않은 {{ }} 플레이스홀더가 남아 있으면 배포하지 않는다(아래 첫 단계).
+# github-pages 환경은 기본으로 기본 브랜치(main)에서만 배포를 허용하므로
+# 수동 실행(workflow_dispatch)도 main 에서 한다.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/legal/site/**"
+      - ".github/workflows/legal-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pages 배포는 한 번에 하나만. 진행 중인 배포는 취소하지 않고 끝까지 둔다.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fail if unfilled placeholders remain
+        run: |
+          if grep -rn -F '{{' docs/legal/site; then
+            echo "::error::docs/legal/site 에 채우지 않은 플레이스홀더가 남아 있습니다. docs/legal/README.md 2번을 따라 모두 채운 뒤 다시 실행하세요."
+            exit 1
+          fi
+
+      # actions/configure-pages 는 쓰지 않는다. 정적 폴더 배포에는 필요 없고, 이 job 의
+      # 토큰(contents: read)으로는 Pages 조회 API 가 실패한다. Pages 가 GitHub Actions
+      # 소스로 켜져 있지 않으면 아래 deploy 작업(deploy-pages)에서 실패한다.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/legal/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

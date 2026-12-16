@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Platform,
   Pressable,
   ScrollView,
@@ -8,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -25,7 +26,7 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { getRecipeDetail, type RecipeDetailDto } from "@/services/recipes";
-import { getErrorMessage } from "@/services/api";
+import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { formatAmount } from "@/utils/recipeServings";
 import { getOwnedIngredientsByRecipe } from "@/services/userIngredients";
 
@@ -56,6 +57,8 @@ export default function CookingReadyScreen() {
   // 서버 에러 객체 보관용. ErrorScreen 메시지에 getErrorMessage로 주입.
   // isError=true지만 loadError=null인 경우(예: invalid id)는 폴백만 표시.
   const [loadError, setLoadError] = useState<unknown>(null);
+  // ErrorScreen의 "다시 시도하기"가 올리는 카운터 — 같은 id로 다시 받는다.
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [portions, setPortions] = useState(initialPortions);
   const [exitModalVisible, setExitModalVisible] = useState(false);
@@ -71,15 +74,29 @@ export default function CookingReadyScreen() {
       try {
         const [detail, owned] = await Promise.all([
           getRecipeDetail(recipeId),
-          getOwnedIngredientsByRecipe(recipeId).catch(() => []),
+          // 실패(null)와 정상 0건([])을 구분한다.
+          getOwnedIngredientsByRecipe(recipeId).catch(() => null),
         ]);
         if (cancelled) return;
         setRecipe(detail);
-        setOwnedNames(new Set(owned.map((o) => o.name)));
+        // by-recipe가 실패했을 때만 DTO의 isOwned로 폴백한다. isOwned 필드가
+        // 없는 응답을 보유로 단정하지 않도록 true인 항목만 쓴다. 정상 [] 응답은
+        // 그대로 "보유 재료 없음".
+        setOwnedNames(
+          new Set(
+            owned !== null
+              ? owned.map((o) => o.name)
+              : (detail.requiredIngredients ?? [])
+                  .filter((i) => i.isOwned === true)
+                  .map((i) => i.name),
+          ),
+        );
         setIsError(false);
         setLoadError(null);
       } catch (e) {
-        if (!cancelled) {
+        // 세션 만료(401 → refresh 실패 → 강제 로그아웃)로 reject된 경우는 곧
+        // /login으로 교체된다 — 그 위에 오류 화면을 겹쳐 띄우지 않는다.
+        if (!cancelled && getErrorStatus(e) !== 401) {
           setIsError(true);
           setLoadError(e);
         }
@@ -90,7 +107,16 @@ export default function CookingReadyScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, recipeId]);
+  }, [id, recipeId, reloadKey]);
+
+  // 딥링크 등으로 뒤 스택 없이 진입했으면 back()이 무동작이라 탭으로 보낸다.
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace("/(tabs)");
+  };
 
   const { owned, missing } = useMemo(() => {
     if (!recipe) return { owned: [], missing: [] };
@@ -101,13 +127,36 @@ export default function CookingReadyScreen() {
     };
   }, [recipe, ownedNames]);
 
+  // Android 하드웨어 뒤로가기 — 헤더 X와 동일하게 '요리 중단' 확인을 거친다.
+  // 로딩/에러 화면에서는 가로채지 않고 기본 동작(pop)에 맡긴다. cooking-step이
+  // 위에 push된 동안 가로채지 않도록 focus 동안에만 등록.
+  const canConfirmExit = !isError && !isLoading && recipe !== null;
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (!canConfirmExit) return false;
+        // 모달이 떠 있는 동안의 뒤로가기는 Modal이 가로채므로 보통 여기로
+        // 오지 않는다. 오더라도 화면을 나가지 않고 모달만 닫는다.
+        setExitModalVisible((visible) => !visible);
+        return true;
+      });
+      return () => sub.remove();
+    }, [canConfirmExit]),
+  );
+
   if (isError) {
     return (
       <ErrorScreen
         message={getErrorMessage(loadError, "레시피 정보를 불러오지 못했어요")}
         subMessage="잠시 후 다시 시도해 주세요"
         buttonLabel="이전으로 돌아가기"
-        onPressHome={() => router.back()}
+        onPressHome={handleBack}
+        onRetry={() => {
+          // effect가 isLoading/isError를 스스로 리셋하지 않으므로 여기서 돌린다.
+          setIsError(false);
+          setIsLoading(true);
+          setReloadKey((k) => k + 1);
+        }}
       />
     );
   }
@@ -136,6 +185,8 @@ export default function CookingReadyScreen() {
       <View style={styles.header}>
         <Pressable
           onPress={() => setExitModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.closeBtn,
             pressed && { opacity: 0.6 },
@@ -165,6 +216,8 @@ export default function CookingReadyScreen() {
             <Text style={styles.cardTitle}>재료 체크리스트</Text>
             <Pressable
               onPress={() => setPortions((p) => (p >= 4 ? 1 : p + 1))}
+              accessibilityRole="button"
+              accessibilityLabel={`${portions}인분, 인분 변경`}
               style={({ pressed }) => [
                 styles.portionChip,
                 pressed && { opacity: 0.6 },
@@ -235,12 +288,16 @@ export default function CookingReadyScreen() {
               params: { id: String(recipeId) },
             } as never)
           }
+          accessibilityRole="button"
+          accessibilityLabel="바로 요리하러 가기"
           style={({ pressed }) => [
             styles.ctaButton,
             pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
           ]}
         >
-          <Text style={styles.ctaText}>바로 요리하러 가기</Text>
+          <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
+            바로 요리하러 가기
+          </Text>
           <Ionicons name="play" size={18} color={Colors.onPrimary} />
         </Pressable>
       </GlassBottomBar>
@@ -249,15 +306,16 @@ export default function CookingReadyScreen() {
       <ConfirmModal
         visible={exitModalVisible}
         title="요리 중단"
-        subtitle="요리를 중단하고 나가시겠습니까?"
+        subtitle="요리를 중단하고 나갈까요?"
         confirmLabel="나가기"
         cancelLabel="계속하기"
         destructive
         onConfirm={() => {
           setExitModalVisible(false);
-          router.back();
+          handleBack();
         }}
         onCancel={() => setExitModalVisible(false)}
+        onRequestClose={() => setExitModalVisible(false)}
       />
     </View>
   );
@@ -452,8 +510,11 @@ const styles = StyleSheet.create({
   // cooking-step의 navBtnPrimary와 통일 — gradient/큰 텍스트로 인한 시각적
   // 과중을 덜고 두 화면이 같은 톤의 primary CTA를 갖도록. "시작" 강조는
   // play 아이콘으로 유지.
+  // 고정 height 는 큰 글꼴에서 문구가 2줄이 되면 버튼 밖으로 삐져나갔다.
+  // minHeight 로 늘어나게 하고, 텍스트는 maxFontSizeMultiplier 1.3 으로 묶어
+  // 하단 바가 scrollContent paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
   ctaButton: {
-    height: Glass.bottomBarActionHeight,
+    minHeight: Glass.bottomBarActionHeight,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

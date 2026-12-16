@@ -24,7 +24,15 @@ function normalizePath(config) {
   return cut >= 0 ? withoutBase.slice(0, cut) : withoutBase;
 }
 
-function settle(config, { status = 200, data = {}, headers = {} }) {
+function settle(config, { status = 200, data = {}, headers = {}, networkError }) {
+  // networkError: 응답이 아예 없는 실패(오프라인·타임아웃)를 재현한다. axios
+  // error code("ERR_NETWORK", "ECONNABORTED" 등)를 넘기면 `response` 없는
+  // AxiosError로 reject한다.
+  if (networkError) {
+    return Promise.reject(
+      new AxiosError(`simulated ${networkError}`, networkError, config, {}),
+    );
+  }
   // headers: 응답 헤더 (예: 429의 { "retry-after": "60" }). axios는 헤더 키를
   // 소문자로 정규화해 노출하므로 라우트도 소문자 키로 넘긴다.
   const response = {
@@ -52,15 +60,17 @@ function settle(config, { status = 200, data = {}, headers = {} }) {
 
 /**
  * @param {object} options
- * @param {Record<string, (attempt: number) => {status?: number, data?: unknown}>} options.routes
+ * @param {Record<string, (attempt: number) => {status?: number, data?: unknown, networkError?: string}>} options.routes
  *   keyed by request path; `attempt` is 1-based per path.
- * @param {(attempt: number) => {status?: number, data?: unknown}} [options.refresh]
+ * @param {(attempt: number) => {status?: number, data?: unknown, networkError?: string}} [options.refresh]
  *   response for POST /api/users/refresh. Defaults to a successful rotation.
  */
 export function installTransport({ routes, refresh }) {
   const attempts = [];
   const refreshAttempts = [];
   const logoutEvents = [];
+  // logoutEvents와 같은 순서로, 각 logout 이벤트에 실린 reason("expired" | "silent").
+  const logoutReasons = [];
   const tokensRefreshedEvents = [];
 
   const perPathCount = new Map();
@@ -99,7 +109,10 @@ export function installTransport({ routes, refresh }) {
     return settle(config, responder(refreshAttempts.length));
   };
 
-  const offLogout = authEvents.onLogout(() => logoutEvents.push(Date.now()));
+  const offLogout = authEvents.onLogout((reason) => {
+    logoutEvents.push(Date.now());
+    logoutReasons.push(reason);
+  });
   const offRefreshed = authEvents.onTokensRefreshed(() =>
     tokensRefreshedEvents.push(Date.now()),
   );
@@ -108,6 +121,7 @@ export function installTransport({ routes, refresh }) {
     attempts,
     refreshAttempts,
     logoutEvents,
+    logoutReasons,
     tokensRefreshedEvents,
     refreshUrl: REFRESH_URL,
     attemptsFor: (path) => attempts.filter((a) => a.path === path),

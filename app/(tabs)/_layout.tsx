@@ -13,10 +13,17 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import * as ImagePicker from "expo-image-picker";
 import { Tabs, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useNotifications } from "@/context/NotificationContext";
 
 // ─── Custom Floating Tab Bar ──────────────────────────────────────────────────
+
+// 탭 라벨 글꼴 배율 상한(AppSearchChipsHeader 의 CHIP_MAX_FONT_SCALE 과 같은 값·
+// 이유). 탭 4개 + FAB 가 한 줄 고정(space-around, 줄지 않음)이라 라벨이 시스템
+// 배율을 그대로 따르면 200% 에서 '마이' 라벨과 active pill 이 오른쪽 화면 밖으로
+// 밀렸다(QA M-4, 412dp). 412dp 는 130% 에서 문제없음을 실측했고, 360dp 는 1.3x 에서
+// 탭 줄이 pill 좌우 여백(12dp) 안에 드는 것으로 계산된다(실기 확인 필요).
+const TAB_LABEL_MAX_FONT_SCALE = 1.3;
 
 const TAB_CONFIG = {
   index: {
@@ -27,7 +34,7 @@ const TAB_CONFIG = {
   explore: {
     icon: "book-outline" as const,
     activeIcon: "book" as const,
-    label: "레시피",
+    label: "탐색",
   },
   recipe: {
     icon: "receipt-outline" as const,
@@ -74,6 +81,8 @@ function FloatingTabBar({
                 key={route.key}
                 onPress={onFabPress}
                 testID="tabbar.add-button"
+                accessibilityRole="button"
+                accessibilityLabel="식재료 추가"
                 style={({ pressed }) => [
                   styles.fab,
                   pressed && styles.fabPressed,
@@ -92,6 +101,10 @@ function FloatingTabBar({
             <Pressable
               key={route.key}
               onPress={onPress}
+              // 라벨은 자식 Text("냉장고" 등)에서 그대로 읽힌다 — e2e(maestro)가
+              // 탭을 텍스트로 찾으므로 accessibilityLabel 로 덮어쓰지 않는다.
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isFocused }}
               style={({ pressed }) => [
                 styles.tabItem,
                 isFocused && styles.tabItemActive,
@@ -108,6 +121,7 @@ function FloatingTabBar({
                   styles.tabLabel,
                   isFocused && styles.tabLabelActive,
                 ]}
+                maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
               >
                 {tab.label}
               </Text>
@@ -116,6 +130,29 @@ function FloatingTabBar({
         })}
       </BottomGlassSurface>
     </View>
+  );
+}
+
+// ─── 카메라/갤러리 권한 안내 ──────────────────────────────────────────────────
+
+// Android 는 앱 정보 화면으로 열린다(권한 화면 직행 아님) — mypage 의 알림 설정과
+// 같은 경로. 실패 시에도 무반응으로 두지 않는다.
+function openOsSettings() {
+  Linking.openSettings().catch(() => {
+    Alert.alert("설정 앱을 열 수 없어요");
+  });
+}
+
+// 영구 거부(Android 11+ 두 번 거부, iOS 한 번 거부)는 시스템 다이얼로그가 다시 뜨지
+// 않으므로 설정으로 가는 길을 준다. 제목에 "알림"을 쓰지 않는다 — 푸시 기능명과 겹친다.
+function showCameraSettingsAlert() {
+  Alert.alert(
+    "카메라 권한이 필요해요",
+    "식재료 사진을 찍으려면 설정에서 카메라 권한을 허용해 주세요",
+    [
+      { text: "취소", style: "cancel" },
+      { text: "설정 열기", onPress: openOsSettings },
+    ],
   );
 }
 
@@ -173,10 +210,16 @@ export default function TabLayout() {
             } catch (e) {
               // onCamera의 Alert와 일관되게 사용자에게 안내. 권한 거부나
               // 시스템 오류 어느 쪽이든 사용자가 무반응을 의아해하지 않게.
-              console.log("Gallery picker error:", e);
+              console.warn(`Gallery picker error: ${String(e)}`);
+              // Android 13+/iOS 14+ 사진 선택기는 권한이 없어도 열리므로 원인을
+              // 단정하지 않고, 권한이 원인일 때를 위해 설정 경로만 함께 준다.
               Alert.alert(
-                "알림",
-                "갤러리를 열 수 없어요. 권한 설정을 확인해 주세요.",
+                "갤러리를 열 수 없어요",
+                "잠시 후 다시 시도하거나 설정에서 사진 권한을 확인해 주세요",
+                [
+                  { text: "확인", style: "cancel" },
+                  { text: "설정 열기", onPress: openOsSettings },
+                ],
               );
             }
           }, 400);
@@ -185,28 +228,28 @@ export default function TabLayout() {
           setIsAddMenuVisible(false);
           setTimeout(async () => {
             try {
-              // Check camera availability (simulators don't have cameras)
-              if (Platform.OS === "ios") {
-                const available =
-                  await ImagePicker.getCameraPermissionsAsync();
-                if (
-                  available.status === "denied" &&
-                  !available.canAskAgain
-                ) {
-                  Alert.alert(
-                    "알림",
-                    "카메라 접근 권한이 거부되었습니다. 설정에서 권한을 허용해 주세요.",
-                  );
-                  return;
-                }
+              // 영구 거부 판정은 반드시 status 와 canAskAgain 의 복합 조건으로.
+              // Android 의 canAskAgain 은 아직 묻지 않은(undetermined) 상태에서도
+              // false 라, `!canAskAgain` 만 보면 첫 사용자를 설정으로 보낸다.
+              const current = await ImagePicker.getCameraPermissionsAsync();
+              if (current.status === "denied" && !current.canAskAgain) {
+                showCameraSettingsAlert();
+                return;
               }
-              const { status } =
+              const requested =
                 await ImagePicker.requestCameraPermissionsAsync();
-              if (status !== "granted") {
-                Alert.alert(
-                  "알림",
-                  "카메라를 실행할 수 없는 기기이거나 권한이 없습니다.",
-                );
+              if (requested.status !== "granted") {
+                if (requested.status === "denied" && !requested.canAskAgain) {
+                  // Android 11+ 는 두 번째 거부 뒤 다이얼로그 없이 바로 denied 를
+                  // 돌려준다 — 여기서 설정 안내가 없으면 앱 안에서 복구할 길이 없다.
+                  showCameraSettingsAlert();
+                } else {
+                  // 첫 거절(다시 물을 수 있음): 설정 버튼 없이 재시도만 안내.
+                  Alert.alert(
+                    "카메라 권한이 필요해요",
+                    "사진 찍기를 다시 눌러 카메라 권한을 허용해 주세요",
+                  );
+                }
                 return;
               }
               const result = await ImagePicker.launchCameraAsync({
@@ -221,10 +264,12 @@ export default function TabLayout() {
                 } as never);
               }
             } catch (e) {
-              console.log("Camera picker error:", e);
+              // 권한이 아니라 실행 자체가 실패한 경우(카메라 없는 기기·에뮬레이터 등)
+              // 에만 "기기이거나" 문구를 남긴다.
+              console.warn(`Camera picker error: ${String(e)}`);
               Alert.alert(
-                "알림",
-                "카메라를 실행할 수 없는 기기이거나 권한이 없습니다.",
+                "카메라를 열 수 없어요",
+                "카메라를 실행할 수 없는 기기이거나 권한이 없어요",
               );
             }
           }, 400);

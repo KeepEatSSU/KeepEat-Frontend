@@ -42,12 +42,18 @@ export const Colors = {
   onSurface: "#191C1D",
   onSurfaceVariant: "#3D4A3E",
 
-  // Outline
-  outline: "#6C7B6D",
+  // Outline. 보조 텍스트/placeholder/비활성 아이콘에도 쓰이는 토큰이라 밝은
+  // 배경에서 AA(4.5:1)를 맞춘다: 흰색 5.4:1, surface 5.1:1, 알림 미읽음 배경
+  // #D9F5E0 4.65:1 (이전 #6C7B6D 는 4.48/4.25/3.86). onSurfaceVariant 와의
+  // 차이(약 1.7:1)는 남아 있어 흐린 칩 텍스트 구분은 유지된다.
+  outline: "#5F6E60",
   outlineVariant: "#BBCBBB",
 
-  // Glassmorphism
-  glassBackground: "rgba(255, 255, 255, 0.82)",
+  // Glassmorphism. Base alpha for glass surfaces (bottom bars, AddMenuSheet).
+  // 0.82 let list text bleed through the floating tab bar and collide with the
+  // tab labels (2026-09-24 실기 QA 발견 8) — light-only app, so readability
+  // wins over see-through: near-opaque with a hint of translucency.
+  glassBackground: "rgba(255, 255, 255, 0.94)",
 
   // Input field surfaces (Task: unified input-field grammar)
   surfaceSubtle: "#F8FAF8",   // very pale mint-white — calendar container
@@ -148,10 +154,13 @@ export const Glass = {
   bottomBarSecondaryActionMinHeight: 30,
   bottomBarSecondaryActionGap: 0,
   bottomBarSecondaryActionOverlap: 14,
+  // Drawn on top of `backgroundColor` (BottomGlassSurface), so the effective
+  // alpha is 1 - (1 - 0.94) * (1 - stop). Raised together with glassBackground
+  // so scrolled content no longer shows through behind tab labels / CTAs.
   bottomBarGradient: [
-    "rgba(255, 255, 255, 0.70)",
-    "rgba(255, 255, 255, 0.82)",
-    "rgba(255, 255, 255, 0.88)",
+    "rgba(255, 255, 255, 0.90)",
+    "rgba(255, 255, 255, 0.95)",
+    "rgba(255, 255, 255, 0.98)",
   ] as const,
   bottomBarGradientStart: { x: 0, y: 0 },
   bottomBarGradientEnd: { x: 0, y: 1 },

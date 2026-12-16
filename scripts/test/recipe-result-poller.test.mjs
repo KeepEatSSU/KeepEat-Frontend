@@ -30,6 +30,8 @@ function createHarness({ foreground = true } = {}) {
     responses: [],
     completions: [],
     terminals: [],
+    // 설정하면 onComplete가 결과를 기록한 뒤 이 값을 throw한다 (매핑 예외 재현).
+    completeError: null,
   };
 
   const poller = new RecipeResultPoller({
@@ -40,7 +42,10 @@ function createHarness({ foreground = true } = {}) {
       return next();
     },
     classifyError: (error) => classifyRecipeResultHttpStatus(error?.status),
-    onComplete: (result) => state.completions.push(result),
+    onComplete: (result) => {
+      state.completions.push(result);
+      if (state.completeError) throw state.completeError;
+    },
     onTerminal: (failure) => state.terminals.push(failure),
     isForeground: () => state.foreground,
     now: () => state.now,
@@ -196,4 +201,70 @@ test("폴링 간격은 interval을 따른다 (pause 수정이 스케줄 계산�
   assert.equal(h.state.timers[0].at, INTERVAL_MS * 2);
   await h.fireNextTimer();
   assert.deepEqual(h.state.completions, [["r1"]]);
+});
+
+test("회귀 가드: onComplete가 throw하면 삼키지 않고 terminal-error로 알린다", async () => {
+  // 실제 소비자(RecipeRecommendationContext.handleCompletion)는 결과 매핑 중
+  // throw할 수 있다. 수정 전에는 active=false 이후의 예외가 catch의 isCurrent
+  // 가드에 걸려 사라졌고, onTerminal도 불리지 않아 status가 loading에 고정됐다.
+  const h = createHarness();
+  const mappingError = new TypeError("requiredIngredients.map is not a function");
+  h.state.completeError = mappingError;
+  h.state.responses = [h.pending409(), h.resolved(["broken"])];
+
+  await h.poller.start(0);
+  await h.fireNextTimer();
+
+  assert.deepEqual(h.state.completions, [["broken"]]);
+  assert.equal(h.state.terminals.length, 1);
+  assert.equal(h.state.terminals[0].reason, "terminal-error");
+  assert.equal(h.state.terminals[0].error, mappingError);
+  assert.equal(h.poller.isRunning, false);
+  assert.equal(h.liveTimers().length, 0, "실패 후 폴링이 이어지면 안 된다");
+
+  // 실패 전이 후의 늦은 resume은 추가 요청을 만들지 않는다.
+  h.state.now = 10_000;
+  await h.poller.resume();
+  await drain();
+  assert.equal(h.state.fetchCalls.length, 2);
+  assert.equal(h.state.terminals.length, 1);
+});
+
+test("onComplete 안에서 새 run을 시작한 뒤 throw해도 새 run을 실패 처리하지 않는다", async () => {
+  const h = createHarness();
+  h.state.responses = [h.resolved(["r1"]), h.pending409()];
+
+  let restarted = false;
+  const poller = new RecipeResultPoller({
+    fetchResult: (timeoutMs) => {
+      h.state.fetchCalls.push({ at: h.state.now, timeoutMs });
+      return h.state.responses.shift()();
+    },
+    classifyError: (error) => classifyRecipeResultHttpStatus(error?.status),
+    onComplete: () => {
+      if (restarted) return;
+      restarted = true;
+      void poller.start(h.state.now);
+      throw new Error("완료 처리 중 예외");
+    },
+    onTerminal: (failure) => h.state.terminals.push(failure),
+    isForeground: () => true,
+    now: () => h.state.now,
+    schedule: (callback, delayMs) => {
+      const timer = { callback, at: h.state.now + delayMs, cancelled: false };
+      h.state.timers.push(timer);
+      return timer;
+    },
+    cancelScheduled: (timer) => {
+      timer.cancelled = true;
+    },
+  });
+
+  await poller.start(0);
+  await drain();
+
+  assert.equal(h.state.fetchCalls.length, 2);
+  assert.equal(h.state.terminals.length, 0);
+  assert.equal(poller.isRunning, true);
+  poller.cancel();
 });

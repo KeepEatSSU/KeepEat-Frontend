@@ -6,7 +6,14 @@
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { isAxiosError } from "axios";
-import { api, changePassword } from "@/services/api";
+import {
+  api,
+  changePassword,
+  deleteAccount,
+  logout,
+  logoutAll,
+} from "@/services/api";
+import { tokenStorage } from "@/services/tokenStorage";
 import { installTransport, seedSession } from "./support/transport.mjs";
 
 // Exactly the two shapes the backend emits for 401.
@@ -289,5 +296,296 @@ test("8. changePassword resolves on 204 with an empty body", async () => {
   assert.equal(t.refreshAttempts.length, 0);
   // 세션 정리는 화면이 AuthContext.endLocalSession으로 수행한다 —
   // 여기서 logout 이벤트가 튀면 안내 토스트 없이 튕기는 옛 동작으로 돌아간다.
+  assert.equal(t.logoutEvents.length, 0);
+});
+
+// ── 9. refresh failure: transient keeps the session, definitive expires it ──
+//
+// 토큰은 서버가 세션을 확정적으로 거절했을 때만 지운다. refresh 요청이 응답 없이
+// 끊기거나(오프라인·타임아웃) 5xx/408/429로 실패한 것은 세션 무효의 증거가
+// 아니므로 토큰을 남기고, 대기 중이던 요청만 그 에러로 reject한다.
+
+async function expectSessionKept(t) {
+  assert.equal(t.logoutEvents.length, 0, "a transient refresh failure must not log the user out");
+  assert.equal(t.tokensRefreshedEvents.length, 0);
+  assert.equal(await tokenStorage.getAccessToken(), "access-1");
+  assert.equal(await tokenStorage.getRefreshToken(), "refresh-1");
+}
+
+for (const code of ["ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"]) {
+  test(`9a. refresh failing without a response (${code}) keeps the tokens`, async () => {
+    const t = install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ networkError: code }),
+    });
+
+    const error = await expectRejection(api.get(ME_PATH));
+
+    assert.equal(t.refreshAttempts.length, 1);
+    assert.equal(t.attemptsFor(ME_PATH).length, 1, "nothing to retry with — no new token");
+    await expectSessionKept(t);
+
+    // The caller sees the refresh failure itself, so getErrorStatus() is null and
+    // screens fall into their network-error state rather than "401".
+    assert.ok(isAxiosError(error));
+    assert.equal(error.response, undefined);
+    assert.equal(error.code, code);
+  });
+}
+
+for (const status of [500, 502, 503, 408, 429]) {
+  test(`9b. refresh failing with ${status} keeps the tokens`, async () => {
+    const t = install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ status, data: { message: "internal" } }),
+    });
+
+    const error = await expectRejection(api.get(ME_PATH));
+
+    assert.equal(t.refreshAttempts.length, 1);
+    assert.equal(t.attemptsFor(ME_PATH).length, 1);
+    await expectSessionKept(t);
+    assert.equal(error.response.status, status);
+  });
+}
+
+for (const status of [400, 401, 403]) {
+  test(`9c. refresh rejected with ${status} clears the tokens and emits an "expired" logout`, async () => {
+    const t = install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ status, data: EXPIRED_401 }),
+    });
+
+    await expectRejection(api.get(ME_PATH));
+
+    assert.equal(t.refreshAttempts.length, 1);
+    assert.deepEqual(t.logoutReasons, ["expired"], "exactly one expiry event");
+    assert.equal(await tokenStorage.getAccessToken(), null);
+    assert.equal(await tokenStorage.getRefreshToken(), null);
+  });
+}
+
+test("9d. requests waiting on a transient refresh failure all reject with it, single-flight intact", async () => {
+  const paths = ["/api/recipes", "/api/user-ingredients", "/api/notifications"];
+  const t = install({
+    routes: Object.fromEntries(paths.map((p) => [p, fail401(EXPIRED_401)])),
+    refresh: () => ({ networkError: "ERR_NETWORK" }),
+  });
+
+  const results = await Promise.allSettled(paths.map((p) => api.get(p)));
+
+  assert.equal(t.refreshAttempts.length, 1, "refresh must stay single-flight");
+  for (const [i, p] of paths.entries()) {
+    assert.equal(results[i].status, "rejected");
+    assert.equal(results[i].reason.code, "ERR_NETWORK");
+    assert.equal(t.attemptsFor(p).length, 1);
+  }
+  await expectSessionKept(t);
+});
+
+test("9e. the session recovers on the next request once refresh is reachable again", async () => {
+  const t = install({
+    routes: { [ME_PATH]: (attempt) => (attempt <= 2 ? { status: 401, data: EXPIRED_401 } : { status: 200, data: { ok: true } }) },
+    refresh: (attempt) =>
+      attempt === 1
+        ? { networkError: "ERR_NETWORK" }
+        : { status: 200, data: { accessToken: "access-2", refreshToken: "refresh-2" } },
+  });
+
+  await expectRejection(api.get(ME_PATH));
+  const { data } = await api.get(ME_PATH);
+
+  assert.deepEqual(data, { ok: true });
+  assert.equal(t.refreshAttempts.length, 2, "the failed refresh must not stay cached");
+  assert.equal(t.logoutEvents.length, 0);
+  assert.equal(await tokenStorage.getAccessToken(), "access-2");
+  assert.equal(await tokenStorage.getRefreshToken(), "refresh-2");
+});
+
+// ── 10. logout reason: only a server-rejected session reads as "expired" ────
+
+test("10a. deleteAccount emits a silent logout — never the expiry notice", async () => {
+  const t = install({ routes: { [ME_PATH]: () => ({ status: 204, data: "" }) } });
+
+  await deleteAccount("Password1!");
+
+  assert.deepEqual(t.logoutReasons, ["silent"]);
+  assert.equal(await tokenStorage.getAccessToken(), null);
+  assert.equal(await tokenStorage.getRefreshToken(), null);
+});
+
+test("10b. a late 401 after the tokens are already gone stays silent", async () => {
+  // 로그아웃/탈퇴 직후 늦게 도착한 401 — 지울 세션이 없으므로 만료 안내 대상이 아니다.
+  await tokenStorage.clearTokens();
+  const t = install({ routes: { [ME_PATH]: fail401(EXPIRED_401) } });
+
+  await expectRejection(api.get(ME_PATH));
+
+  assert.equal(t.refreshAttempts.length, 0, "no refresh token to send");
+  assert.deepEqual(t.logoutReasons, ["silent"]);
+});
+
+// 화면들의 `status === 401 → 토스트/ErrorScreen 생략` 가드가 의존하는 계약.
+for (const status of [400, 401, 403]) {
+  test(`11a. refresh가 ${status}로 확정 거절되면 호출부는 refresh 에러가 아니라 원래 요청의 401을 받는다`, async () => {
+    install({
+      routes: { [ME_PATH]: fail401(EXPIRED_401) },
+      refresh: () => ({ status, data: EXPIRED_401 }),
+    });
+
+    const error = await expectRejection(api.get(ME_PATH));
+
+    assert.equal(error.response?.status, 401);
+    assert.equal(error.config?.url, ME_PATH, "rejection must be the original request's error");
+  });
+}
+
+test("11b. refresh token이 없어 refresh를 보내지도 못한 경우에도 호출부는 원래 요청의 401을 받는다", async () => {
+  // coordinator가 axios 에러가 아닌 plain Error('No refresh token…')를 던지는 경로.
+  await tokenStorage.clearTokens();
+  const t = install({ routes: { [ME_PATH]: fail401(EXPIRED_401) } });
+
+  const error = await expectRejection(api.get(ME_PATH));
+
+  assert.equal(t.refreshAttempts.length, 0);
+  assert.equal(error.response?.status, 401);
+});
+
+test("11c. refresh는 성공했지만 재시도한 요청이 실패하면 그 재시도의 응답이 그대로 전달된다", async () => {
+  let calls = 0;
+  install({
+    routes: {
+      [ME_PATH]: () => {
+        calls += 1;
+        return calls === 1
+          ? { status: 401, data: EXPIRED_401 }
+          : { status: 503, data: { message: "maintenance" } };
+      },
+    },
+  });
+
+  const error = await expectRejection(api.get(ME_PATH));
+
+  assert.equal(calls, 2);
+  assert.equal(error.response?.status, 503);
+});
+
+// ── 12. logout rides the 401 → refresh → retry path (BE-PUSH-3) ─────────────
+//
+// 실측(docs/quality/backend-contract-probe-2026-09-24.md BE-PUSH-3): POST
+// /api/users/logout 은 유효한 access token 이 필수다. 만료 상태로 보내면 보안
+// 필터가 401 로 끝내고 서버 세션(14일)과 기기 푸시 토큰이 남는다. 그래서
+// logout 은 refresh 제외 목록에 없어야 하고, 재시도는 새 access token 으로
+// 나가야 한다. 재시도 body 의 refreshToken 은 회전 전 값이지만 서버는 access
+// token 의 sid 기준으로 세션을 폐기한다(실측: stale refreshToken 이어도 200).
+
+const LOGOUT_PATH = "/api/users/logout";
+const LOGOUT_ALL_PATH = "/api/users/logout-all";
+const LOGOUT_REQUEST = { refreshToken: "refresh-1", deviceToken: "ExponentPushToken[dev]" };
+// 실측 성공 body: JSON 인코딩되지 않은 plain 문자열.
+const logoutExpiredThenOk = (attempt) =>
+  attempt === 1
+    ? { status: 401, data: EXPIRED_401 }
+    : { status: 200, data: "로그아웃되었습니다." };
+
+test("12a. access 만료 → logout 401 → refresh 200 → logout 재시도 200 (새 Bearer)", async () => {
+  const t = install({ routes: { [LOGOUT_PATH]: logoutExpiredThenOk } });
+
+  await logout(LOGOUT_REQUEST);
+
+  assert.equal(t.refreshAttempts.length, 1, "refresh runs exactly once");
+  const tries = t.attemptsFor(LOGOUT_PATH);
+  assert.equal(tries.length, 2, "logout retried exactly once");
+  assert.match(String(tries[0].authorization), /Bearer access-1/);
+  assert.match(String(tries[1].authorization), /Bearer access-2/, "retry uses the rotated access token");
+  // 재시도 body 는 원본 그대로(회전 전 refreshToken) — 실측상 서버는 이를 허용한다.
+  assert.deepEqual(JSON.parse(tries[1].data), LOGOUT_REQUEST);
+  // 서버 세션은 폐기됐고 로컬 정리는 AuthContext.clearLocalSession 몫이다 —
+  // 여기서는 logout 이벤트도, 토큰 삭제도 일어나지 않는다.
+  assert.equal(t.logoutEvents.length, 0);
+  assert.equal(await tokenStorage.getAccessToken(), "access-2");
+  assert.equal(await tokenStorage.getRefreshToken(), "refresh-2");
+});
+
+test("12b. logout 401 → refresh 확정 거절(401 INVALID_TOKEN): 토큰은 지워지고 호출부는 원래 401 을 받는다", async () => {
+  // 실측 BE-AUTH-1: 무효/폐기된 refresh token 은 401 { status, code: "INVALID_TOKEN", message }.
+  const t = install({
+    routes: { [LOGOUT_PATH]: fail401(EXPIRED_401) },
+    refresh: () => ({
+      status: 401,
+      data: { status: "error", code: "INVALID_TOKEN", message: "유효하지 않거나 만료된 토큰입니다." },
+    }),
+  });
+
+  const error = await expectRejection(logout(LOGOUT_REQUEST));
+
+  assert.equal(t.refreshAttempts.length, 1);
+  assert.equal(t.attemptsFor(LOGOUT_PATH).length, 1, "no token to retry with");
+  // AuthContext.logout() 은 이 에러를 삼키고 clearLocalSession 으로 마무리한다.
+  assert.equal(error.response?.status, 401);
+  assert.equal(error.config?.url, LOGOUT_PATH, "rejection is the logout request's own 401");
+  // 로컬 정리(토큰)는 expireSession 이 이미 끝냈다.
+  assert.equal(await tokenStorage.getAccessToken(), null);
+  assert.equal(await tokenStorage.getRefreshToken(), null);
+  // "expired" 이벤트는 나가지만, AuthContext 는 logoutInFlightRef 가 채워진 동안
+  // sessionExpiredNotice 를 켜지 않는다(context/AuthContext.tsx onLogout 구독).
+  // 하네스에 React 렌더러가 없어 그 분기는 여기서 실행하지 못한다.
+  assert.deepEqual(t.logoutReasons, ["expired"]);
+});
+
+test("12c. logout 401 → refresh 일시 실패(오프라인): 토큰은 남고 logout 이벤트 없이 그 에러로 reject", async () => {
+  const t = install({
+    routes: { [LOGOUT_PATH]: fail401(EXPIRED_401) },
+    refresh: () => ({ networkError: "ERR_NETWORK" }),
+  });
+
+  const error = await expectRejection(logout(LOGOUT_REQUEST));
+
+  assert.equal(t.refreshAttempts.length, 1);
+  assert.equal(t.attemptsFor(LOGOUT_PATH).length, 1);
+  assert.equal(error.code, "ERR_NETWORK");
+  // 로컬 로그아웃은 AuthContext 가 이어서 완료한다. 서버 세션은 남는다(클라이언트가 할 수 있는 것 없음).
+  await expectSessionKept(t);
+});
+
+test("12d. 이미 토큰이 없는 상태의 logout 은 refresh 없이 silent 로 끝난다", async () => {
+  await tokenStorage.clearTokens();
+  const t = install({ routes: { [LOGOUT_PATH]: fail401(EXPIRED_401) } });
+
+  const error = await expectRejection(logout({ refreshToken: null, deviceToken: null }));
+
+  assert.equal(t.refreshAttempts.length, 0, "no refresh token to send");
+  assert.equal(t.attemptsFor(LOGOUT_PATH).length, 1);
+  assert.equal(error.response?.status, 401);
+  assert.deepEqual(t.logoutReasons, ["silent"], "nothing to expire — must not read as a session expiry");
+});
+
+test("12e. logout-all 도 같은 경로를 탄다 (refresh 제외 목록에 없음)", async () => {
+  // 실측은 logout-all 을 보내지 않았다(미실측). 같은 보안 필터 뒤에 있으므로
+  // logout 과 같은 취급을 유지한다 — 이 테스트는 그 현상 유지를 고정한다.
+  const t = install({ routes: { [LOGOUT_ALL_PATH]: logoutExpiredThenOk } });
+
+  await logoutAll();
+
+  assert.equal(t.refreshAttempts.length, 1);
+  const tries = t.attemptsFor(LOGOUT_ALL_PATH);
+  assert.equal(tries.length, 2);
+  assert.match(String(tries[1].authorization), /Bearer access-2/);
+  assert.equal(t.logoutEvents.length, 0);
+});
+
+test("12f. logout 의 config(timeout) 는 axios 세 번째 인자로만 가고 body 를 바꾸지 않는다", async () => {
+  // AuthContext.logout() 은 응답 없는 망에서 버튼이 잠긴 채 기본 15s 를 다 기다리지
+  // 않도록 짧은 timeout 을 넘긴다. 하네스의 fake adapter 는 timeout 을 강제하지
+  // 않으므로 여기서는 body/경로/재시도 경로가 그대로인 것만 고정한다.
+  const t = install({ routes: { [LOGOUT_PATH]: logoutExpiredThenOk } });
+
+  await logout(LOGOUT_REQUEST, { timeout: 10_000 });
+
+  const tries = t.attemptsFor(LOGOUT_PATH);
+  assert.equal(tries.length, 2, "401 → refresh → retry still runs with a config");
+  assert.deepEqual(JSON.parse(tries[0].data), LOGOUT_REQUEST, "config must not leak into the body");
+  assert.deepEqual(JSON.parse(tries[1].data), LOGOUT_REQUEST);
+  assert.equal(t.refreshAttempts.length, 1);
   assert.equal(t.logoutEvents.length, 0);
 });
