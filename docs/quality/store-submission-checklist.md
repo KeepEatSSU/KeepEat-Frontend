@@ -19,7 +19,7 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 
 | # | 막힌 것 | 왜 막히나 | 누가 푸나 |
 | --- | --- | --- | --- |
-| 1 | **새 앱 식별자 값이 아직 없음** | `app.json` 의 `com.anonymous.keepeatfront`(iOS) / `com.anonymous.keepeat_front`(Android)는 Expo 기본값입니다. 스토어에 첫 빌드를 올리면 **영구히 바꿀 수 없습니다.** Firebase, Apple App ID, 백엔드 설정, EAS 인증서가 전부 이 값에 묶입니다 | [사용자] 값 결정 |
+| 1 | **(2026-12-17 해결: Android `com.kp.app`)** 새 앱 식별자 값이 아직 없음 | `app.json` 의 `com.anonymous.keepeatfront`(iOS) / `com.anonymous.keepeat_front`(Android)는 Expo 기본값입니다. 스토어에 첫 빌드를 올리면 **영구히 바꿀 수 없습니다.** Firebase, Apple App ID, 백엔드 설정, EAS 인증서가 전부 이 값에 묶입니다 | [사용자] 값 결정 |
 | 2 | **약관·개인정보처리방침 URL 이 아직 없음** | production 빌드는 `EXPO_PUBLIC_PRIVACY_POLICY_URL`, `EXPO_PUBLIC_TERMS_URL` 이 https 주소가 아니면 `app.config.ts` 에서 **의도적으로 실패**합니다. 문서를 공개하려면 `docs/legal` 의 `{{ }}` 빈칸을 먼저 채워야 하고, 빈칸 상당수는 백엔드 답변이 필요합니다 | [사용자] + [백엔드] |
 | 3 | **Sign in with Apple 백엔드 계약 미확정** | iOS 에서 Google 로그인만 있으면 App Store 심사 지침 4.8 로 반려될 가능성이 높습니다. 2026-09-25 현재 앱 코드에는 Apple 로그인 클라이언트가 `EXPO_PUBLIC_APPLE_SIGN_IN` **기능 플래그(기본 off) 뒤에서 구현 중**입니다(커밋 7150233 — `services/appleAuth.ts`, `constants/config.ts` `FEATURE_FLAGS.appleSignIn`, `app.json` `usesAppleSignIn`). 플래그가 꺼진 빌드는 도입 전과 같아야 하고, 백엔드 엔드포인트(`POST /api/users/oauth2/apple` 제안)가 확정·배포되고 iPhone 실기에서 검증되기 전에는 켜지 않습니다. 제안서: `docs/decisions/2026-09-21-sign-in-with-apple.md`, 결정 상태: `prelaunch-open-items.md` C-7 | [백엔드] 회신 → [개발] 플래그 on |
 | 4 | **실기 검증이 Android 에뮬레이터에 한정** | 2026-09-24/25 에 Pixel_7 에뮬레이터(API 34, 데모 release APK)로 핵심 시나리오를 확인했고 발견 사항은 Wave 4·5 로 수정했습니다(`prelaunch-qa-checklist.md` "실기 검증 기록" 절, `8322d28`). **iOS 는 아직 0건**이고, 실제 OS 푸시 수신·카메라 촬영·큰 글꼴·실기기 성능도 미확인입니다. Wave 5 수정분(`60c1500`..`bb1c000`)은 정적 검증만 거쳤습니다 | [QA] iOS 실기 + Android 재확인 |
@@ -82,7 +82,7 @@ App Store 와 Google Play 에 KeepEat 1.0 을 처음 제출할 때까지 해야 
 
 ### 2.2 Firebase (Android 푸시) — [사용자]
 
-- [ ] Firebase 콘솔의 기존 프로젝트(`google-services.json` 의 `project_id`: `keepeat-2f3de`)에 **새 package** 용 Android 앱과 **새 package + `.demo`** 용 Android 앱을 추가했다.
+- [ ] Firebase 콘솔의 프로젝트(`google-services.json` 의 `project_id`: `keepeat-c3182`, 2026-12-17 새로 만든 프로젝트)에 **새 package** 용 Android 앱과 **새 package + `.demo`** 용 Android 앱을 추가했다.
 - [ ] 두 client 가 모두 들어 있는 `google-services.json` 을 다시 내려받아 개발자에게 전달했다. 저장소 루트의 파일을 교체합니다.
 - [ ] (조건부) Firebase/Google Cloud 의 API 키에 "Android 앱 제한"을 걸어 두었다면 새 package 와 서명 인증서 지문으로 갱신했다(확인 필요).
 

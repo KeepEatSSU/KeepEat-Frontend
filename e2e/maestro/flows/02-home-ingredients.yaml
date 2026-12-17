@@ -1,6 +1,6 @@
 # 02 — 홈(냉장고): 재료 목록이 표시되는지 확인
 # 독립 실행 가능: 세션이 없으면 ensure-logged-in 이 로그인부터 수행한다.
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml

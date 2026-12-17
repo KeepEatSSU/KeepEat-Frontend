@@ -1,7 +1,7 @@
 # 카탈로그 02 — 재료 상세 + 추가 진입 화면 캡처 (수정/등록/삭제 없음).
 # 상세는 아무것도 수정하지 않으므로 뒤로가기 시 저장 모달 없이 바로 닫힌다.
 # add-confirm(수동 입력)도 입력 없이 뒤로가기만 — 등록 API 호출 없음.
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml

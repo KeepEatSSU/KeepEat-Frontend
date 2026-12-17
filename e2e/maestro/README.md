@@ -1,6 +1,6 @@
 # Maestro E2E Suite (층 2)
 
-Android **demo 번들 (`com.anonymous.keepeat_front.demo`)** 전용 UI 회귀 suite.
+Android **demo 번들 (`com.kp.app.demo`)** 전용 UI 회귀 suite.
 셀렉터는 testID 우선이며, 서버 상태를 바꾸지 않는 비파괴 flow 가 기본이다.
 
 ## 디렉터리
@@ -69,7 +69,7 @@ e2e/screenshots/
 5. **알림 권한 사전 부여** (APK 를 새로 설치했을 때 1회):
 
    ```bash
-   adb shell pm grant com.anonymous.keepeat_front.demo android.permission.POST_NOTIFICATIONS
+   adb shell pm grant com.kp.app.demo android.permission.POST_NOTIFICATIONS
    ```
 
    신규 설치 직후에는 알림 권한이 `undetermined` 라서 로그인하면 인앱
@@ -149,7 +149,7 @@ cd e2e/maestro && maestro test flows --test-output-dir=<임시 폴더> \
   2.10.0(2026-10-24) 모두 04→05→01→02→06→03 순으로 돌았다. 그래서 01 의 clearState
   보다 04 가 먼저 돌 수 있고, `common/ensure-logged-in.yaml` 은 "아무 세션이나 있으면
   통과"라 다른 계정 세션이 남은 기기에서는 04 의 이메일 단언이 실패한다. 다른 계정으로
-  로그인해 둔 기기라면 suite 전에 `adb shell pm clear com.anonymous.keepeat_front.demo`
+  로그인해 둔 기기라면 suite 전에 `adb shell pm clear com.kp.app.demo`
   를 하고 사전 준비 5번(알림 권한)을 다시 한다.
 
 ## 기본 suite (비파괴)

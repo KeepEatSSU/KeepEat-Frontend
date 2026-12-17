@@ -7,7 +7,7 @@ Play Console **기본 스토어 등록정보**에 올리는 그래픽(앱 아이
 - 스토어 문구(앱 이름·설명·스크린샷 캡션)의 원본은 [`docs/store/play-store-listing.md`](../../docs/store/play-store-listing.md)다. 이 폴더의 `captions.json` 은 그 문서 7.1 "캡션 최종안"(2026-10-24 기준)을 합성기 입력 형식으로 옮긴 **최종 캡션**이다. **캡션을 고치면 두 곳을 함께 고친다.** `captions.template.json` 은 그보다 앞선 초안이라 1번 부제가 7.1 과 다르다("실온·냉장·냉동별 남은 기한까지" → 최종 "실온·냉장·냉동별로 남은 기한 확인").
 - 제출 절차 전체는 [`docs/quality/store-submission-checklist.md`](../../docs/quality/store-submission-checklist.md) 7.3절.
 - 규격 출처: Play 도움말 [Add preview assets to showcase your app](https://support.google.com/googleplay/android-developer/answer/9866151)(2026-10-24 확인), [Google Play icon design specifications](https://developer.android.com/distribute/google-play/resources/icon-design-specifications)(페이지 표기 "Last updated 2026-10-20").
-- 앱 식별자(`com.anonymous.keepeat_front`)와 무관한 산출물이다. 식별자를 바꿔도 다시 만들 필요가 없다.
+- 앱 식별자(`com.kp.app`)와 무관한 산출물이다. 식별자를 바꿔도 다시 만들 필요가 없다.
 
 ## 파일
 
