@@ -12,6 +12,7 @@
 ## 현재 흐름
 
 1. 갤러리 또는 카메라에서 이미지 URI를 받는다(`app/(tabs)/_layout.tsx`의 `AddMenuSheet` 콜백).
+   - 첫 사용 안내: 갤러리·카메라 어느 쪽이든 선택기·권한 요청보다 먼저 `hasAcceptedOcrDisclosure()`(`services/ocrDisclosure.ts`)를 본다. 아직 동의하지 않았으면 안내 모달("사진을 외부 AI로 보내 인식해요" — KeepEat 서버를 거쳐 해외 업체 OpenAI로 전송, 서버는 저장하지 않음)을 띄우고, "동의하고 계속"이면 저장 후 원래 누른 경로로 이어 간다. "취소"·뒤로가기는 아무것도 열지 않는다. 동의 값은 AsyncStorage(`keepeat:ocrDisclosureAccepted`)에 있고 로컬 세션이 끝날 때(`AuthContext`) 지운다. Play 눈에 띄는 고지 대응(런북 1.9 C-4, 2026-12-11). 문구는 처리방침과 같아야 한다(`docs/legal/README.md`).
    - 카메라 권한(`expo-image-picker`): 먼저 `getCameraPermissionsAsync()`가 `status === "denied" && !canAskAgain`(영구 거부 — Android 11+ 두 번 거부, iOS 한 번 거부)이면 "카메라 권한이 필요해요 / 식재료 사진을 찍으려면 설정에서 카메라 권한을 허용해 주세요" + [취소 / 설정 열기](`Linking.openSettings()`, Android는 앱 정보 화면) 다이얼로그를 띄우고 끝낸다. 아니면 `requestCameraPermissionsAsync()`를 부르고, 결과가 `granted`가 아니면 같은 복합 조건으로 다시 판정한다: 영구 거부면 위 설정 다이얼로그, 첫 거절(다시 물을 수 있음)이면 설정 버튼 없이 "카메라 권한이 필요해요 / 사진 찍기를 다시 눌러 카메라 권한을 허용해 주세요"만. `!canAskAgain` 단독으로 판정하지 않는다 — Android는 아직 묻지 않은 상태에서도 `canAskAgain`이 false다. 플랫폼 분기는 없다(이전에는 이 검사가 iOS에서만 돌아 Android 영구 거부가 "기기이거나 권한이 없습니다"로만 끝났다, R2-UX-2).
    - `launchCameraAsync` 자체가 throw하면(카메라 없는 기기·에뮬레이터): "카메라를 열 수 없어요 / 카메라를 실행할 수 없는 기기이거나 권한이 없어요". "기기이거나" 문구는 이 catch에만 남긴다.
    - 갤러리 catch는 원인을 단정하지 않는다(Android 13+/iOS 14+ 사진 선택기는 권한 불필요): "갤러리를 열 수 없어요 / 잠시 후 다시 시도하거나 설정에서 사진 권한을 확인해 주세요" + [확인 / 설정 열기].

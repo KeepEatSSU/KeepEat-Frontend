@@ -135,7 +135,7 @@
 - 비밀번호 찾기 링크는 `/find-password` 화면으로 push한다(아래 "비밀번호 찾기").
 - 구글 로그인은 `startGoogleLogin()` 후 `loginWithTokens()`로 이어진다. 사용자가 취소했거나 이미 처리된 callback이면 `null`이 돌아오고 추가 UI 없이 끝난다.
 - 구글 로그인 실패 문구는 `getErrorMessage(e, "Google 로그인에 실패했어요. 다시 시도해주세요")`다. 오프라인/타임아웃/5xx는 공용 문구, 4xx는 서버 `message`(탈퇴 계정 등) 우선이고, fallback은 원인을 단정하지 않는 중립 문구다.
-- Google 버튼 아래에 "계속하면 이용약관 및 개인정보처리방침에 동의하는 것으로 봐요" 고지와 두 링크가 있다. 소셜(Google/Apple) 최초 로그인은 서버에서 계정이 자동 생성되므로 이 고지가 동의 경로다. `LEGAL_URLS` 두 값이 모두 null이면(local/demo 미설정) 링크 없는 고지가 남지 않도록 문구째 숨긴다. 링크는 `openExternalUrl()`로 열고 실패하면 error TopToast를 띄운다.
+- Google 버튼 아래에 "계속하면 만 18세 이상이며 이용약관 및 개인정보처리방침에 동의하는 것으로 봐요" 고지와 두 링크가 있다. 소셜(Google/Apple) 최초 로그인은 서버에서 계정이 자동 생성되므로 이 고지가 동의·연령 확인 경로다(서버가 최초 가입 신호를 주지 않아 별도 확인 화면은 없다 — BE-CONSENT-2). `LEGAL_URLS` 두 값이 모두 null이면(local/demo 미설정) 링크 없는 고지가 남지 않도록 문구째 숨긴다. 링크는 `openExternalUrl()`로 열고 실패하면 error TopToast를 띄운다.
 - Apple 로그인(iOS 전용, 기능 플래그)은 아래 "Sign in with Apple" 절. 버튼은 Google 버튼 **위**에 있고, 플래그가 꺼진 빌드와 Android 에서는 렌더되지 않는다. 한 로그인 수단이 진행 중이면 나머지는 잠긴다(Apple 진행 중 → 이메일·Google 잠금, 이메일/Google 진행 중 → Apple 잠금. Google ↔ 이메일 사이는 기존대로 서로 잠그지 않는다).
 
 ## 회원가입
@@ -152,7 +152,7 @@
 
 - nickname, password, password confirm을 입력한다.
 - 비밀번호 길이/복잡도/일치 여부를 클라이언트에서 검사한다.
-- 필수 동의 체크박스 2종("[필수] 이용약관 동의", "[필수] 개인정보 수집·이용 동의")을 둘 다 체크해야 제출할 수 있다. 각 항목의 "보기"는 `LEGAL_URLS` 값이 있을 때만 보이고(체크박스는 항상 유지) `openExternalUrl()`로 연다. 동의 값은 서버로 보내지 않는다 — `SignUpRequest`에 동의 필드가 있는지는 확인 필요.
+- 필수 체크박스 3종("[필수] 만 18세 이상입니다", "[필수] 이용약관 동의", "[필수] 개인정보 수집·이용 동의")을 모두 체크해야 제출할 수 있다. 연령 확인은 약관 제4조 제3항(만 18세 이상, 2026-12-11 결정)에 따른 자기 확인이고 "보기" 링크가 없다. 각 항목의 "보기"는 `LEGAL_URLS` 값이 있을 때만 보이고(체크박스는 항상 유지) `openExternalUrl()`로 연다. 동의 값은 서버로 보내지 않는다 — `SignUpRequest`에 동의 필드가 있는지는 확인 필요.
 - `email` param이 비어 있으면(조작된 딥링크 등) 제출이 막힌다.
 - iOS 스와이프백은 꺼져 있다(`app/_layout.tsx` 정적 옵션 + 화면 내부 `setOptions`). 헤더 뒤로가기와 Android 하드웨어 뒤로가기는 이탈 확인 모달을 띄운다. "그만두기" 확정은 `router.canDismiss()`면 `router.dismissAll()`로 원래 로그인 화면까지 pop하고(입력값이 남은 그 화면이 드러난다), 스택이 이 화면뿐이면(딥링크) `router.replace("/login")`한다 — 이전의 `replace`는 `[login, signup, login]`을 남겨 로그인 화면에서 뒤로가기가 인증번호 상태의 가입 1단계로 돌아갔다.
 - `signUp(email, password, nickname)` 호출 후 성공 시 성공 토스트만 띄운다. `/(tabs)` 전환은 `AuthGate`가 맡는다(인증 상태 + auth 화면 → 루트까지 pop 후 `/(tabs)` replace, 위 "앱 부팅" 참고). 화면이 `replace`를 겹쳐 부르지 않는다.
