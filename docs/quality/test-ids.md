@@ -35,6 +35,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `signup-profile.nickname.input` | `app/signup-profile.tsx` | 닉네임 입력 | 사용 |
 | `signup-profile.password.input` | `app/signup-profile.tsx` | 비밀번호 입력 | 사용 |
 | `signup-profile.password-confirm.input` | `app/signup-profile.tsx` | 비밀번호 확인 입력 | 사용 |
+| `signup-profile.adult-checkbox` | `app/signup-profile.tsx` | "[필수] 만 18세 이상입니다" 체크박스 | - |
 | `signup-profile.terms-checkbox` | `app/signup-profile.tsx` | "[필수] 이용약관 동의" 체크박스 | - |
 | `signup-profile.privacy-checkbox` | `app/signup-profile.tsx` | "[필수] 개인정보 수집·이용 동의" 체크박스 | - |
 | `signup-profile.terms-link` | `app/signup-profile.tsx` | 이용약관 "보기". `LEGAL_URLS.termsOfService`가 없으면 렌더되지 않는다 | - |
@@ -46,7 +47,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `change-password.new.input` | `app/change-password.tsx` | 새 비밀번호 입력 | 사용 |
 | `change-password.confirm.input` | `app/change-password.tsx` | 새 비밀번호 확인 입력 | 사용 |
 
-가입 완료까지 가는 Maestro flow를 새로 만들 때는 `signup-profile.terms-checkbox`와 `signup-profile.privacy-checkbox` 탭 단계가 필요하다. 둘 다 체크해야 제출 버튼이 활성화된다.
+가입 완료까지 가는 Maestro flow를 새로 만들 때는 `signup-profile.adult-checkbox`, `signup-profile.terms-checkbox`, `signup-profile.privacy-checkbox` 탭 단계가 필요하다. 셋 다 체크해야 제출 버튼이 활성화된다.
 
 ### 탭 · 냉장고 · 마이페이지
 
@@ -55,6 +56,8 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `tabbar.add-button` | `app/(tabs)/_layout.tsx` | 중앙 FAB. 접근성 라벨은 "식재료 추가" | 사용 |
 | `add-menu.gallery-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "갤러리에서 선택". id는 `add-menu.${key}-button` 템플릿으로 만든다 | - |
 | `add-menu.camera-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "사진 찍기" | - |
+| `ocr-disclosure.confirm-button` | `app/(tabs)/_layout.tsx` | 사진 인식 첫 사용 안내 모달 "동의하고 계속". 이 기기·세션에서 아직 동의하지 않았을 때만 뜬다 | - |
+| `ocr-disclosure.cancel-button` | `app/(tabs)/_layout.tsx` | 사진 인식 첫 사용 안내 모달 "취소" | - |
 | `add-menu.manual-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "수동 입력" | - |
 | `home.ingredient-list` | `app/(tabs)/index.tsx` | 냉장고 목록 ScrollView | 사용 |
 | `home.ingredient-card` | `app/(tabs)/index.tsx` | 식재료 카드(여러 개가 같은 id) | 사용 |
@@ -67,10 +70,10 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `mypage.notification-toggle.switch` | `app/(tabs)/mypage.tsx` | 알림 스위치 | 사용 |
 | `mypage.terms.link` | `app/(tabs)/mypage.tsx` | 설정 카드 "이용약관" 행. URL이 없으면 행이 숨는다 | - |
 | `mypage.privacy-policy.link` | `app/(tabs)/mypage.tsx` | 설정 카드 "개인정보처리방침" 행. URL이 없으면 행이 숨는다 | - |
+| `mypage.app-version` | `app/(tabs)/mypage.tsx` | 설정 카드 "앱 버전" 행. Production 은 버전만. Demo 는 버전 · 빌드(네이티브 해시 앞 7자) · OTA update 시각(적용됐을 때만) | - |
 | `mypage.logout-button` | `app/(tabs)/mypage.tsx` | 로그아웃. 진행 중에는 텍스트 대신 스피너가 보인다(접근성 라벨 "로그아웃") | 사용 |
 
 ### 식재료 등록 · 레시피 · 조리
-| `mypage.app-version` | `app/(tabs)/mypage.tsx` | 설정 카드 "앱 버전" 행. Production 은 버전만. Demo 는 버전 · 빌드(네이티브 해시 앞 7자) · OTA update 시각(적용됐을 때만) | - |
 
 | testID | 위치 | 의미 | Maestro |
 | --- | --- | --- | --- |

@@ -131,6 +131,9 @@ export default function SignupProfileScreen() {
   // (서버 SignUpRequest에 동의 필드가 있는지는 확인 필요).
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [agreedPrivacy, setAgreedPrivacy] = useState(false);
+  // 만 18세 이상 확인(약관 제4조 제3항, 2026-12-11 결정). 서버에 기록하지
+  // 않는다(BE-CONSENT-3 미정) — 체크해야 가입 버튼이 켜지는 자기 확인이다.
+  const [confirmedAdult, setConfirmedAdult] = useState(false);
   // 약관 "보기" 연타 가드 — 인앱 브라우저가 뜨는 중의 두 번째 탭을 버린다.
   const legalOpeningRef = useRef(false);
 
@@ -156,6 +159,7 @@ export default function SignupProfileScreen() {
     isPwComplexOk &&
     isPwCharsetOk &&
     isPwMatch &&
+    confirmedAdult &&
     agreedTerms &&
     agreedPrivacy &&
     !signupCooldownActive &&
@@ -535,6 +539,25 @@ export default function SignupProfileScreen() {
                 동의 고지. URL이 없는 환경(local/demo)에서는 "보기"만 숨기고
                 체크박스는 유지한다. */}
             <View style={styles.agreementList}>
+              <View style={styles.agreementRow}>
+                <Pressable
+                  onPress={() => setConfirmedAdult((v) => !v)}
+                  disabled={submitting}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: confirmedAdult }}
+                  testID="signup-profile.adult-checkbox"
+                  style={styles.agreementCheck}
+                >
+                  <Ionicons
+                    name={confirmedAdult ? "checkbox" : "square-outline"}
+                    size={22}
+                    color={confirmedAdult ? Colors.primary : Colors.outline}
+                  />
+                  <Text style={styles.agreementText}>
+                    [필수] 만 18세 이상입니다
+                  </Text>
+                </Pressable>
+              </View>
               <View style={styles.agreementRow}>
                 <Pressable
                   onPress={() => setAgreedTerms((v) => !v)}

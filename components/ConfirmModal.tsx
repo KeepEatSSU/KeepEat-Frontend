@@ -43,6 +43,9 @@ interface ConfirmModalProps {
    * and hardware back is ignored — the in-flight action can't be "cancelled".
    */
   confirmLoading?: boolean;
+  /** Optional testIDs for the two buttons (Maestro). */
+  confirmTestID?: string;
+  cancelTestID?: string;
 }
 
 export function ConfirmModal({
@@ -58,6 +61,8 @@ export function ConfirmModal({
   onCancel,
   onRequestClose,
   confirmLoading = false,
+  confirmTestID,
+  cancelTestID,
 }: ConfirmModalProps) {
   // Fallback: if title/subtitle not given, use message
   const hasStructured = title != null;
@@ -94,6 +99,7 @@ export function ConfirmModal({
             <Pressable
               onPress={onConfirm}
               disabled={confirmLoading}
+              testID={confirmTestID}
               style={({ pressed }) => [
                 styles.button,
                 destructive ? styles.destructiveButton : styles.confirmButton,
@@ -119,6 +125,7 @@ export function ConfirmModal({
             <Pressable
               onPress={onCancel}
               disabled={confirmLoading}
+              testID={cancelTestID}
               style={({ pressed }) => [
                 styles.button,
                 styles.cancelButton,
