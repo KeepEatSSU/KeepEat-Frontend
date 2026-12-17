@@ -594,7 +594,8 @@ manifest와 `android/app/build/outputs/logs/manifest-merger-release-report.txt`,
   경고로 확인한다(확인 필요).
 
 Android 알림 채널은 id `default`를 유지하고 표시 이름만 `기본 알림`이다
-(`services/pushNotifications.ts`). 채널 id는 서버 푸시 payload와 묶여 있을 수 있어
+(`services/pushNotifications.ts`). importance 는 2026-12-11 결정으로 HIGH 다(이전
+DEFAULT — fallback 채널과 같게 맞춰 어느 채널로 오든 헤드업 배너가 뜬다). 채널 id는 서버 푸시 payload와 묶여 있을 수 있어
 바꾸지 않는다. 서버가 payload 에 `channelId` 를 싣지 않으면(BE-PUSH-5 미확인)
 expo-notifications 는 `default` 를 찾지 않고 자체 fallback 채널(id
 `expo_notifications_fallback_notification_channel`, 리소스 이름 `Miscellaneous`,
