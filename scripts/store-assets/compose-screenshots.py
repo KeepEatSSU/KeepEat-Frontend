@@ -117,7 +117,6 @@ _SD_GOTHIC = "/System/Library/Fonts/AppleSDGothicNeo.ttc"
 FONT_CANDIDATES = {
     "title": [(_NANUM_GLOB, 2), (_SD_GOTHIC, 14)],
     "body": [(_NANUM_GLOB, 0), (_SD_GOTHIC, 2)],
-    "tagline": [(_NANUM_GLOB, 1), (_SD_GOTHIC, 6)],  # make-play-graphics.py 그래픽 이미지 태그라인
 }
 
 

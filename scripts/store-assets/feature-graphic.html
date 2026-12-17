@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Play 그래픽 이미지(1024x500) 원본. 렌더링: node scripts/store-assets/render-feature-graphic.mjs -->
+<html lang="ko">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1024px; height: 500px; overflow: hidden; position: relative;
+    background: #006D37; font-family: "NanumGothic", "Nanum Gothic", "Apple SD Gothic Neo", sans-serif; letter-spacing: -0.02em; }
+  .copy { position: absolute; left: 72px; top: 0; height: 500px; width: 440px;
+    display: flex; flex-direction: column; justify-content: center; color: #fff; }
+  .logo { width: 250px; height: 72px; margin-bottom: 30px;
+    /* 원본 PNG 의 투명 여백을 잘라 글자와 왼쪽 끝을 맞춘다 */
+    background: url(../../assets/images/keepeat-wordmark-white.png) -45.4px -134.3px / 340.9px auto no-repeat; }
+  .copy h1 { font-size: 44px; line-height: 1.32; font-weight: 800; }
+  .grid { position: absolute; left: 498px; top: -118px; display: grid; gap: 18px;
+    grid-template-columns: repeat(3, 186px); transform: rotate(-8deg) scale(.88); transform-origin: 50% 50%; }
+  .grid > div { display: grid; gap: 18px; align-content: start; }
+  .grid > div:nth-child(2) { margin-top: -64px; }
+  .grid > div:nth-child(3) { margin-top: 24px; }
+  .card { background: #fff; border-radius: 22px; height: 204px; padding: 13px; position: relative;
+    box-shadow: 0 10px 22px rgba(0, 40, 20, .22); text-align: center; }
+  .card img { width: 112px; height: 112px; object-fit: contain; display: block; margin: 33px auto 0; }
+  .card b { display: block; font-size: 19px; font-weight: 700; color: #191C1D; margin-top: 4px; }
+  .chip, .day { position: absolute; top: 13px; font-size: 13.5px; line-height: 25px; padding: 0 10px; z-index: 1; }
+  .chip { left: 13px; border-radius: 8px; background: #E6F5EA; color: #1B6B3A; font-weight: 600; }
+  .chip.f { background: #E1F1FF; color: #0B5E9E; }
+  .chip.r { background: #F3F4F5; color: #4A514C; }
+  .day { right: 13px; border-radius: 13px; color: #fff; font-weight: 800; letter-spacing: 0; background: #006D37; }
+  .day.u { background: #BA1A1A; }
+  .day.s { background: #F9A825; color: #3A2500; }
+</style>
+<div class="copy">
+  <div class="logo"></div>
+  <h1>식재료 소비기한 관리<br>AI 레시피 추천</h1>
+</div>
+<div class="grid" id="g"></div>
+<script>
+  const I = "../../assets/ingredient-icons/";
+  const cols = [
+    [["딸기",267,"냉장","D-4","s"],["우유",321,"냉장","D-1","u"],["브로콜리",228,"냉장","D-6","s"],["사과",260,"냉장","D-12",""]],
+    [["식빵",396,"냉동","D-18",""],["토마토",224,"냉장","D-5","s"],["두부",425,"냉장","D-2","u"],["감자",191,"실온","D-12",""]],
+    [["당근",190,"냉장","D-9",""],["달걀",344,"냉장","D-21",""],["아보카도",292,"실온","D-3","u"],["양파",196,"실온","D-15",""]],
+  ];
+  const k = { "냉장": "", "냉동": "f", "실온": "r" };
+  g.innerHTML = cols.map(c => `<div>${c.map(([n,i,s,d,u]) =>
+    `<div class="card"><span class="chip ${k[s]}">${s}</span><span class="day ${u}">${d}</span><img src="${I}${i}.webp"><b>${n}</b></div>`).join("")}</div>`).join("");
+</script>
+</html>

@@ -546,7 +546,7 @@ Play 는 테스트 트랙에 올린 빌드를 Google 의 실제 기기에서 자
 - [ ] [사용자] `{{ }}` 를 채운 뒤 `python3 docs/store/count-listing-chars.py` 로 글자 수·금지 표현을 다시 검사했다.
 - [ ] [사용자] `{{신고 기능 출시 시 유지}}` 표시: 운영 서버에 신고 API(요청 P0-4)와 관리자 숨김(P0-5)이 배포됐고 앱에 신고 기능이 있으면 **표시만** 지우고, 아니면 그 줄째 지운다. 배포 전에는 제출하지 않는 것이 원칙이다(0.3 의 3번). 등록정보 문서 1·4절과 같은 기준이다.
 - [ ] [사용자] 1.7 에서 UGC (A)를 골랐다면 1.7 의 "스토어 자료도 바뀝니다" 항목(스크린샷 08, `captions.json` 8번째, 등록정보 3·7.1·8·9·10절의 레시피 탭 문장)을 처리했다.
-- [ ] [사용자] 그래픽: [`../../store-assets/play/`](../../store-assets/play/README.md) — `icon-512.png`, `feature-graphic-1024x500.png`(태그라인 최종 승인 필요), `screenshots/01-home.png` ~ `08-recipe-explore.png`(1080x1920), 대체 텍스트는 `captions.json` 의 `alt`. 01(만료 배지 1개)·03(가상 영수증)·05(서버 제목의 이모지) 화면은 최종 승인 필요(README 3.7절).
+- [ ] [사용자] 그래픽: [`../../store-assets/play/`](../../store-assets/play/README.md) — `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/01-home.png` ~ `08-recipe-explore.png`(1080x1920), 대체 텍스트는 `captions.json` 의 `alt`. 03(가상 영수증)·05(서버 제목의 이모지) 화면은 최종 승인 필요(README 3.7절).
 
 ### 7.3 앱 콘텐츠
 
