@@ -624,6 +624,8 @@ test("실제 저장소: git ls-files 로 찾고, 기록·절차 문서는 자동
 
   const reviewed = plan.review.map((r) => r.file);
   for (const file of ["docs/quality/prelaunch-qa-checklist.md", "docs/quality/store-submission-checklist.md"]) {
+    // 식별자를 바꾼 뒤에는 이 문서에 현재 값이 없을 수 있다(옛 값만 기록으로 남음). 그때는 고칠 줄이 없다.
+    if (!readFileSync(path.join(REPO, file), "utf8").includes(current.android.package)) continue;
     assert.ok(reviewed.includes(file), `${file} 는 사람이 읽고 고칠 파일이어야 한다`);
   }
 

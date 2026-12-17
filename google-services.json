@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "37131429009",
-    "project_id": "keepeat-2f3de",
-    "storage_bucket": "keepeat-2f3de.firebasestorage.app"
+    "project_number": "859260102060",
+    "project_id": "keepeat-c3182",
+    "storage_bucket": "keepeat-c3182.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:37131429009:android:6ee199bea7642adfa74b30",
+        "mobilesdk_app_id": "1:859260102060:android:4c2964d77cee7d51240609",
         "android_client_info": {
-          "package_name": "com.anonymous.keepeat_front"
+          "package_name": "com.kp.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAGCZs7S6-YGyqG_Uonxf5syF5kW-_o3c4"
+          "current_key": "AIzaSyDaqF7oRshtDSMSPUF_Q40IG5d0Lo-mrvQ"
         }
       ],
       "services": {
@@ -26,15 +26,15 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:37131429009:android:538432f19bb9e5d2a74b30",
+        "mobilesdk_app_id": "1:859260102060:android:11c80819ab1b10a8240609",
         "android_client_info": {
-          "package_name": "com.anonymous.keepeat_front.demo"
+          "package_name": "com.kp.app.demo"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAGCZs7S6-YGyqG_Uonxf5syF5kW-_o3c4"
+          "current_key": "AIzaSyDaqF7oRshtDSMSPUF_Q40IG5d0Lo-mrvQ"
         }
       ],
       "services": {

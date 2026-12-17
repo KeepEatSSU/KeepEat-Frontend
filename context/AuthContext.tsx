@@ -43,6 +43,7 @@ import {
   subscribeToPushTokenChanges,
 } from "@/services/pushNotifications";
 import { clearRecentIngredients } from "@/services/recentIngredients";
+import { clearOcrDisclosure } from "@/services/ocrDisclosure";
 import { DEV_BYPASS_AUTH } from "@/constants/config";
 import { MOCK_JWT, MOCK_USER } from "@/mocks/devAuth";
 
@@ -185,6 +186,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearPushTokenRegistrationState(),
       // 최근 검색 캐시는 사용자 구분 없는 키라 다음 로그인 사용자에게 보인다.
       clearRecentIngredients(),
+      // 사진 인식 안내 확인도 사용자 구분 없는 키 — 다음 계정은 다시 본다.
+      clearOcrDisclosure(),
     ]);
     if (mountedRef.current) setUser(null);
   }, []);
@@ -253,6 +256,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         tokenStorage.clearTokens(),
         clearPushTokenRegistrationState(),
         clearRecentIngredients(),
+        clearOcrDisclosure(),
       ]);
       if (!isStale()) {
         setUser(null);

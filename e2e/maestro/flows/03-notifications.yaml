@@ -1,6 +1,6 @@
 # 03 — 알림함: 열기 → 목록 표시 → 닫기
 # 읽음 처리 tap 은 하지 않는다 (서버 상태 변형 방지).
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml

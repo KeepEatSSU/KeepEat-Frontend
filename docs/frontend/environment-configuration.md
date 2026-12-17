@@ -68,8 +68,8 @@ iOS 에서 Apple 로그인 버튼을 보려면 `EXPO_PUBLIC_APPLE_SIGN_IN=1`도 
 
 | `APP_ENV` | 앱 이름 | Scheme | iOS bundle identifier | Android package |
 | --- | --- | --- | --- | --- |
-| `local`, `demo` | `KeepEat Demo` | `keepeat-demo` | `com.anonymous.keepeatfront.demo` | `com.anonymous.keepeat_front.demo` |
-| `prod` | `KeepEat` | `keepeat` | `com.anonymous.keepeatfront` | `com.anonymous.keepeat_front` |
+| `local`, `demo` | `KeepEat Demo` | `keepeat-demo` | `com.anonymous.keepeatfront.demo` | `com.kp.app.demo` |
+| `prod` | `KeepEat` | `keepeat` | `com.anonymous.keepeatfront` | `com.kp.app` |
 
 위 iOS·Android 식별자는 Expo 기본 placeholder 다. Android package 는 **Play 첫 업로드 전에
 한 번 바꾸고**(`docs/quality/android-launch-runbook.md` 3절, 아래 "앱 식별자 일괄 치환")
@@ -145,7 +145,7 @@ EAS 클라우드 빌드는 Git에서 제외된 `.env`를 읽지 않는다. 원�
 
 여기서 `preview`는 Expo가 제공하는 원격 환경변수 저장소 이름이다. 앱의 Build
 profile과 Update channel 이름은 `demo`다. Android Demo 빌드에서 푸시를 사용하려면
-`google-services.json`에 `.demo` package(`com.anonymous.keepeat_front.demo`)
+`google-services.json`에 `.demo` package(`com.kp.app.demo`)
 client 항목이 포함되어야 한다. Firebase 콘솔에서 같은 프로젝트에 demo package용
 Android 앱을 추가하고 재발급한 파일(두 client 포함)을 레포 루트
 `google-services.json`으로 교체하면 된다. Demo 빌드는
@@ -263,7 +263,7 @@ production channel에 올리거나 `--environment`를 빠뜨리는 실수를 막
   (`docs/quality/backend-code-facts-2026-10-24.md` 2절) Expo가 FCM에 전달할 때 그 FCM V1 키를 쓴다.
   한쪽에 올려도 다른 쪽은 채워지지 않는다. 같은 JSON 키를 두 자리에 각각 지정해도 되지만 권한(Play
   Console 출시 권한, FCM 발송 권한)이 둘 다 맞아야 한다. prod package
-  `com.anonymous.keepeat_front`에 두 자리가 모두 연결됐는지는 확인 필요(아래 "출시 전 확인").
+  `com.kp.app`에 두 자리가 모두 연결됐는지는 확인 필요(아래 "출시 전 확인").
 - 키 이름과 허용값은 Expo eas.json 레퍼런스(<https://docs.expo.dev/eas/json/>)와 `@expo/eas-json`
   25.3.0 스키마(`track` 기본 `internal`, `releaseStatus` 기본 `completed`)로 확인했다.
 - 첫 게시가 끝난 뒤 내부 테스트를 콘솔 조작 없이 배포하려면 `releaseStatus`를 `completed`로 바꿀 수
@@ -371,7 +371,7 @@ production channel에 올리거나 `--environment`를 빠뜨리는 실수를 막
 - [ ] `production`과 `preview` 목록에 `EXPO_PUBLIC_SUPPORT_EMAIL`이 등록되어 있고, 값이
   개인정보처리방침·계정 삭제 안내의 `{{문의 이메일}}`(`docs/legal/README.md`)과 같은 주소다(확인
   필요). 빠져도 가드는 실패시키지 않으므로 직접 확인한다.
-- [ ] `eas credentials --platform android`(production)에서 `com.anonymous.keepeat_front`에 Play
+- [ ] `eas credentials --platform android`(production)에서 `com.kp.app`에 Play
   제출용 키(`...for Play Store Submissions`)와 FCM V1 키(`...for Push Notifications (FCM V1)`)가
   각각 연결되어 있다(확인 필요). 위 "Android 스토어 산출물과 제출 프로필".
 

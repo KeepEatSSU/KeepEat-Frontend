@@ -1,5 +1,5 @@
 # 04 — 마이페이지: 닉네임/이메일 표시 확인
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml

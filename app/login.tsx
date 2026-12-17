@@ -451,7 +451,8 @@ export default function LoginScreen() {
             {(TERMS_URL !== null || PRIVACY_URL !== null) && (
               <View style={styles.legalNotice}>
                 <Text style={styles.legalNoticeText}>
-                  계속하면 이용약관 및 개인정보처리방침에 동의하는 것으로 봐요
+                  계속하면 만 18세 이상이며 이용약관 및 개인정보처리방침에
+                  동의하는 것으로 봐요
                 </Text>
                 <View style={styles.legalLinkRow}>
                   {TERMS_URL !== null && (

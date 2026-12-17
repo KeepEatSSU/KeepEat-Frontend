@@ -154,12 +154,16 @@ Gemini API 추가 약관은 만 18세 이상만 API 를 쓸 수 있고 **18세 �
 
 - **권장**: (가)(정책 조사 권장, `docs/legal/store-privacy-answers.md` 6절).
 
+- **결정(2026-12-11)**: **(가) 18세 이상만.** Play Console 타겟층 입력은 아직입니다(7.3). 미성년자 접근 제한을 켤지는 미정.
+
 ### 1.6 만 14세 기준을 유지할지 — [사용자]
 
 - 지금 약관 제4조·처리방침 10번은 "만 14세 이상"이고, 앱 가입 화면에는 연령 확인이 없습니다(`docs/legal/README.md` "연령 기준 결정 필요").
 - (가) **만 18세 이상으로 바꾼다**: 바꿀 문장 표가 `docs/legal/README.md` 에 이미 있습니다. 이메일 가입과 Google 첫 가입에 "만 18세 이상입니다" 확인을 넣는 작은 프론트 작업이 생깁니다([개발]). 1.5 (가)와 짝입니다.
 - (나) **만 14세 유지**: 문서 변경은 없지만 1.5 는 (나)가 되고 Gemini 조항 문제가 남습니다. 다른 AI 계약(예: Vertex AI)을 쓰는지 먼저 확인해야 합니다(확인 필요).
 - **권장**: (가). 어느 쪽이든 1.5 와 같은 기준이어야 합니다(`prelaunch-open-items.md` C-1, C-18).
+
+- **결정(2026-12-11)**: **(가) 만 18세 이상.** 약관 제4조·처리방침 10번(md·html)을 바꿨고, 이메일 가입 2단계에 "[필수] 만 18세 이상입니다" 체크박스, 로그인 화면 Google 버튼 아래 고지에 "만 18세 이상이며" 문구를 넣었습니다(`docs/legal/README.md` "연령 기준 결정 필요"). Google 첫 가입자에게 따로 묻는 화면은 없습니다(서버가 최초 가입 신호를 주지 않음 — C-3). 서버 기록은 하지 않습니다(BE-CONSENT-3 미정).
 
 ### 1.7 공용 레시피(UGC) 정책 — [사용자] + [백엔드]
 
@@ -196,6 +200,10 @@ AI 추천을 저장하면 작성자 없는 공용 레시피가 생겨 로그인�
 | **C-16 Android 알림 채널 importance** | (가) 앱의 `default` 채널도 HIGH 로 올려 두 채널을 같게 (나) 지금대로 두고 서버가 `channelId` 를 싣게 함 | **첫 스토어 빌드(첫 AAB) 전** | 앱은 `default`("기본 알림", DEFAULT)와 fallback("일반 알림", HIGH) 두 채널을 만든다(`services/pushNotifications.ts`). 서버 payload 에는 `channelId` 도 `priority` 도 없다(`ExpoPushService.java:156-169`). Expo 문서는 `channelId` 가 없으면 "Default" 채널을 쓴다고 해, 소비기한 알림이 앱의 `default`(DEFAULT — 소리만, 헤드업 배너 없음)로 올 가능성이 높다(실기 미확인, 확인 필요). 채널 importance 는 기기에 한 번 만들어지면 앱이 올릴 수 없으므로, 모두 새 설치인 Play 1.0 전이 가장 싸게 바꿀 수 있는 때다. **권장: (가)** — [개발]이 첫 production AAB 전에 `default` 를 HIGH 로 바꾸고, [백엔드]에는 `channelId: "default"`·`priority: "high"` 를 요청한다(요청 P1-5·P1-6, 출시를 막지 않음). 확인은 실기기 설정 > 앱 > 알림 또는 `adb shell dumpsys notification` |
 | **C-14 `.easignore` 를 1.0 빌드에 포함할지** | (가) 포함한 채 첫 EAS 빌드 로그에서 prebuild 실행을 확인 (나) 1.0 에서는 빼고 출시 후 도입 | 첫 EAS 빌드 전 | 업로드 용량 외 사용자 영향 없음. 규칙이 틀리면 로컬 `android/` 가 올라가 prebuild 를 건너뛸 수 있다(5.2, 환경 문서 "`.easignore`"). 권장: (가) |
 | **C-9 브랜치 push·`main` 병합 시점, 빌드 기준 커밋** | (가) 법적 문서 빈칸을 채운 뒤 push → `main` 병합 → `legal-pages` 배포, 병합한 `main` 커밋으로 production 빌드 (나) Notion 공개 페이지(`docs/legal/README.md` 방법 B)로 법적 페이지를 먼저 열고 병합은 빌드 전에 | production 빌드 전((가)면 법적 페이지 공개 ⑤ 전) | `release/prelaunch-hardening` 은 아직 push 승인이 없어 GitHub 러너에서 CI 가 한 번도 돌지 않았다(`gh run list --branch release/prelaunch-hardening` 로 확인). GitHub Pages 배포는 `main` 에서만 된다(`docs/legal/README.md` 3번) |
+
+**결정(2026-12-11)**
+
+- **C-4: (가)** 사진 인식 첫 사용 전 안내 모달을 넣었습니다. 추가 메뉴의 갤러리·"사진 찍기"를 누르면 선택기·권한 요청보다 먼저 한 번 뜨고, "동의하고 계속"을 누른 뒤에만 이어집니다(`services/ocrDisclosure.ts`, `app/(tabs)/_layout.tsx`, testID `ocr-disclosure.*`). 동의 여부는 기기에 저장하고 로그아웃·탈퇴 때 지웁니다. AI 추천(식재료 이름 → Gemini)에는 안내를 넣지 않았습니다. 기기 확인 전입니다(8.4 에서 본다). Maestro flow 는 갤러리·카메라를 다루지 않아 바꾸지 않았습니다.
 
 ---
 
@@ -254,7 +262,7 @@ node scripts/set-app-identifier.mjs --android <새 패키지>      # 기본이 d
 
 ### 3.2 Firebase — [사용자]
 
-- [ ] [사용자] Firebase 콘솔의 기존 프로젝트 **`keepeat-2f3de`**(`google-services.json` 의 `project_id`)에 Android 앱 두 개를 추가했다: `<새 패키지>` 와 `<새 패키지>.demo`. SHA-1 입력은 FCM 에 필요 없어 비워도 된다(`store-submission-checklist.md` 2.2, Firebase 는 지문 없이 FCM 동작 — 4.4).
+- [ ] [사용자] Firebase 콘솔의 프로젝트 **`keepeat-c3182`**(2026-12-17 새로 만든 프로젝트. 이전 `keepeat-2f3de` 는 옛 식별자용)에 Android 앱 두 개를 추가했다: `<새 패키지>` 와 `<새 패키지>.demo`. SHA-1 입력은 FCM 에 필요 없어 비워도 된다(`store-submission-checklist.md` 2.2, Firebase 는 지문 없이 FCM 동작 — 4.4).
 - [ ] [사용자] 두 client 가 모두 들어 있는 `google-services.json` 을 다시 내려받아 [개발]에게 전달했고, 저장소 루트 파일을 교체했다. client 가 없으면 빌드가 `No matching client found for package name` 으로 실패한다(`docs/frontend/environment-configuration.md`).
 - [ ] [사용자] (조건부) Google Cloud Console 의 "Android key (auto created by Firebase)" 에 Android 앱 제한을 걸 계획이면 4.4 의 지문을 받은 뒤에 한다(`prelaunch-open-items.md` C-15). 지문을 빠뜨리면 FCM 토큰 발급이 실패해 푸시가 조용히 끊긴다.
 
@@ -343,7 +351,7 @@ eas env:create --environment preview --name EXPO_PUBLIC_SUPPORT_EMAIL --value "<
 
 **(1) 푸시용 FCM V1 키** — 빠뜨리면 Android 푸시가 오류 없이 조용히 안 온다(`store-submission-checklist.md` 2.6).
 
-- [ ] [사용자] Firebase 프로젝트 `keepeat-2f3de` 의 서비스 계정 비공개 키(JSON)를 받았다. 위치는 Firebase 콘솔 프로젝트 설정 > 서비스 계정(확인 필요. Expo 문서 "FCM credentials" https://docs.expo.dev/push-notifications/fcm-credentials/ — 이번에 열어 보지 않음).
+- [ ] [사용자] Firebase 프로젝트 `keepeat-c3182` 의 서비스 계정 비공개 키(JSON)를 받았다. 위치는 Firebase 콘솔 프로젝트 설정 > 서비스 계정(확인 필요. Expo 문서 "FCM credentials" https://docs.expo.dev/push-notifications/fcm-credentials/ — 이번에 열어 보지 않음).
 - [ ] [사용자] `Manage your Google Service Account Key for Push Notifications (FCM V1)` → `Set up a Google Service Account Key for Push Notifications (FCM V1)` 로 올렸다.
 - [ ] [사용자] demo 앱 푸시도 쓰려면 프로필을 `demo` 로 골라 `<새 패키지>.demo` 에도 같은 키를 연결했다.
 
@@ -620,6 +628,8 @@ wave 3 수정(`432603c`, `5311657`)은 에뮬레이터에서만 다시 봤고, �
 - [ ] [QA] **L-1**: 비밀번호 변경과 회원 탈퇴 모달에 틀린 현재 비밀번호를 넣으면 '현재 비밀번호가 일치하지 않아요'가 입력칸 아래에 보인다(일회용 계정으로 하고, 탈퇴 모달은 '취소'로 닫는다).
 - [ ] [QA] **L-2**: 가입 인증번호를 틀리게 넣거나 5분 뒤에 넣으면 '다시 확인' 없이 '인증번호 재전송'만 보인다. 비행기 모드에서 6자리를 넣으면 네트워크 안내와 '다시 확인'이 보이고, 네트워크를 켜고 누르면 서버 판정 뒤 사라진다.
 - [ ] [QA] **L-3(토스트 글꼴 상한은 기기 첫 확인)**: 비밀번호 재설정 성공 뒤 로그인 화면 토스트가 '비밀번호를 변경했어요' / '새 비밀번호로 로그인하세요' 두 줄이고, 글꼴 2.0(412dp 급)과 1.8(360dp 급)에서도 둘째 줄이 '…'로 잘리지 않는다.
+- [ ] [QA] **사진 인식 첫 사용 안내(2026-12-11 추가, 기기 첫 확인)**: 새로 설치하고 로그인한 뒤 + 버튼 → "사진 찍기" 또는 갤러리를 누르면 안내 모달이 먼저 뜬다. '취소'면 카메라 권한 요청도 선택기도 뜨지 않고, 다시 누르면 모달이 또 뜬다. '동의하고 계속'이면 원래 누른 경로로 이어지고 다음부터는 모달이 없다. 로그아웃 후 다시 로그인하면 한 번 더 뜬다. 글꼴 2.0·360dp 에서 문구와 두 버튼이 화면 안에 있다.
+- [ ] [QA] **만 18세 확인(2026-12-11 추가)**: 가입 2단계에서 "[필수] 만 18세 이상입니다"를 체크하지 않으면 가입 버튼이 꺼져 있다. 글꼴 2.0·360dp 에서 체크박스 세 줄이 잘리지 않는다. 로그인 화면 고지 문구가 두 줄로 늘어도 'Google로 계속하기' 아래에서 바에 가리지 않는다.
 - [ ] [QA] **B2**: 신고 시트에서 키보드를 연 채로 '자세한 내용 (선택)' 줄 오른쪽의 글자 수 카운터가 보이고 500/500 에서 멈춘다. 보내지 않고 '취소'.
 - [ ] [QA] **`5311657`**: App bundle explorer 또는 `bundletool dump manifest --bundle=<파일>.aab` 로 본 첫 EAS AAB 의 manifest 에 `androidx.compose.ui.tooling.PreviewActivity` 가 없고, `com.canhub.cropper.CropImageActivity` 는 `exported="false"` 다. 갤러리·카메라 → 앱 자르기 화면 → 인식 흐름은 그대로다.
 - [ ] [QA] **실기기 edge-to-edge**: Android 15·16 실기기에서 제스처 내비게이션과 3버튼 내비게이션 각각으로 냉장고 홈·추가 메뉴 시트·필터 시트·레시피 상세·요리 모드·마이·알림함·토스트를 보고, 탭 바·하단 버튼·시트·헤더가 상태 표시줄·내비게이션 바와 겹치지 않는다. 뒤로 제스처가 시트·모달부터 닫는다.

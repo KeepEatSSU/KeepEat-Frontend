@@ -51,8 +51,8 @@
 
 ## 앱 Variant와 API 환경
 
-production 앱은 기존 식별자(`KeepEat`, `keepeat`, `com.anonymous.keepeatfront`,
-`com.anonymous.keepeat_front`)를 유지합니다. development/demo 빌드는 demo
+production 앱의 식별자는 이름 `KeepEat`, scheme `keepeat`, Android package `com.kp.app`입니다.
+iOS bundle identifier(`com.anonymous.keepeatfront`)는 iOS 출시 때 정합니다. development/demo 빌드는 demo
 variant로 생성되며 이름과 scheme, iOS/Android 식별자에 `Demo` 또는 `.demo`가
 붙습니다. 두 variant는 서로 다른 앱 샌드박스를 사용하므로 SecureStore 데이터도
 분리됩니다.
@@ -106,7 +106,7 @@ OTA update(`update:demo` / `update:prod`)는 GitHub Actions(`.github/workflows/o
 `docs/frontend/environment-configuration.md`를 확인합니다.
 
 Android demo 빌드가 푸시 토큰을 발급하려면 `google-services.json`에
-`.demo` package(`com.anonymous.keepeat_front.demo`) client 항목이 있어야 합니다.
+`.demo` package(`com.kp.app.demo`) client 항목이 있어야 합니다.
 Firebase 콘솔에서 같은 프로젝트에 demo package용 Android 앱을 추가한 뒤 재발급한
 `google-services.json`(두 client 포함)을 레포 루트에 두면 demo/production이 같은
 파일을 공유합니다. EAS `preview` Environment에 파일 변수 `GOOGLE_SERVICES_JSON`을
