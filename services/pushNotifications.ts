@@ -109,9 +109,14 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
     if (Platform.OS === "android") {
       // 채널 id는 서버 푸시 payload와 묶여 있을 수 있어 유지하고, 시스템 알림
       // 설정에 노출되는 표시 이름만 한국어로 둔다.
+      // importance 는 HIGH(헤드업 배너) — 소비기한 알림이 이 채널로 오든 아래
+      // fallback 채널로 오든 같은 방식으로 보이게 한다(런북 1.9 C-16, 2026-12-11
+      // 결정). Android 는 한 번 만든 채널의 importance 를 앱이 올릴 수 없어서
+      // (낮추기만 가능) 모든 설치가 새 설치인 Play 1.0 전에 정해 둔다. 이전
+      // demo 빌드로 DEFAULT 채널이 이미 생긴 기기는 재설치 전까지 DEFAULT 다.
       await Notifications.setNotificationChannelAsync("default", {
         name: "기본 알림",
-        importance: Notifications.AndroidImportance.DEFAULT,
+        importance: Notifications.AndroidImportance.HIGH,
       });
       // 서버 payload 에 channelId 가 없으면(BE-PUSH-5 미확인) expo-notifications
       // 는 'default' 를 찾지 않고 자체 fallback 채널을 쓴다 — id 고정, 이름은
@@ -119,7 +124,7 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
       // (BaseNotificationBuilder.kt). 이 채널은 "있으면 그대로 쓰고 없을 때만
       // 만들기" 라서 같은 id 를 먼저 만들어 두면 설정 화면에 한국어 이름으로
       // 보이고, 이미 영문으로 생긴 기기도 이름만 갱신된다. importance 는
-      // 라이브러리와 같은 HIGH 로 두어 표시 방식은 바꾸지 않는다.
+      // 라이브러리와 같은 HIGH 로 두어 표시 방식은 바꾸지 않는다('default' 와 같음).
       await Notifications.setNotificationChannelAsync(
         EXPO_FALLBACK_CHANNEL_ID,
         {
