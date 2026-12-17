@@ -2,7 +2,7 @@
 # PATCH /api/users/me/notification-setting 은 명시적 값을 보내는 멱등 API라서
 # 두 번 토글하면 서버 상태가 원래대로 돌아온다.
 # 초기 상태(켜짐/꺼짐)는 서버 값이라 알 수 없으므로 checked 상태로 분기한다.
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml

@@ -1,5 +1,5 @@
 # 01 — 이메일 로그인: 앱 데이터 클리어 → 로그인 → 홈 도달 확인
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp:
     clearState: true

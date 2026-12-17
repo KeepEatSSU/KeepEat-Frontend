@@ -13,7 +13,7 @@
 #                        라우팅일 뿐 서버 호출 없음). 가입하기는 누르지 않는다.
 #   signup-validation  — 2단계 조건 미달 비밀번호 → 체크리스트 미충족 +
 #                        확인 불일치 빨간 에러 (제출 안 함)
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp:
     clearState: true

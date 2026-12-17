@@ -1,7 +1,7 @@
 # 카탈로그 03 — 레시피 탭 / 내 레시피 목록 / 레시피 상세 캡처 (조회만).
 # 전제: 테스트 계정의 내 레시피에 레시피가 1개 이상 있다 (README 참고).
 # 카드의 좋아요/싫어요는 tap 하지 않는다 (반응 토글 = 서버 상태 변형).
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml

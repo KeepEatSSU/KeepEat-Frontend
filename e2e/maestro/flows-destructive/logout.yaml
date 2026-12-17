@@ -4,7 +4,7 @@
 # 서버에서 무효화되어, 이후의 비파괴 flow 들이 로그인부터 다시 시작해야 한다.
 # 반드시 수동으로만 실행할 것:
 #   maestro test e2e/maestro/flows-destructive/logout.yaml -e TEST_EMAIL=... -e TEST_PASSWORD=...
-appId: com.anonymous.keepeat_front.demo
+appId: com.kp.app.demo
 ---
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml

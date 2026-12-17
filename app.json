@@ -59,7 +59,7 @@
         "me.everything.badger.permission.BADGE_COUNT_READ",
         "me.everything.badger.permission.BADGE_COUNT_WRITE"
       ],
-      "package": "com.anonymous.keepeat_front",
+      "package": "com.kp.app",
       "googleServicesFile": "./google-services.json"
     },
     "web": {

@@ -262,7 +262,7 @@ node scripts/set-app-identifier.mjs --android <새 패키지>      # 기본이 d
 
 ### 3.2 Firebase — [사용자]
 
-- [ ] [사용자] Firebase 콘솔의 기존 프로젝트 **`keepeat-2f3de`**(`google-services.json` 의 `project_id`)에 Android 앱 두 개를 추가했다: `<새 패키지>` 와 `<새 패키지>.demo`. SHA-1 입력은 FCM 에 필요 없어 비워도 된다(`store-submission-checklist.md` 2.2, Firebase 는 지문 없이 FCM 동작 — 4.4).
+- [ ] [사용자] Firebase 콘솔의 프로젝트 **`keepeat-c3182`**(2026-12-17 새로 만든 프로젝트. 이전 `keepeat-2f3de` 는 옛 식별자용)에 Android 앱 두 개를 추가했다: `<새 패키지>` 와 `<새 패키지>.demo`. SHA-1 입력은 FCM 에 필요 없어 비워도 된다(`store-submission-checklist.md` 2.2, Firebase 는 지문 없이 FCM 동작 — 4.4).
 - [ ] [사용자] 두 client 가 모두 들어 있는 `google-services.json` 을 다시 내려받아 [개발]에게 전달했고, 저장소 루트 파일을 교체했다. client 가 없으면 빌드가 `No matching client found for package name` 으로 실패한다(`docs/frontend/environment-configuration.md`).
 - [ ] [사용자] (조건부) Google Cloud Console 의 "Android key (auto created by Firebase)" 에 Android 앱 제한을 걸 계획이면 4.4 의 지문을 받은 뒤에 한다(`prelaunch-open-items.md` C-15). 지문을 빠뜨리면 FCM 토큰 발급이 실패해 푸시가 조용히 끊긴다.
 
@@ -351,7 +351,7 @@ eas env:create --environment preview --name EXPO_PUBLIC_SUPPORT_EMAIL --value "<
 
 **(1) 푸시용 FCM V1 키** — 빠뜨리면 Android 푸시가 오류 없이 조용히 안 온다(`store-submission-checklist.md` 2.6).
 
-- [ ] [사용자] Firebase 프로젝트 `keepeat-2f3de` 의 서비스 계정 비공개 키(JSON)를 받았다. 위치는 Firebase 콘솔 프로젝트 설정 > 서비스 계정(확인 필요. Expo 문서 "FCM credentials" https://docs.expo.dev/push-notifications/fcm-credentials/ — 이번에 열어 보지 않음).
+- [ ] [사용자] Firebase 프로젝트 `keepeat-c3182` 의 서비스 계정 비공개 키(JSON)를 받았다. 위치는 Firebase 콘솔 프로젝트 설정 > 서비스 계정(확인 필요. Expo 문서 "FCM credentials" https://docs.expo.dev/push-notifications/fcm-credentials/ — 이번에 열어 보지 않음).
 - [ ] [사용자] `Manage your Google Service Account Key for Push Notifications (FCM V1)` → `Set up a Google Service Account Key for Push Notifications (FCM V1)` 로 올렸다.
 - [ ] [사용자] demo 앱 푸시도 쓰려면 프로필을 `demo` 로 골라 `<새 패키지>.demo` 에도 같은 키를 연결했다.
 
