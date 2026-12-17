@@ -6,7 +6,7 @@
     "alt": "KeepEat 냉장고 홈 화면. 식재료 카드마다 실온·냉장·냉동 보관 방법과 남은 소비기한(D-day)이 보이고, 기한이 가까운 재료가 앞에 놓여요.",
     "screen": "냉장고 홈",
     "route": "app/(tabs)/index.tsx",
-    "capture": "식재료 15개(실온·냉장·냉동 혼합). 지난 재료 1(대파 D+1), 임박 3(D-1~D-3, 빨강), 주의 1(토마토 D-5, 주황), 나머지 초록. 알림 벨 배지 1.",
+    "capture": "2026-12-17 재촬영(탭 이름 \"탐색\" 반영). 식재료 8개(실온·냉장·냉동 혼합). 임박 2(두부 D-1, 우유 D-3, 빨강), 주의 1(토마토 D-4, 주황), 나머지 초록. 알림 벨 배지 없음.",
     "evidence": "보관 칩·D-day 배지: app/(tabs)/index.tsx (STORAGE_CHIP_STYLE, getDDayInfo), 배지 색 구간: utils/dateUtils.ts formatDDay(0~3일 urgent, 4~7일 caution), 남은 기한 짧은 순 정렬: docs/product/ingredient.md '화면 동작'"
   },
   {

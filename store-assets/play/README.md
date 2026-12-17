@@ -14,7 +14,7 @@ Play Console **기본 스토어 등록정보**에 올리는 그래픽(앱 아이
 | 파일 | 용도 | 상태 |
 | --- | --- | --- |
 | `icon-512.png` | 앱 아이콘(스토어용 고해상도) | 완료. 규격 검사 통과 |
-| `feature-graphic-1024x500.png` | 그래픽 이미지(Feature graphic). 게시에 필수 | 완료. 태그라인 최종 승인 필요 |
+| `feature-graphic-1024x500.png` | 그래픽 이미지(Feature graphic). 게시에 필수 | 완료(2026-12-17 교체). 규격 검사 통과 |
 | `captions.json` | 최종 스크린샷 8장의 캡션·대체 텍스트(`alt`)·촬영 상태 메모(`capture`)·근거(`evidence`) | 완료. 제목·부제는 `docs/store/play-store-listing.md` 7.1 과 같다 |
 | `captions.template.json` | 처음 만든 캡션 초안과 촬영 준비 메모(`prepare`) | 초안. 1번 부제가 7.1 최종안과 다르다. 합성에는 `captions.json` 을 쓴다 |
 | `screenshots/01-home.png` ~ `08-recipe-explore.png` | 합성한 최종 휴대전화 스크린샷 8장(1080x1920 24-bit PNG) | 완료. `--check` 8/8 통과(2026-10-24). 촬영 기록은 3.7절 |
@@ -22,7 +22,8 @@ Play Console **기본 스토어 등록정보**에 올리는 그래픽(앱 아이
 
 생성 도구(저장소 루트에서 실행, Python 3 + Pillow 만 사용):
 
-- `scripts/store-assets/make-play-graphics.py` — 앱 아이콘과 그래픽 이미지 생성
+- `scripts/store-assets/make-play-graphics.py` — 앱 아이콘 생성
+- `scripts/store-assets/render-feature-graphic.mjs` — `feature-graphic.html` 을 그래픽 이미지로 렌더링(Node + Chrome + Pillow)
 - `scripts/store-assets/compose-screenshots.py` — 스크린샷 합성, `--check` 로 Play 규격 검사
 
 ## 1. 앱 아이콘 — `icon-512.png`
@@ -39,7 +40,7 @@ Play Console **기본 스토어 등록정보**에 올리는 그래픽(앱 아이
 **다시 만들기**: `icon.png` 가 바뀌었을 때만.
 
 ```sh
-python3 scripts/store-assets/make-play-graphics.py --only icon
+python3 scripts/store-assets/make-play-graphics.py
 python3 scripts/store-assets/compose-screenshots.py --check --kind icon store-assets/play/icon-512.png
 ```
 
@@ -53,29 +54,22 @@ python3 scripts/store-assets/compose-screenshots.py --check --kind icon store-as
 - 미리보기 동영상을 등록하면 이 그래픽이 동영상 표지가 되고, 자동 재생되지 않을 때 재생 버튼이 그래픽 위에 겹친다. 버튼 위치는 도움말에 없다(가운데로 알려져 있으나 확인 필요). 1.0 은 동영상 계획이 없으므로 현재는 무관하다.
 - 대체 텍스트(140자 이하)를 넣을 것을 권장한다.
 
-**구성**
+**구성** (2026-12-17 교체)
 
-- 배경: 숲색 세로 그라데이션 `#1F5B38 → #133C24`(브랜드 `#1A4D2E` 계열) + 가운데 은은한 빛. 순백·검정 배경이 아니다.
-- 가운데: 흰색 `KeepEat` 글자 워드마크(`assets/images/keepeat-wordmark-white.png` 에서 **잎 심볼을 뺀 글자 부분**, 폭 352px). 잎은 앱 아이콘과 같은 모양이라 위 "아이콘과 비슷한 브랜딩" 안내에 따라 뺐다. 잎까지 넣으려면 `--wordmark full`.
-- 태그라인 한 줄(38px, 나눔고딕 Bold): **"냉장고 속 재료, 소비기한 안에 맛있게"**. 근거: 냉장고 식재료·소비기한 관리(`docs/product/ingredient.md`), 보유 재료 기반 레시피 추천(`docs/flows/recipe-recommendation.md`, 앱 안내 모달 `app/(tabs)/recipe.tsx` "AI 레시피 추천이란?"). 순위·가격·효과 수치·행동 유도 표현이 없다.
-- 핵심 요소 위치: 워드마크 x 336–688 · y 163–249, 태그라인 x 219–805 · y 279–329. 가로 가운데 57%, 세로 가운데 33% 안에 있다.
-- 좌우 장식: 앱 냉장고 카드와 같은 식재료 그림(`assets/ingredient-icons/<마스터 id>.webp` — 224 토마토, 190 당근, 292 아보카도, 228 브로콜리, 72 연어, 231 표고버섯)을 흰 원 타일에 넣었다. 장식이라 가장자리에서 잘려도 된다. 가짜 D-day 배지·평점·순위 같은 UI 흉내는 넣지 않았다.
-- 결과: 1024x500 RGB PNG(알파 없음), 약 167KB.
+- 원본은 `scripts/store-assets/feature-graphic.html`, 렌더링은 `render-feature-graphic.mjs`(Chrome 헤드리스 2배 촬영 후 축소).
+- 배경: 앱 Primary `#006D37` 단색.
+- 왼쪽: 잎을 포함한 흰색 워드마크(폭 250px)와 문구 두 줄 **"식재료 소비기한 관리 / AI 레시피 추천"**(44px, 나눔고딕 ExtraBold).
+- 오른쪽: 냉장고 탭 카드를 본뜬 카드 격자(보관 칩·D-day 배지·`assets/ingredient-icons/` 그림). 배지 색 구간은 `utils/dateUtils.ts` 와 같다(3일 이하 빨강, 7일 이하 주황). 장식이라 가장자리에서 잘려도 된다.
+- 위 안내와 맞춰 볼 점: 초점이 가운데가 아니라 왼쪽이고, 잎이 앱 아이콘과 같은 모양이다. **콘솔 미리보기로 확인 필요.**
 
-**대체 텍스트 초안**(68자): `KeepEat 로고와 "냉장고 속 재료, 소비기한 안에 맛있게" 문구, 둘레에 토마토·당근·브로콜리·연어 같은 식재료 그림`
+**대체 텍스트 초안**: `KeepEat 로고와 "식재료 소비기한 관리, AI 레시피 추천" 문구, 옆에 보관 방법과 남은 기한이 적힌 식재료 카드`
 
 **다시 만들기**
 
 ```sh
-python3 scripts/store-assets/make-play-graphics.py --only feature
-#   --tagline "..."      태그라인 변경(한 줄을 넘으면 오류)
-#   --wordmark full      잎 심볼 포함 워드마크
-#   --no-tiles           식재료 장식 없이(글자만)
-#   --font-tagline 경로[:index]
+node scripts/store-assets/render-feature-graphic.mjs
 python3 scripts/store-assets/compose-screenshots.py --check --kind feature store-assets/play/feature-graphic-1024x500.png
 ```
-
-같은 입력과 서체면 결과가 바이트 단위로 같다(두 번 생성해 md5 비교, 2026-10-24).
 
 ## 3. 휴대전화 스크린샷
 
@@ -176,6 +170,12 @@ python3 scripts/store-assets/compose-screenshots.py --check --kind feature store
 
 ### 3.7 최종본 촬영 기록(2026-10-24)
 
+**01 재촬영(2026-12-17)**: 하단 탭 이름이 "레시피"에서 "탐색"으로 바뀌어 `01-home.png` 만 다시 찍었다. 탭 이름이 보이는 장은 01 뿐이다.
+
+- 앱·서버: demo 앱 `1.0.0 · 빌드 60566cf`, hosted demo 서버. 식재료 8개를 수동 등록해 찍었다.
+- 기기: Android 에뮬레이터 1080x2424. 다른 장과 화면 크기를 맞추려고 `wm size 1080x2400` 과 3버튼 내비게이션으로 바꿔 찍고 되돌렸다.
+- 아래 표의 `01-home.png` 행은 이전 촬영본의 기록이다.
+
 **환경**
 
 - 앱: demo release APK(로컬 QA rig 빌드 `keepeat-demo-wave2-20261024-1622.apk`, HEAD `be02139` + 미커밋 wave-2 변경, API `http://10.0.2.2:8082`). release 빌드라 개발 메뉴·성능 오버레이가 없고, 화면 안에 "Demo" 표시도 없다.
@@ -217,25 +217,23 @@ python3 scripts/store-assets/compose-screenshots.py --check store-assets/play/sc
 
 ## 4. 서체와 라이선스
 
-앱 번들에는 서체 파일이 없다(`assets/fonts` 없음, `docs/frontend/design-system.md` "TODO"). 그래서 두 스크립트는 macOS 서체를 다음 순서로 찾는다.
+앱 번들에는 서체 파일이 없다(`assets/fonts` 없음, `docs/frontend/design-system.md` "TODO"). 그래서 스크린샷 합성기와 그래픽 이미지는 macOS 서체를 다음 순서로 찾는다.
 
-1. **나눔고딕**(SIL Open Font License 1.1 — 서체로 만든 이미지의 상업적 사용에 제한이 없다). macOS 가 서체 에셋으로 내려받아 둔 경로(`/System/Library/AssetsV2/com_apple_MobileAsset_Font*/…/NanumGothic.ttc`)에서 찾는다. 제목 ExtraBold, 부제 Regular, 그래픽 이미지 태그라인 Bold. 2026-10-24 결과물은 이 서체로 만들었다.
+1. **나눔고딕**(SIL Open Font License 1.1 — 서체로 만든 이미지의 상업적 사용에 제한이 없다). macOS 가 서체 에셋으로 내려받아 둔 경로(`/System/Library/AssetsV2/com_apple_MobileAsset_Font*/…/NanumGothic.ttc`)에서 찾는다. 제목 ExtraBold, 부제 Regular, 그래픽 이미지 문구 ExtraBold. 결과물은 이 서체로 만들었다.
 2. **Apple SD Gothic Neo**(macOS 기본 탑재). 나눔고딕이 없는 맥에서 대신 쓰인다. macOS 서체로 만든 이미지를 스토어 홍보물에 쓰는 것의 라이선스 범위는 **확인 필요**라 2순위로 뒀다.
 
 서체가 바뀌면 글자 폭이 달라져 결과가 달라진다. 스크립트는 실행할 때 쓴 서체 경로를 출력한다. 다른 서체(예: Pretendard, Noto Sans KR — 둘 다 OFL)를 쓰려면 파일을 받아 경로로 지정한다.
 
 ```sh
 python3 scripts/store-assets/compose-screenshots.py … --font-title /path/Pretendard-ExtraBold.otf --font-body /path/Pretendard-Regular.otf
-python3 scripts/store-assets/make-play-graphics.py --font-tagline /path/Pretendard-Bold.otf
 ```
 
 ## 5. 확인 필요 / 남은 일
 
 - [x] **최종 스크린샷 8장** — 2026-10-24 새로 찍어 합성했다(3.7절). e2e 캡처는 쓰지 않았다.
-- [ ] 스크린샷 8장 최종 승인. 특히 03 의 가상 영수증(매장명 "키프마트"), 05 알림함에 보이는 서버 알림 제목의 이모지(⏳·🍳 — 앱 화면 안이라 정책상 문제는 없다고 판단, `docs/store/play-store-listing.md` 7.2), 01 의 지난 재료 배지 1개(대파 D+1)를 그대로 둘지.
+- [ ] 스크린샷 8장 최종 승인. 특히 03 의 가상 영수증(매장명 "키프마트"), 05 알림함에 보이는 서버 알림 제목의 이모지(⏳·🍳 — 앱 화면 안이라 정책상 문제는 없다고 판단, `docs/store/play-store-listing.md` 7.2)를 그대로 둘지.
 - [ ] `captions.template.json` 을 `captions.json` 과 맞추거나 지울지(1번 부제가 다르다).
-- [ ] 그래픽 이미지 태그라인 "냉장고 속 재료, 소비기한 안에 맛있게" 승인(바꾸면 `--tagline` 으로 다시 생성).
-- [ ] 장식에 쓴 식재료 그림(`assets/ingredient-icons/`)을 스토어 홍보물에 써도 되는지 — 앱에 이미 번들되는 에셋(커밋 `8337c0d`, `217fef1`)이지만 제작 경위·사용 조건 확인 필요. 쓸 수 없으면 `--no-tiles`.
+- [ ] 장식에 쓴 식재료 그림(`assets/ingredient-icons/`)을 스토어 홍보물에 써도 되는지 — 앱에 이미 번들되는 에셋(커밋 `8337c0d`, `217fef1`)이지만 제작 경위·사용 조건 확인 필요. 쓸 수 없으면 `feature-graphic.html` 의 카드 격자를 뺀다.
 - [ ] 그래픽 이미지 잘림 구역과 아이콘 마스크를 Play Console 미리보기로 확인.
 - [ ] Apple SD Gothic Neo 로 만든 이미지를 쓰게 되는 경우 라이선스 확인(기본 나눔고딕이면 해당 없음).
 - 이 폴더는 앱 빌드에 필요 없다. EAS 업로드에서 빼려면 `.easignore` (2)절에 `/store-assets/` 를 추가한다(이 문서 작성 범위 밖 — 제안).
