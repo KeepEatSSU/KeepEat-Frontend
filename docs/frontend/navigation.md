@@ -57,6 +57,7 @@ auth route로 확인된 segment:
 | `/cooking-ready` | `app/cooking-ready.tsx` | `id: string`, `servings?: string` | 레시피 상세 |
 | `/cooking-step` | `app/cooking-step.tsx` | `id: string` | 조리 준비 |
 | `/cooking-complete` | `app/cooking-complete.tsx` | `id: string` | 상세 shortcut 또는 마지막 조리 단계 |
+| `/debug` | `app/debug.tsx` | 없음 | 마이페이지 `앱 버전` 행 7회 연속 탭. local·demo 전용. prod 또는 환경 판별 불가 시 화면 미표시, 이전 화면(없으면 `/(tabs)`)으로 복귀(`docs/frontend/debug-menu.md`) |
 
 ## 알림 라우팅
 
@@ -77,6 +78,7 @@ ID가 없는 구형 Push는 route만 수행한다.
 - `recipe-swipe`는 card presentation이며 gesture가 꺼져 있다.
 - `signup-profile`은 `app/_layout.tsx` 정적 옵션에서 `gestureEnabled: false`다(iOS 스와이프백이 이탈 확인 모달을 건너뛰지 않게). 화면 내부의 `navigation.setOptions`도 같은 값을 다시 설정하지만 중복일 뿐 무해하다.
 - `find-password`는 화면 내부 `navigation.setOptions`로 1단계(이메일)에서만 스와이프백을 허용하고 2·3단계에서는 끈다. 정적으로 끄면 1단계의 login ↔ find-password 기본 제스처까지 사라지므로 `_layout`에서는 설정하지 않는다.
+- `debug`는 slide_from_right이며 local·demo 번들에서만 화면 본체(`debug/`)가 포함된다.
 - `recipe-swipe` 완료/나가기/재시도는 `router.replace("/(tabs)/recipe")`를 사용한다.
 - `cooking-step` 마지막 단계는 `router.dismissAll()` 후 `/cooking-complete`로 push한다.
 - `add-confirm` 성공 시 navigation stack을 `(tabs)`로 reset한다.
