@@ -33,6 +33,7 @@ import {
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -99,7 +100,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         testID="root-error-boundary.retry-button"
         style={({ pressed }) => [
           styles.boundaryButton,
-          pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+          pressed && Press.filled,
         ]}
       >
         <Text style={styles.boundaryButtonText}>다시 시도</Text>
@@ -398,8 +399,8 @@ const styles = StyleSheet.create({
 
   boundaryScreen: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
-    paddingHorizontal: Spacing.xl,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.lg,
   },
   boundaryCenter: {
     flex: 1,
@@ -408,7 +409,7 @@ const styles = StyleSheet.create({
   },
   boundaryTitle: {
     fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
     letterSpacing: LetterSpacing.tight,
@@ -439,7 +440,7 @@ const styles = StyleSheet.create({
   },
   boundaryButtonText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
 });

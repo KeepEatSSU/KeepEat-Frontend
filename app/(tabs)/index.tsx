@@ -18,9 +18,10 @@ import {
   Colors,
   FontSize,
   FontWeight,
+  Glass,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
   TabBar,
 } from "@/constants/theme";
@@ -69,7 +70,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const ACTION_BAR_SPACE = 72;
 
 const GRID_GAP = Spacing.sm;
-const GRID_PADDING = Spacing.xl;
+const GRID_PADDING = Spacing.lg;
 // 카드 폭은 화면에서 useWindowDimensions 로 계산해 내려준다 — 모듈 스코프
 // Dimensions 는 부팅 시 폭에 고정돼 Android 16 대화면(폴더블/태블릿, 세로 고정
 // 무시)·멀티윈도우에서 회전 뒤에도 옛 폭으로 그렸다.
@@ -106,9 +107,9 @@ const STORAGE_CHIP_STYLE: Record<
   StorageType,
   { label: string; bg: string; text: string }
 > = {
-  fridge: { label: "냉장", bg: "#E8F5E9", text: "#166534" },
-  frozen: { label: "냉동", bg: "#E0F2FE", text: "#0369A1" },
-  room: { label: "실온", bg: "#F5F5F4", text: "#44403C" },
+  fridge: { label: "냉장", bg: "#E4F6EA", text: "#166534" },
+  frozen: { label: "냉동", bg: "#E1F0FB", text: "#0369A1" },
+  room: { label: "실온", bg: "#EFEFF4", text: "#48484A" },
 };
 
 function IngredientGridCard({
@@ -171,7 +172,7 @@ function IngredientGridCard({
         gridStyles.card,
         { width: cardWidth },
         selectMode && isSelected && gridStyles.cardSelected,
-        pressed && { opacity: 0.95, transform: [{ scale: 0.97 }] },
+        pressed && Press.filled,
       ]}
     >
       <View style={gridStyles.cardTop}>
@@ -237,13 +238,12 @@ const gridStyles = StyleSheet.create({
   // `width` 는 화면이 useWindowDimensions 로 계산해 인라인으로 넣는다(getCardWidth).
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     padding: Spacing.md,
     // `stretch` so children fill the card width — lets textAlign:"center"
     // actually center within the full row instead of around the text's
     // intrinsic box. cardTop already overrode this; explicit is cleaner.
     alignItems: "stretch",
-    ...Shadows.floatingCard,
   },
   cardTop: {
     flexDirection: "row",
@@ -262,11 +262,11 @@ const gridStyles = StyleSheet.create({
   storageChip: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
   },
   storageChipText: {
     fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   badge: {
@@ -276,12 +276,12 @@ const gridStyles = StyleSheet.create({
   },
   badgeText: {
     fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: "#FFFFFF",
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onPrimary,
   },
   heroName: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.extraBold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     textAlign: "center",
@@ -289,8 +289,8 @@ const gridStyles = StyleSheet.create({
   },
   nickname: {
     fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSecondaryContainer,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     textAlign: "center",
     lineHeight: 14,
   },
@@ -779,10 +779,10 @@ export default function FridgeScreen() {
             hitSlop={8}
             style={({ pressed }) => [
               styles.headerIconBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
-            <Ionicons name="search" size={22} color={Colors.onSurface} />
+            <Ionicons name="search" size={24} color={Colors.onSurface} />
           </Pressable>
         </View>
       </View>
@@ -811,7 +811,7 @@ export default function FridgeScreen() {
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.searchCloseBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Ionicons
@@ -895,7 +895,7 @@ export default function FridgeScreen() {
                         hitSlop={8}
                         style={({ pressed }) => [
                           styles.emptyResetBtn,
-                          pressed && { opacity: 0.6 },
+                          pressed && Press.plain,
                         ]}
                       >
                         <Text style={styles.emptyResetText}>전체 보기</Text>
@@ -952,7 +952,7 @@ export default function FridgeScreen() {
               style={({ pressed }) => [
                 styles.actionBtn,
                 selectedIds.size === 0 && styles.actionBtnDisabled,
-                pressed && selectedIds.size > 0 && { opacity: 0.85 },
+                pressed && selectedIds.size > 0 && Press.filled,
               ]}
             >
               {isDeleting ? (
@@ -1028,7 +1028,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.sm,
   },
@@ -1042,8 +1042,8 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   headerIconBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -1058,7 +1058,7 @@ const styles = StyleSheet.create({
   // 탭 바 점유 높이만 준다. 배경은 ErrorScreen과 맞춘다.
   errorWrap: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surface,
     paddingBottom: TabBar.occupiedHeight,
   },
 
@@ -1074,18 +1074,21 @@ const styles = StyleSheet.create({
   // Bottom action bar (select mode)
   actionBarWrap: {
     position: "absolute",
-    left: Spacing.xl,
-    right: Spacing.xl,
+    left: TabBar.sideMargin,
+    right: TabBar.sideMargin,
   },
   actionBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    minHeight: 56,
+    borderRadius: Radius.full,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    ...Glass.capsule,
+    // 아래 카드의 글자가 비치지 않도록 불투명으로 둔다.
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    ...Shadows.floatingCard,
   },
   actionCount: {
     fontSize: FontSize.bodyMd,
@@ -1099,6 +1102,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
     backgroundColor: Colors.primary,
+    minHeight: 40,
   },
   actionBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
@@ -1115,7 +1119,7 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   actionBtnTextDisabled: {
@@ -1130,8 +1134,8 @@ const styles = StyleSheet.create({
     gap: Spacing.base,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   emptySubText: {
@@ -1162,7 +1166,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 

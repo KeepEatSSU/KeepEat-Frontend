@@ -58,8 +58,11 @@ import {
 } from "@/context/TabBarVisibilityContext";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
+  LetterSpacing,
+  Press,
   Radius,
   Spacing,
   TabBar,
@@ -485,10 +488,15 @@ export default function ExploreScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Header row: search bar takes the logo's old spot (flex:1) so the
-          search is the primary entry point. AppHeaderRight (bell + profile)
-          stays pinned on the right. */}
       <View style={styles.header}>
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          탐색
+        </Text>
+        <AppHeaderRight />
+      </View>
+
+      {/* 검색 + 필터. 정렬은 없다 — 서버가 항상 최신순으로 준다. */}
+      <View style={styles.searchRow}>
         <View style={styles.headerSearch}>
           <Ionicons
             name="search"
@@ -521,13 +529,6 @@ export default function ExploreScreen() {
             </Pressable>
           )}
         </View>
-        <AppHeaderRight />
-      </View>
-
-      {/* Filter-only controls row. Sort was removed — server always returns
-          latest first. Button flips to primary tint when any filter is
-          active and shows the active count inline. */}
-      <View style={styles.controlsRow}>
         <Pressable
           onPress={() => setFilterSheetVisible(true)}
           accessibilityRole="button"
@@ -537,7 +538,7 @@ export default function ExploreScreen() {
           style={({ pressed }) => [
             styles.filterBtn,
             hasActiveFilters && styles.filterBtnActive,
-            pressed && { opacity: 0.85 },
+            pressed && Press.filled,
           ]}
         >
           <Ionicons
@@ -612,7 +613,7 @@ export default function ExploreScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
@@ -631,7 +632,7 @@ export default function ExploreScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>더 찾아보기</Text>
@@ -658,7 +659,7 @@ export default function ExploreScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
@@ -689,7 +690,7 @@ export default function ExploreScreen() {
                     accessibilityRole="button"
                     style={({ pressed }) => [
                       styles.retryBtn,
-                      pressed && { opacity: 0.6 },
+                      pressed && Press.plain,
                     ]}
                   >
                     <Text style={styles.retryText}>더 찾아보기</Text>
@@ -740,48 +741,53 @@ const styles = StyleSheet.create({
   // the tab bar height is reserved here. Background matches ErrorScreen's.
   errorWrap: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surface,
     paddingBottom: TabBar.occupiedHeight,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.base,
+    minHeight: 56,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.md,
+    paddingTop: Spacing.sm,
+  },
+  headerTitle: {
+    flex: 1,
+    fontSize: FontSize.headlineMd,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+    letterSpacing: LetterSpacing.tight,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
   },
-  // Header-embedded search bar — takes the logo's old flex:1 slot so the
-  // bell/profile cluster stays pinned right. Same visual token (pill +
-  // surfaceContainerLow) as the picker's search.
   headerSearch: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.full,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.searchHeight,
   },
   searchInput: {
     flex: 1,
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
   },
 
-  // Filter button row. Right-aligned so the affordance sits where the user
-  // expects a "tune the list" control.
-  controlsRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.md,
-  },
   filterBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -789,7 +795,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
+    minHeight: Control.searchHeight,
   },
   filterBtnActive: {
     backgroundColor: Colors.primary,
@@ -809,8 +816,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   listContent: {
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.base,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.md,
   },
   footerLoader: {
     paddingVertical: Spacing.xl,
@@ -835,8 +842,8 @@ const styles = StyleSheet.create({
     paddingTop: 80,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
   },
