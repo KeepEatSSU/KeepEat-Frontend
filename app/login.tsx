@@ -2,11 +2,12 @@ import { AppHeaderLogo } from "@/components/AppHeaderLogo";
 import { LEGAL_URLS } from "@/constants/config";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -330,7 +331,7 @@ export default function LoginScreen() {
                 styles.primaryBtn,
                 !canSubmit && styles.primaryBtnDisabled,
                 canSubmit &&
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                  pressed && Press.filled,
               ]}
             >
               {submitting ? (
@@ -405,7 +406,7 @@ export default function LoginScreen() {
                   buttonStyle={
                     AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
                   }
-                  cornerRadius={Radius.xl}
+                  cornerRadius={Radius.full}
                   style={[styles.appleBtn, { height: appleBtnHeight }]}
                   onPress={handleAppleLogin}
                   testID="login.apple-button"
@@ -427,7 +428,7 @@ export default function LoginScreen() {
                 styles.googleBtn,
                 googleBlocked && styles.googleBtnDisabled,
                 !googleBlocked &&
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                  pressed && Press.filled,
               ]}
             >
               {googleSubmitting ? (
@@ -506,7 +507,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 40,
   },
 
@@ -520,43 +521,39 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.base,
   },
   heroTitle: {
-    fontSize: 23,
+    fontSize: FontSize.headlineSm + 2,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
     lineHeight: 32,
+    letterSpacing: LetterSpacing.tight,
   },
 
-  // Form card
+  // Form
   formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
     gap: Spacing.lg,
-    ...Shadows.ambient,
   },
   inputWrap: {
     gap: Spacing.sm,
   },
   inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.fieldHeight,
   },
   input: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
@@ -570,26 +567,26 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
   },
 
   // Primary button
   primaryBtn: {
+    minHeight: Control.buttonHeight,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
     alignItems: "center",
-    ...Shadows.fab,
+    justifyContent: "center",
   },
   primaryBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   primaryBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   primaryBtnTextDisabled: {
@@ -608,8 +605,8 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   linkText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   linkDivider: {
@@ -630,12 +627,12 @@ const styles = StyleSheet.create({
   },
   dividerLine: {
     flex: 1,
-    height: 1,
-    backgroundColor: Colors.surfaceContainerHigh,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.outlineVariant,
   },
   dividerText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -661,9 +658,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base,
-    ...Shadows.ambient,
+    borderRadius: Radius.full,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.buttonHeight,
   },
   googleBtnDisabled: {
     opacity: 0.6,
@@ -682,7 +679,7 @@ const styles = StyleSheet.create({
   },
   legalNoticeText: {
     fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
     lineHeight: 18,

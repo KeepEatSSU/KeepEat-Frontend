@@ -1,11 +1,12 @@
 import { useToast } from "@/components/Toast";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 import {
@@ -217,7 +218,7 @@ export default function SignupScreen() {
               accessibilityLabel="뒤로 가기"
               style={({ pressed }) => [
                 styles.backBtn,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
@@ -305,10 +306,7 @@ export default function SignupScreen() {
                   styles.primaryBtn,
                   !canSendCode && styles.primaryBtnDisabled,
                   canSendCode &&
-                    pressed && {
-                      opacity: 0.85,
-                      transform: [{ scale: 0.98 }],
-                    },
+                    pressed && Press.filled,
                 ]}
               >
                 {sending ? (
@@ -373,7 +371,7 @@ export default function SignupScreen() {
                     testID="signup.verify-retry-button"
                     style={({ pressed }) => [
                       styles.resendBtn,
-                      pressed && !verifying && { opacity: 0.6 },
+                      pressed && !verifying && Press.plain,
                     ]}
                   >
                     <Text
@@ -389,7 +387,7 @@ export default function SignupScreen() {
                   disabled={!canSendCode}
                   style={({ pressed }) => [
                     styles.resendBtn,
-                    pressed && canSendCode && { opacity: 0.6 },
+                    pressed && canSendCode && Press.plain,
                   ]}
                 >
                   <Text
@@ -425,7 +423,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 40,
   },
 
@@ -443,81 +441,77 @@ const styles = StyleSheet.create({
 
   // Hero
   hero: {
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
+    marginTop: Spacing.xs,
   },
   heroTitle: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.headlineMd,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.xs,
   },
   heroSubtitle: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
-  // Form card
+  // Form
   formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
     gap: Spacing.lg,
-    ...Shadows.ambient,
   },
   inputWrap: {
     gap: Spacing.sm,
   },
   inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.fieldHeight,
   },
   inputRowError: {
-    backgroundColor: "rgba(186, 26, 26, 0.05)",
+    backgroundColor: Colors.errorTint,
   },
   input: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
   },
   fieldError: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
     marginTop: -2,
   },
 
   // Primary button
   primaryBtn: {
+    minHeight: Control.buttonHeight,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
     alignItems: "center",
-    ...Shadows.fab,
+    justifyContent: "center",
   },
   primaryBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   primaryBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   primaryBtnTextDisabled: {
@@ -546,12 +540,12 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   footerLink: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
 });

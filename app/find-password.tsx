@@ -56,11 +56,12 @@ import {
 import { createSubmitGuard } from "@/utils/submitGuard";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 
@@ -393,7 +394,7 @@ export default function FindPasswordScreen() {
               testID="find-password.back-button"
               style={({ pressed }) => [
                 styles.backBtn,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
@@ -474,10 +475,7 @@ export default function FindPasswordScreen() {
                     styles.primaryBtn,
                     !canSubmitEmail && styles.primaryBtnDisabled,
                     canSubmitEmail &&
-                      pressed && {
-                        opacity: 0.85,
-                        transform: [{ scale: 0.98 }],
-                      },
+                      pressed && Press.filled,
                   ]}
                 >
                   {submitting ? (
@@ -549,10 +547,7 @@ export default function FindPasswordScreen() {
                     styles.primaryBtn,
                     !canSubmitCode && styles.primaryBtnDisabled,
                     canSubmitCode &&
-                      pressed && {
-                        opacity: 0.85,
-                        transform: [{ scale: 0.98 }],
-                      },
+                      pressed && Press.filled,
                   ]}
                 >
                   {submitting ? (
@@ -576,7 +571,7 @@ export default function FindPasswordScreen() {
                   disabled={!canResend}
                   style={({ pressed }) => [
                     styles.secondaryBtn,
-                    pressed && canResend && { opacity: 0.7 },
+                    pressed && canResend && Press.filled,
                   ]}
                 >
                   <Text
@@ -744,10 +739,7 @@ export default function FindPasswordScreen() {
                     styles.primaryBtn,
                     !canSubmitPassword && styles.primaryBtnDisabled,
                     canSubmitPassword &&
-                      pressed && {
-                        opacity: 0.85,
-                        transform: [{ scale: 0.98 }],
-                      },
+                      pressed && Press.filled,
                   ]}
                 >
                   {submitting ? (
@@ -791,7 +783,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 40,
   },
 
@@ -807,58 +799,54 @@ const styles = StyleSheet.create({
   },
 
   hero: {
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
+    marginTop: Spacing.xs,
   },
   heroTitle: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.headlineMd,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.xs,
   },
   heroSubtitle: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     lineHeight: 20,
   },
 
   formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
     gap: Spacing.lg,
-    ...Shadows.ambient,
   },
   inputWrap: {
     gap: Spacing.sm,
   },
   inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.fieldHeight,
   },
   input: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
   },
   fieldError: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
     marginTop: -2,
   },
@@ -889,7 +877,7 @@ const styles = StyleSheet.create({
   },
   checkText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   checkTextPass: {
@@ -898,20 +886,20 @@ const styles = StyleSheet.create({
   },
 
   primaryBtn: {
+    minHeight: Control.buttonHeight,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
     alignItems: "center",
-    ...Shadows.fab,
+    justifyContent: "center",
   },
   primaryBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   primaryBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   primaryBtnTextDisabled: {

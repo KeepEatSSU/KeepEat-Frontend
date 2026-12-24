@@ -28,11 +28,12 @@ import { LEGAL_URLS } from "@/constants/config";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 import {
@@ -330,7 +331,7 @@ export default function SignupProfileScreen() {
               accessibilityLabel="가입 그만두기"
               style={({ pressed }) => [
                 styles.backBtn,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
@@ -659,7 +660,7 @@ export default function SignupProfileScreen() {
                   testID="signup-profile.reverify-link"
                   style={({ pressed }) => [
                     styles.reverifyBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.reverifyText}>이메일 인증 다시 하기</Text>
@@ -693,7 +694,7 @@ export default function SignupProfileScreen() {
                   testID="signup-profile.login-link"
                   style={({ pressed }) => [
                     styles.reverifyBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.reverifyText}>로그인하기</Text>
@@ -709,10 +710,7 @@ export default function SignupProfileScreen() {
                 styles.primaryBtn,
                 !canSubmit && styles.primaryBtnDisabled,
                 canSubmit &&
-                  pressed && {
-                    opacity: 0.85,
-                    transform: [{ scale: 0.98 }],
-                  },
+                  pressed && Press.filled,
               ]}
             >
               {submitting ? (
@@ -761,7 +759,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 40,
   },
 
@@ -779,55 +777,51 @@ const styles = StyleSheet.create({
 
   // Hero
   hero: {
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
+    marginTop: Spacing.xs,
   },
   heroTitle: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.headlineMd,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.xs,
   },
   heroSubtitle: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
-  // Form card
+  // Form
   formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
     gap: Spacing.lg,
-    ...Shadows.ambient,
   },
   inputWrap: {
     gap: Spacing.sm,
   },
   inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   // login.tsx pattern: paddingVertical (NOT height fix).
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.fieldHeight,
   },
   inputRowReadonly: {
-    backgroundColor: Colors.surfaceContainerHigh,
+    backgroundColor: Colors.surfaceContainer,
   },
   input: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
@@ -835,7 +829,7 @@ const styles = StyleSheet.create({
   readonlyText: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 
@@ -851,7 +845,7 @@ const styles = StyleSheet.create({
   },
   checkText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   checkTextPass: {
@@ -863,7 +857,7 @@ const styles = StyleSheet.create({
   // (필드 단위 안내라 아이콘 없이 텍스트만, signup.tsx의 fieldError와 동일).
   fieldError: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
     marginTop: Spacing.xs,
   },
@@ -887,7 +881,7 @@ const styles = StyleSheet.create({
   agreementText: {
     flex: 1,
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   agreementLink: {
@@ -907,7 +901,7 @@ const styles = StyleSheet.create({
     // 두 줄 안내(인증 만료, 쿨다운)가 아이콘 옆에서 줄바꿈되도록 남은 폭을 차지.
     flex: 1,
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
   },
 
@@ -928,26 +922,26 @@ const styles = StyleSheet.create({
   // 로그인 유도 안내 — 오류가 아니라 보조 설명이므로 error 색을 쓰지 않는다.
   loginHintText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 
   // Primary button
   primaryBtn: {
+    minHeight: Control.buttonHeight,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
     alignItems: "center",
-    ...Shadows.fab,
+    justifyContent: "center",
   },
   primaryBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   primaryBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   primaryBtnTextDisabled: {

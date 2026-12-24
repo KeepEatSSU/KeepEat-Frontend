@@ -28,11 +28,12 @@ import {
 } from "@/services/api";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 
@@ -216,7 +217,7 @@ export default function ChangePasswordScreen() {
               accessibilityLabel="뒤로 가기"
               style={({ pressed }) => [
                 styles.backBtn,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
@@ -453,7 +454,7 @@ export default function ChangePasswordScreen() {
                 styles.primaryBtn,
                 !canSubmit && styles.primaryBtnDisabled,
                 canSubmit &&
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                  pressed && Press.filled,
               ]}
             >
               {submitting ? (
@@ -484,7 +485,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 40,
   },
 
@@ -502,60 +503,56 @@ const styles = StyleSheet.create({
 
   // Hero
   hero: {
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
+    marginTop: Spacing.xs,
   },
   heroTitle: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.headlineMd,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.xs,
   },
   heroSubtitle: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
-  // Form card
+  // Form
   formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
     gap: Spacing.lg,
-    ...Shadows.ambient,
   },
   inputWrap: {
     gap: Spacing.sm,
   },
   inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   // login.tsx pattern: paddingVertical (NOT height fix). The fixed-height
   // approach is signup's signature and shipped with the iOS input bug.
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.fieldHeight,
   },
   input: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
   },
   fieldError: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
     marginTop: -2,
   },
@@ -565,13 +562,13 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     padding: Spacing.md,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainer,
   },
   noticeText: {
     flex: 1,
     fontSize: FontSize.bodySm,
     lineHeight: 18,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   formErrorRow: {
@@ -602,7 +599,7 @@ const styles = StyleSheet.create({
   },
   checkText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   checkTextPass: {
@@ -612,20 +609,20 @@ const styles = StyleSheet.create({
 
   // Primary button
   primaryBtn: {
+    minHeight: Control.buttonHeight,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
     alignItems: "center",
-    ...Shadows.fab,
+    justifyContent: "center",
   },
   primaryBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   primaryBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   primaryBtnTextDisabled: {
