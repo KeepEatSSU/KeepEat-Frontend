@@ -19,12 +19,12 @@ appId: com.kp.app.demo
 - hideKeyboard
 - tapOn:
     id: "login.submit-button"
-# 홈 도달: 하단 탭 라벨이 보이면 (tabs) 진입 성공
+# 홈 도달: 하단 탭이 보이면 (tabs) 진입 성공
 - extendedWaitUntil:
     visible:
-      text: "마이"
+      id: "tabbar.mypage-tab"
     timeout: 20000
 - assertVisible:
-    text: "냉장고"
+    id: "tabbar.home-tab"
 - assertNotVisible:
     id: "login.submit-button"

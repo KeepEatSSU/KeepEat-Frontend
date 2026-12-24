@@ -9,7 +9,7 @@ appId: com.kp.app.demo
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml
 - tapOn:
-    text: "마이"
+    id: "tabbar.mypage-tab"
 - extendedWaitUntil:
     visible:
       text: "마이페이지"
@@ -29,4 +29,4 @@ appId: com.kp.app.demo
       id: "login.email.input"
     timeout: 20000
 - assertNotVisible:
-    text: "마이"
+    id: "tabbar.mypage-tab"

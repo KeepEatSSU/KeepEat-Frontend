@@ -7,7 +7,7 @@ appId: com.kp.app.demo
 - runFlow: ../common/ensure-logged-in.yaml
 # 탐색 탭 (전체 레시피 목록)
 - tapOn:
-    text: "탐색"
+    id: "tabbar.explore-tab"
 - extendedWaitUntil:
     visible:
       id: "recipe-list.card"
@@ -16,7 +16,7 @@ appId: com.kp.app.demo
 - takeScreenshot: ${SCREENSHOT_DIR}/recipe-list
 # 내 레시피 탭
 - tapOn:
-    text: "내 레시피"
+    id: "tabbar.recipe-tab"
 - extendedWaitUntil:
     visible:
       id: "recipe-list.card"

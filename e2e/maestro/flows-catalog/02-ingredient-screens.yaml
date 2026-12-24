@@ -6,7 +6,7 @@ appId: com.kp.app.demo
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml
 - tapOn:
-    text: "냉장고"
+    id: "tabbar.home-tab"
 - extendedWaitUntil:
     notVisible:
       text: "냉장고 문을 여는 중..."
