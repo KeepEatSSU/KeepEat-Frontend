@@ -5,10 +5,10 @@ import {
   View,
   Text,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,6 +16,10 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as Updates from "expo-updates";
 import { useAuth } from "@/context/AuthContext";
+import {
+  useTabBarClearance,
+  useTabBarScroll,
+} from "@/context/TabBarVisibilityContext";
 import { useToast } from "@/components/Toast";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { DeletePasswordModal } from "@/components/DeletePasswordModal";
@@ -78,6 +82,8 @@ export default function MyPageScreen() {
     useAuth();
   const { showTopToast } = useToast();
   const router = useRouter();
+  const { scrollProps } = useTabBarScroll();
+  const tabBarClearance = useTabBarClearance();
 
   // "기기 알림" 행은 OS 권한의 거울 — 서버 isNotificationEnabled flag는 제어하지
   // 않는다 (종/알림창 히스토리는 권한 무관 항상 저장. 푸시 송신은 OS 권한과 서버
@@ -341,8 +347,12 @@ export default function MyPageScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
+      <Animated.ScrollView
+        {...scrollProps}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: tabBarClearance },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.headerTitle}>마이페이지</Text>
@@ -564,7 +574,7 @@ export default function MyPageScreen() {
             <Text style={styles.deleteText}>회원 탈퇴</Text>
           </Pressable>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <ConfirmModal
         visible={logoutAllConfirmVisible}
@@ -617,8 +627,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
-    // 탭바 + 시스템 네비바에 가려지지 않도록 충분히 확보.
-    paddingBottom: 140,
   },
   headerTitle: {
     fontSize: FontSize.headlineMd,

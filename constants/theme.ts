@@ -3,7 +3,7 @@
  * Single source of truth extracted from DESIGN_SYSTEM.md
  */
 
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 
 // ─── Colors: Tonal Architecture ───────────────────────────────────────────────
 
@@ -168,6 +168,23 @@ export const Glass = {
     borderTopWidth: 1,
     borderTopColor: "rgba(255, 255, 255, 0.32)",
   },
+  // 플로팅 캡슐 재질. Android 의 elevation 은 반투명 배경 안쪽까지 어둡게 비쳐
+  // boxShadow 를 쓴다(API 28 미만에서는 그림자 없이 hairline 만 남는다).
+  capsule: {
+    backgroundColor: "rgba(255, 255, 255, 0.86)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(60, 60, 67, 0.18)",
+    boxShadow:
+      "0px 8px 24px rgba(0, 0, 0, 0.12), 0px 1px 4px rgba(0, 0, 0, 0.06)",
+  },
+  selectionFill: "rgba(118, 118, 128, 0.16)",
+  // 캡슐 뒤 콘텐츠를 화면 배경색으로 옅게 만드는 층.
+  edgeFade: [
+    "rgba(248, 249, 250, 0)",
+    "rgba(248, 249, 250, 0.72)",
+    "rgba(248, 249, 250, 0.94)",
+  ] as const,
+  edgeFadeLocations: [0, 0.45, 1] as const,
   bottomBarSurfaceShadow: Platform.select({
     ios: {
       shadowColor: "#191C1D",
@@ -180,6 +197,33 @@ export const Glass = {
     },
     default: {},
   }),
+} as const;
+
+// ─── Floating tab bar ─────────────────────────────────────────────────────────
+
+const TAB_BAR_HEIGHT = 60;
+const TAB_BAR_BOTTOM_GAP = 4;
+const TAB_BAR_CONTENT_GAP = 16;
+
+export const TabBar = {
+  height: TAB_BAR_HEIGHT,
+  maxWidth: 420,
+  sideMargin: 24,
+  itemInset: 5,
+  /** 캡슐과 시스템 내비게이션 영역 사이. */
+  bottomGap: TAB_BAR_BOTTOM_GAP,
+  /** 하단 inset 이 없는 기기의 최소 여백. */
+  minBottomInset: 16,
+  /** 캡슐 위쪽 edge fade 높이. */
+  fadeHeight: 24,
+  /** 숨길 때 그림자까지 화면 밖으로 내보내는 여유. */
+  shadowExtent: 32,
+  /**
+   * 하단 inset 을 뺀 탭 바 점유 높이 + 콘텐츠 간격. 목록 여백은
+   * `useTabBarClearance()` 로 inset 까지 더해 쓰고, inset 을 스스로 더하는
+   * `ErrorScreen` 래퍼에는 이 값을 그대로 쓴다.
+   */
+  occupiedHeight: TAB_BAR_HEIGHT + TAB_BAR_BOTTOM_GAP + TAB_BAR_CONTENT_GAP,
 } as const;
 
 export const GlassAction = {

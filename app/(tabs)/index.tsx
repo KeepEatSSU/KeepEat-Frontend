@@ -22,6 +22,7 @@ import {
   Radius,
   Shadows,
   Spacing,
+  TabBar,
 } from "@/constants/theme";
 import {
   deleteIngredient,
@@ -30,6 +31,11 @@ import {
 } from "@/services/userIngredients";
 import { getErrorStatus } from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
+import {
+  useTabBarClearance,
+  useTabBarProgress,
+  useTabBarScroll,
+} from "@/context/TabBarVisibilityContext";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import { getDDayBadgeColor, getDDayInfo } from "@/utils/dateUtils";
 import { Ionicons } from "@expo/vector-icons";
@@ -41,7 +47,6 @@ import {
   BackHandler,
   Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -54,10 +59,14 @@ import Animated, {
   FadeOut,
   FadeOutDown,
   ReduceMotion,
+  useAnimatedStyle,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // ─── Grid Card ────────────────────────────────────────────────────────────────
+
+// 선택 모드 바가 떠 있는 동안 목록 끝에 더하는 여백.
+const ACTION_BAR_SPACE = 72;
 
 const GRID_GAP = Spacing.sm;
 const GRID_PADDING = Spacing.xl;
@@ -324,6 +333,15 @@ export default function FridgeScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = getCardWidth(windowWidth);
+  const { scrollProps, showTabBar } = useTabBarScroll();
+  const tabBarClearance = useTabBarClearance();
+  const tabBarProgress = useTabBarProgress();
+  // 선택 모드 바는 탭 바 위에 있다가 탭 바가 숨으면 그 자리로 내려온다.
+  const actionBarOffsetStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: tabBarProgress.value * (TabBar.height + Spacing.md) },
+    ],
+  }));
   const { showTopToast } = useToast();
   const { isAuthenticated } = useAuth();
   const { snapshot } = useIngredientMaster();
@@ -644,6 +662,12 @@ export default function FridgeScreen() {
       });
   }, [displayedIngredients, selectedFilter, selectedCategories]);
 
+  // 결과 0건이면 목록이 언마운트돼 스크롤로 탭 바를 되돌릴 수 없다.
+  const hasVisibleIngredients = filteredIngredients.length > 0;
+  useEffect(() => {
+    if (!hasVisibleIngredients) showTabBar();
+  }, [hasVisibleIngredients, showTabBar]);
+
   // Refetch every time the home tab is focused (covers post-add, post-edit,
   // post-delete flows without a separate event bus).
   //
@@ -800,11 +824,18 @@ export default function FridgeScreen() {
           />
 
           {/* Ingredient Grid or Empty State */}
-          {filteredIngredients.length > 0 ? (
-            <ScrollView
+          {hasVisibleIngredients ? (
+            <Animated.ScrollView
+              {...scrollProps}
               testID="home.ingredient-list"
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.gridContent}
+              contentContainerStyle={[
+                styles.gridContent,
+                {
+                  paddingBottom:
+                    tabBarClearance + (selectMode ? ACTION_BAR_SPACE : 0),
+                },
+              ]}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
             >
@@ -819,9 +850,12 @@ export default function FridgeScreen() {
                   onEnterSelect={handleEnterSelectFromLongPress}
                 />
               ))}
-            </ScrollView>
+            </Animated.ScrollView>
           ) : (
-            <View style={styles.emptyContainer} testID="home.empty-state">
+            <View
+              style={[styles.emptyContainer, { paddingBottom: tabBarClearance }]}
+              testID="home.empty-state"
+            >
               {(() => {
                 // 세 갈래: 검색어 있음 → 검색 0건 / 필터만 있음 → 필터 0건(전체
                 // 보기 유도) / 둘 다 없음 → 진짜 "냉장고 텅 빔". 검색어를 먼저
@@ -891,54 +925,60 @@ export default function FridgeScreen() {
       {/* Select-mode bottom action bar */}
       {selectMode && (
         <Animated.View
-          entering={ENTER_ACTION_BAR}
-          exiting={EXIT_ACTION_BAR}
+          pointerEvents="box-none"
           style={[
-            styles.actionBar,
-            { bottom: insets.bottom + 80 },
+            styles.actionBarWrap,
+            { bottom: tabBarClearance - Spacing.sm },
+            actionBarOffsetStyle,
           ]}
         >
-          <Text style={styles.actionCount}>
-            {selectedIds.size}개 선택됨
-          </Text>
-          <Pressable
-            onPress={handleRequestClear}
-            disabled={selectedIds.size === 0 || isDeleting}
-            accessibilityRole="button"
-            accessibilityLabel="선택한 식재료 삭제하기"
-            accessibilityState={{
-              disabled: selectedIds.size === 0 || isDeleting,
-              busy: isDeleting,
-            }}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              selectedIds.size === 0 && styles.actionBtnDisabled,
-              pressed && selectedIds.size > 0 && { opacity: 0.85 },
-            ]}
+          <Animated.View
+            entering={ENTER_ACTION_BAR}
+            exiting={EXIT_ACTION_BAR}
+            style={styles.actionBar}
           >
-            {isDeleting ? (
-              <View style={styles.actionBtnSpinner}>
-                <ActivityIndicator size="small" color={Colors.onPrimary} />
-              </View>
-            ) : (
-              <Ionicons
-                name="trash-outline"
-                size={16}
-                color={
-                  selectedIds.size === 0 ? Colors.outline : Colors.onPrimary
-                }
-                style={{ marginRight: 6 }}
-              />
-            )}
-            <Text
-              style={[
-                styles.actionBtnText,
-                selectedIds.size === 0 && styles.actionBtnTextDisabled,
+            <Text style={styles.actionCount}>
+              {selectedIds.size}개 선택됨
+            </Text>
+            <Pressable
+              onPress={handleRequestClear}
+              disabled={selectedIds.size === 0 || isDeleting}
+              accessibilityRole="button"
+              accessibilityLabel="선택한 식재료 삭제하기"
+              accessibilityState={{
+                disabled: selectedIds.size === 0 || isDeleting,
+                busy: isDeleting,
+              }}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                selectedIds.size === 0 && styles.actionBtnDisabled,
+                pressed && selectedIds.size > 0 && { opacity: 0.85 },
               ]}
             >
-              삭제하기
-            </Text>
-          </Pressable>
+              {isDeleting ? (
+                <View style={styles.actionBtnSpinner}>
+                  <ActivityIndicator size="small" color={Colors.onPrimary} />
+                </View>
+              ) : (
+                <Ionicons
+                  name="trash-outline"
+                  size={16}
+                  color={
+                    selectedIds.size === 0 ? Colors.outline : Colors.onPrimary
+                  }
+                  style={{ marginRight: 6 }}
+                />
+              )}
+              <Text
+                style={[
+                  styles.actionBtnText,
+                  selectedIds.size === 0 && styles.actionBtnTextDisabled,
+                ]}
+              >
+                삭제하기
+              </Text>
+            </Pressable>
+          </Animated.View>
         </Animated.View>
       )}
 
@@ -1014,12 +1054,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  // 최초 로드 실패 ErrorScreen 래퍼. 80 = 선택 모드 액션 바와 같은 탭 바 회피
-  // 높이(ErrorScreen이 insets.bottom은 직접 더한다). 배경은 ErrorScreen과 맞춘다.
+  // 최초 로드 실패 ErrorScreen 래퍼. ErrorScreen이 insets.bottom은 직접 더하므로
+  // 탭 바 점유 높이만 준다. 배경은 ErrorScreen과 맞춘다.
   errorWrap: {
     flex: 1,
     backgroundColor: Colors.surfaceSubtle,
-    paddingBottom: 80,
+    paddingBottom: TabBar.occupiedHeight,
   },
 
   // 검색 닫기 (×) — 펼쳐진 검색 입력창 오른쪽에 붙는 toggle-off.
@@ -1032,10 +1072,12 @@ const styles = StyleSheet.create({
   },
 
   // Bottom action bar (select mode)
-  actionBar: {
+  actionBarWrap: {
     position: "absolute",
     left: Spacing.xl,
     right: Spacing.xl,
+  },
+  actionBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1086,7 +1128,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: Spacing.base,
-    paddingBottom: 80,
   },
   emptyText: {
     fontSize: FontSize.bodyMd,
@@ -1133,7 +1174,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     paddingHorizontal: GRID_PADDING,
-    paddingBottom: 120,
     gap: GRID_GAP,
   },
 });

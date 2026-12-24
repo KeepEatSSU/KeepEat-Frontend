@@ -1,6 +1,7 @@
-// react-native stub — only Platform, which is all the modules under test
-// import from it (services/pushNotifications.ts, and constants/theme.ts via
-// utils/dateUtils.ts — theme calls Platform.select at import time).
+// react-native stub — only what the modules under test import from it:
+// Platform (services/pushNotifications.ts, constants/theme.ts via
+// utils/dateUtils.ts) and StyleSheet.hairlineWidth (constants/theme.ts). theme
+// reads both at import time.
 
 export const __mock = {
   os: "android",
@@ -16,3 +17,5 @@ export const Platform = {
     return spec.default;
   },
 };
+
+export const StyleSheet = { hairlineWidth: 0.5 };

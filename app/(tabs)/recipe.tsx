@@ -18,7 +18,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
-  FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -28,6 +27,7 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { AppHeaderRight } from "@/components/AppHeaderRight";
@@ -47,6 +47,10 @@ import {
 } from "@/components/RecipeSortSheet";
 import { useToast } from "@/components/Toast";
 import {
+  useTabBarClearance,
+  useTabBarScroll,
+} from "@/context/TabBarVisibilityContext";
+import {
   Colors,
   FontSize,
   FontWeight,
@@ -54,6 +58,7 @@ import {
   Radius,
   Shadows,
   Spacing,
+  TabBar,
 } from "@/constants/theme";
 import type { ReactionType } from "@/constants/domain";
 import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
@@ -78,6 +83,8 @@ const SORT_LABELS: Record<RecipeSortKey, string> = {
 export default function RecipeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { scrollProps } = useTabBarScroll();
+  const tabBarClearance = useTabBarClearance();
   const { showTopToast } = useToast();
   const { status, requestRecommendation, markSwiping } =
     useRecipeRecommendation();
@@ -586,7 +593,8 @@ export default function RecipeScreen() {
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
       ) : (
-        <FlatList
+        <Animated.FlatList
+          {...scrollProps}
           data={displayedRecipes}
           keyExtractor={(item) => String(item.recipeId)}
           renderItem={({ item }) => {
@@ -621,7 +629,10 @@ export default function RecipeScreen() {
               </View>
             );
           }}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: tabBarClearance },
+          ]}
           showsVerticalScrollIndicator={false}
           // 검색 키보드가 떠 있는 동안의 첫 탭이 키보드만 닫고 카드/좋아요를
           // 삼키지 않게(냉장고 탭과 같은 조합). 키보드는 드래그로 내린다.
@@ -720,13 +731,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface,
   },
-  // First-load ErrorScreen wrapper. 80 = floating tab bar clearance, the same
-  // value the fridge tab uses (ErrorScreen adds insets.bottom itself).
-  // Background matches ErrorScreen's.
+  // First-load ErrorScreen wrapper. ErrorScreen adds insets.bottom itself, so only
+  // the tab bar height is reserved here. Background matches ErrorScreen's.
   errorWrap: {
     flex: 1,
     backgroundColor: Colors.surfaceSubtle,
-    paddingBottom: 80,
+    paddingBottom: TabBar.occupiedHeight,
   },
 
   // Header — same shape as explore.tsx for visual continuity. In selection
@@ -912,7 +922,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: Spacing.xl,
-    paddingBottom: 120,
     gap: Spacing.base,
   },
 
