@@ -3,7 +3,7 @@
 ## 현재 상태
 
 - E2E 도구는 Maestro다(`e2e/maestro/`). flow는 `testID`를 우선 셀렉터로 쓰고, `testID`가 없는 곳만 화면 텍스트로 찾는다(`e2e/maestro/README.md`).
-- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가, 같은 날 `signup.verify-retry-button` 노출 조건 변경 — `432603c`). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
+- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가, 같은 날 `signup.verify-retry-button` 노출 조건 변경 — `432603c`, 2026-12-24 `tabbar.*-tab` 추가). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
 - `BottomGlassSurface`, `BottomGlassActions`, `GlassBottomBar`는 `testID` prop을 받아 그대로 전달하지만 현재 값을 넘기는 호출부는 없다.
 
 확인 명령:
@@ -53,7 +53,11 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 
 | testID | 위치 | 의미 | Maestro |
 | --- | --- | --- | --- |
-| `tabbar.add-button` | `app/(tabs)/_layout.tsx` | 중앙 FAB. 접근성 라벨은 "식재료 추가" | 사용 |
+| `tabbar.home-tab` | `components/FloatingTabBar.tsx` | 냉장고 탭(접근성 라벨 "냉장고"). 탭 바는 스크롤을 내리면 화면 밖으로 숨으므로, 목록을 내린 뒤에는 위로 스크롤하고 탭한다 | 사용 |
+| `tabbar.explore-tab` | `components/FloatingTabBar.tsx` | 탐색 탭 | 사용 |
+| `tabbar.recipe-tab` | `components/FloatingTabBar.tsx` | 내 레시피 탭 | 사용 |
+| `tabbar.mypage-tab` | `components/FloatingTabBar.tsx` | 마이 탭 | 사용 |
+| `tabbar.add-button` | `components/FloatingTabBar.tsx` | 탭 바 가운데 추가 버튼. 접근성 라벨은 "식재료 추가" | 사용 |
 | `add-menu.gallery-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "갤러리에서 선택". id는 `add-menu.${key}-button` 템플릿으로 만든다 | - |
 | `add-menu.camera-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "사진 찍기" | - |
 | `ocr-disclosure.confirm-button` | `app/(tabs)/_layout.tsx` | 사진 인식 첫 사용 안내 모달 "동의하고 계속". 이 기기·세션에서 아직 동의하지 않았을 때만 뜬다 | - |
@@ -121,7 +125,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 - 냉장고 검색/삭제 버튼: `app/(tabs)/index.tsx`
 - 레시피 추천 설명 버튼: `app/(tabs)/recipe.tsx`
 - 마이페이지 알림 행: `app/(tabs)/mypage.tsx`
-- 중앙 FAB("식재료 추가")와 탭 아이템(`accessibilityRole="tab"`): `app/(tabs)/_layout.tsx`. 탭 아이템은 Maestro가 텍스트로 찾으므로 `accessibilityLabel`로 덮어쓰지 않는다.
+- 탭 바의 추가 버튼("식재료 추가")과 탭 아이템(`accessibilityRole="tab"`): `components/FloatingTabBar.tsx`. 화면에 라벨이 없으므로 `accessibilityLabel`("냉장고", "탐색", "내 레시피", "마이")을 지우지 않는다. "탐색"·"내 레시피"는 화면 큰 제목과 같은 문구라 Maestro에서는 `tabbar.*-tab` id로 찾는다.
 - 인증 화면의 뒤로가기, 비밀번호 보기 토글, 약관 체크박스(`accessibilityRole="checkbox"`): `app/login.tsx`, `app/signup.tsx`, `app/signup-profile.tsx`, `app/find-password.tsx`
 - 레시피 카드 반응 버튼: `components/RecipeListCard.tsx`
 - 레시피 상세(뒤로 가기, 좋아요/싫어요, 인분 조절, "이 레시피 신고하기"): `app/recipe-detail.tsx`

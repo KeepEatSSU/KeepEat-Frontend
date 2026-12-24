@@ -19,7 +19,7 @@
 | 경로 | 역할 |
 | --- | --- |
 | `app/` | Expo Router 라우트. 루트 스택과 탭 화면, 상세/모달 화면이 위치한다. |
-| `app/(tabs)/` | 하단 탭 그룹. 냉장고, 공용 레시피, 추가 FAB, 내 레시피, 마이페이지를 포함한다. |
+| `app/(tabs)/` | 하단 탭 그룹. 냉장고, 공용 레시피, 추가 버튼, 내 레시피, 마이페이지를 포함한다. |
 | `components/` | 공용 UI 컴포넌트. 헤더, 모달, 바텀시트, 카드, 토스트, 입력 컴포넌트가 있다. 레시피 신고 시트(`RecipeReportSheet.tsx`)는 레시피 상세와 AI 추천 스와이프가 함께 쓴다. |
 | `context/` | 앱 전역 상태. 인증, 알림, 식재료 마스터, AI 레시피 추천 컨텍스트가 있다. |
 | `services/` | API 클라이언트와 도메인별 서비스 래퍼. DTO 매핑도 대부분 여기서 처리한다. |
@@ -81,7 +81,7 @@ Provider 순서에서 확인된 제약:
 
 - `app/(tabs)/index.tsx`: 냉장고 홈
 - `app/(tabs)/explore.tsx`: 공용 레시피 검색/탐색
-- `app/(tabs)/add.tsx`: 중앙 FAB 자리 확보용 라우트. 직접 진입하면 `/(tabs)`로 Redirect한다.
+- `app/(tabs)/add.tsx`: 탭 바 추가 버튼 자리 확보용 라우트. 직접 진입하면 `/(tabs)`로 Redirect한다.
 - `app/(tabs)/recipe.tsx`: 내 레시피
 - `app/(tabs)/mypage.tsx`: 마이페이지
 

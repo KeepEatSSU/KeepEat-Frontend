@@ -84,7 +84,7 @@
 
 - focus될 때 `fetchAllIngredients(snapshot)`로 목록을 다시 불러온다.
 - 조회 실패 처리:
-  - 한 번도 로드에 성공한 적이 없으면 `ErrorScreen`("냉장고를 열지 못했어요")을 보여준다. 이 화면이 곧 냉장고 홈이라 주 버튼을 "다시 시도하기"(재조회)로 쓴다. 탭 바가 화면 위에 떠 있어(absolute) `ErrorScreen`의 하단 버튼을 가리므로, 래퍼 View의 `paddingBottom: 80`으로 버튼을 탭 바 위로 올린다. `hasLoadedOnce`는 조회가 **성공**했을 때만 true가 된다 — 실패를 "냉장고가 비어있어요" 빈 상태로 보여주지 않는다.
+  - 한 번도 로드에 성공한 적이 없으면 `ErrorScreen`("냉장고를 열지 못했어요")을 보여준다. 이 화면이 곧 냉장고 홈이라 주 버튼을 "다시 시도하기"(재조회)로 쓴다. 탭 바가 화면 위에 떠 있어(absolute) `ErrorScreen`의 하단 버튼을 가리므로, 래퍼 View의 `paddingBottom: TabBar.occupiedHeight`로 버튼을 탭 바 위로 올린다. `hasLoadedOnce`는 조회가 **성공**했을 때만 true가 된다 — 실패를 "냉장고가 비어있어요" 빈 상태로 보여주지 않는다.
   - 성공 이력이 있으면 기존 목록을 유지하고 error `TopToast`("냉장고를 새로고침하지 못했어요", `dedupeKey: "fridge-refresh:error"`)를 띄운다. focus와 snapshot 변경으로 재조회가 연달아 돌기 때문에 dedupeKey가 필요하다. 선택 삭제 직후의 silent 재조회 실패는 토스트를 띄우지 않는다.
   - 에러 status가 401이면(세션 만료 → refresh 실패 → 강제 로그아웃 경로) ErrorScreen/토스트를 모두 생략한다. 최초 로드가 401로 끝나면 `/login`으로 교체되기 전까지 빈 상태가 잠깐 보일 수 있다(기존 동작과 동일). refresh 실패가 401이 아닌 status로 reject되는 경우의 동작은 확인 필요.
 - 식재료 검색어는 300ms debounce 후 `searchIngredients()`를 호출한다.

@@ -2,7 +2,7 @@
 
 ## 진입점
 
-`app/(tabs)/_layout.tsx`의 중앙 FAB가 `AddMenuSheet`를 연다.
+`app/(tabs)/_layout.tsx`의 탭 바 추가 버튼이 `AddMenuSheet`를 연다.
 
 확인된 선택지:
 
@@ -10,13 +10,13 @@
 - 카메라: 권한 확인/요청 후 `ImagePicker.launchCameraAsync()` 후 `/crop?uri=...`
 - 직접 추가: `/add-confirm?mode=manual`
 
-`app/(tabs)/add.tsx`는 실제 입력 화면이 아니라 중앙 FAB 자리를 만들기 위한 탭 라우트다. `FloatingTabBar`가 `route.name === "add"` 자리에 FAB를 그리므로 `Tabs.Screen name="add"`와 파일은 유지해야 한다. FAB는 시트만 열고 이 라우트로 이동하지 않는다. 딥링크(`keepeat://add`) 등으로 직접 진입하면 `<Redirect href="/(tabs)" />`로 냉장고 홈에 돌려보낸다.
+`app/(tabs)/add.tsx`는 실제 입력 화면이 아니라 탭 바 추가 버튼 자리를 만들기 위한 탭 라우트다. `FloatingTabBar`가 `route.name === "add"` 자리에 추가 버튼을 그리므로 `Tabs.Screen name="add"`와 파일은 유지해야 한다. 추가 버튼은 시트만 열고 이 라우트로 이동하지 않는다. 딥링크(`keepeat://add`) 등으로 직접 진입하면 `<Redirect href="/(tabs)" />`로 냉장고 홈에 돌려보낸다.
 
 ## 수동 등록
 
 경로:
 
-1. FAB
+1. 탭 바 추가 버튼
 2. 직접 추가
 3. `/add-confirm?mode=manual`
 
@@ -65,7 +65,7 @@
 
 경로:
 
-1. FAB
+1. 탭 바 추가 버튼
 2. 갤러리 또는 카메라
 3. `/crop?uri=...`
 4. `식재료 인식하기` 버튼(구 `OCR 하기`)으로 crop 후 `parseReceiptImage()`

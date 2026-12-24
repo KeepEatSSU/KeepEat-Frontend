@@ -7,7 +7,7 @@ KeepEat은 `expo-router` 파일 기반 라우팅을 사용한다. `app/` 아래 
 루트 layout:
 
 - `app/_layout.tsx`: Stack, 인증 게이트, expo-router용 `ErrorBoundary` export
-- `app/(tabs)/_layout.tsx`: 하단 Tabs와 중앙 FAB sheet
+- `app/(tabs)/_layout.tsx`: 하단 Tabs, 플로팅 탭 바(`components/FloatingTabBar.tsx`), 추가 메뉴 시트
 
 ## 인증 게이트
 
@@ -34,11 +34,13 @@ auth route로 확인된 segment:
 | --- | --- | --- |
 | `app/(tabs)/index.tsx` | `/` 또는 `/(tabs)` | 냉장고 |
 | `app/(tabs)/explore.tsx` | `/(tabs)/explore` | 공용 레시피 |
-| `app/(tabs)/add.tsx` | `/(tabs)/add` | 중앙 FAB 자리 확보용 라우트. 직접 진입하면 `/(tabs)`로 Redirect |
+| `app/(tabs)/add.tsx` | `/(tabs)/add` | 탭 바 추가 버튼 자리 확보용 라우트. 직접 진입하면 `/(tabs)`로 Redirect |
 | `app/(tabs)/recipe.tsx` | `/(tabs)/recipe` | 내 레시피 |
 | `app/(tabs)/mypage.tsx` | `/(tabs)/mypage` | 마이페이지 |
 
-중앙 FAB는 실제로 `add` 화면으로 이동하지 않고 `AddMenuSheet`를 연다. `add` 라우트는 `FloatingTabBar`가 FAB를 그릴 슬롯이라 `Tabs.Screen`과 파일을 유지한다.
+탭 바의 추가 버튼은 실제로 `add` 화면으로 이동하지 않고 `AddMenuSheet`를 연다. `add` 라우트는 `FloatingTabBar`가 추가 버튼을 그릴 슬롯이라 `Tabs.Screen`과 파일을 유지한다.
+
+탭 바는 아래로 스크롤하면 숨고 위로 스크롤·맨 위·탭 전환 때 다시 보인다. 규칙은 `docs/frontend/design-system.md`의 "플로팅 탭 바"를 따른다.
 
 ## 주요 스택 라우트와 파라미터
 

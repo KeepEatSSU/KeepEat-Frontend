@@ -5,43 +5,47 @@
 디자인 시스템의 실제 소스는 두 곳이다.
 
 - `constants/theme.ts`: 앱에서 import하는 색상, 타이포, radius, spacing, shadow 토큰.
-- `DESIGN_SYSTEM.md`: "The Digital Curator" 디자인 방향과 규칙.
+- `DESIGN_SYSTEM.md`: iOS HIG 기준의 시각 규칙.
 
-UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.ts`, 디자인 철학은 `DESIGN_SYSTEM.md`를 확인한다.
+UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.ts`, 사용 규칙은 `DESIGN_SYSTEM.md`를 확인한다.
 
 ## 확인된 토큰 구조
 
 `constants/theme.ts`:
 
-- `Colors`
-- `PrimaryGradient`
-- `Fonts`
-- `FontSize`
-- `FontWeight`
-- `LetterSpacing`
-- `Shadows`
-- `GhostBorder`
-- `Glass`
+- `Colors`, `Fonts`, `FontSize`, `FontWeight`, `LetterSpacing`, `Radius`, `Spacing`
+- `Shadows`: 떠 있는 요소 전용 `floating` 하나
+- `Separator`: 목록 행 구분선
+- `Press`: 누름 반응 `plain`·`filled`·`row`
+- `Control`: 버튼·필드·검색·행 높이
+- `SheetStyle`: 바텀시트 배경·상단 반경·손잡이
+- `Glass`: 캡슐 재질, 뒤쪽 그라데이션, 하단 액션 바 치수
+- `TabBar`: 플로팅 탭 바 치수
 - `Feedback`
-- `Radius`
-- `Spacing`
-- `StatusGlow`
-- `PillTokens`
 
-주요 색상 방향:
+주요 색상:
 
-- primary: `#006D37`
-- primaryContainer: `#2ECC71`
-- surface 계열: `#F8F9FA`, `#FFFFFF`, `#F3F4F5` 등
-- error: `#BA1A1A`
-- outline: `#5F6E60` — 보조 텍스트·placeholder·비활성 아이콘·일부 테두리에 두루 쓰이는 토큰(약 140곳)이라 밝은 배경에서 AA(4.5:1)를 맞춘 값이다(흰색 5.4:1, surface 5.1:1, 알림 미읽음 배경 `#D9F5E0` 4.65:1). 이전 `#6C7B6D` 는 4.48/4.25/3.86 로 미달이었다. `onSurfaceVariant`(`#3D4A3E`)와의 차이(약 1.7:1)는 남아 흐린 칩 텍스트 구분은 유지된다. `outlineVariant`(`#BBCBBB`)는 장식 테두리 전용이라 대비 기준 밖이다.
+- primary `#006D37`, primaryContainer `#2ECC71`
+- surface `#F2F2F7`(화면), surfaceContainerLowest `#FFFFFF`(카드)
+- surfaceContainer 계열·fieldBackground: 반투명 회색 채움. 흰 카드와 회색 화면 양쪽에서 구분된다
+- error `#C9000F`(흰색·errorContainer 위 4.5:1 이상)
+- outline `#636366`: 흰색 5.99:1, surface 5.37:1, 회색 채움 위 4.68:1. `outlineVariant`(`#C6C6C8`)는 구분선·빈 상태 아이콘 전용이라 대비 기준 밖이다
 
-글래스 서피스 알파:
+## 플로팅 탭 바
 
-- `Colors.glassBackground` 는 `rgba(255,255,255,0.94)`, `Glass.bottomBarGradient` 는 `0.90 → 0.95 → 0.98` 이다. `BottomGlassSurface` 가 배경색 위에 그라데이션을 겹쳐 그리므로 실효 알파는 위쪽 약 0.99, 아래쪽 약 1.0 — 사실상 불투명하고 위 가장자리에만 투명감이 남는다.
-- 2026-09-24 실기 QA 에서 이전 값(0.82 / 0.70~0.88)은 플로팅 탭 바 뒤로 목록 글자가 비쳐 탭 라벨과 겹쳤다(홈·내 레시피). 라이트 전용 앱이라 가독성을 우선했다. 값을 다시 낮출 때는 목록이 탭 바 아래로 스크롤되는 화면에서 확인한다.
-- 같은 토큰을 쓰는 곳: 탭 바(`app/(tabs)/_layout.tsx`), `GlassBottomBar`, `BottomGlassActions`(모두 `BottomGlassSurface` 경유), `AddMenuSheet` 시트 배경(`Colors.glassBackground` 단독, 0.40 스크림 위).
-- Android 시스템 내비게이션 바: edge-to-edge(`app.json`) 라 `expo-navigation-bar` 로 배경색을 설정하지 않는다(`setBackgroundColorAsync` 는 no-op + 부팅마다 경고). `app/_layout.tsx` 는 버튼 스타일 `dark` 만 설정하고, inset 영역은 위 글래스 서피스가 채운다.
+- `components/FloatingTabBar.tsx`: 아이콘만 있는 캡슐 하나. 추가(+)도 캡슐 안 항목이다. 선택 항목은 알약형 배경이 이동한다. 라벨은 화면에 없고 `accessibilityLabel`로 둔다
+- 캡슐 배경은 흰색 86%, 캡슐 아래·위에는 화면 배경색 그라데이션(`Glass.edgeFade`)이 깔린다. 2026-09-24 QA에서 반투명 탭 바 뒤 글자가 라벨과 겹친 문제가 있었으므로, 알파를 낮추기 전에 목록이 탭 바 아래로 지나가는 화면에서 확인한다
+- 실시간 블러 없음. 저사양 Android의 스크롤 비용과 네이티브 의존성 추가를 피한 결정이다
+- 스크롤 숨김은 `context/TabBarVisibilityContext.tsx`가 맡는다. 판정은 `utils/tabBarScroll.ts`(테스트 `scripts/test/tab-bar-scroll.test.mjs`)
+  - 아래로 스크롤하면 숨기고, 위로 스크롤하거나 맨 위에 닿으면 보인다
+  - 탭 전환·재진입 때 다시 보인다
+  - 스크롤할 거리가 거의 없는 목록에서는 숨기지 않는다
+  - 스크린 리더 사용 중에는 숨기지 않는다
+- 새 탭 화면은 목록에 `useTabBarScroll()`의 `scrollProps`를 붙이고, 하단 여백에 `useTabBarClearance()`를 쓴다. 숫자를 직접 적지 않는다
+
+하단 액션 바(`BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`)는 배경 판 없이 그라데이션(`Glass.bottomBarFade`) 위에 캡슐 버튼을 둔다.
+
+Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigation-bar`로 배경색을 설정하지 않는다(`setBackgroundColorAsync`는 no-op + 부팅마다 경고). `app/_layout.tsx`는 버튼 스타일 `dark`만 설정한다.
 
 ## 컴포넌트 위치
 
@@ -54,7 +58,11 @@ UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.
 - 모달: `ConfirmModal`, `InfoModal`, `DeletePasswordModal` (비밀번호 찾기는 모달이 아니라 `app/find-password.tsx` 화면이다)
 - 시트: `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `IngredientPickerSheet`
 - 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`
+- 목록: `GroupedList`, `GroupedRow`(흰 카드 하나로 묶은 행과 구분선)
+- 하단: `FloatingTabBar`, `BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`
 - 피드백: `Toast`, `ErrorScreen`
+
+`CapacityInput`, `ExpandableDatePicker`는 흰 카드가 아니라 화면 배경 위에 바로 둘 때 `onPage`를 준다(필드가 흰색이 된다).
 
 ## 피드백 역할
 
@@ -69,7 +77,7 @@ UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.
 
 - 포커스마다 도는 재조회의 실패 토스트는 `dedupeKey`를 반드시 준다(`showTopToast({ message, variant, dedupeKey })`). 탭을 오가는 동안 같은 문구가 큐에 쌓이지 않게 한다. 예: `fridge-search:error`, `explore:refresh-error`, `my-recipes:refresh-error`, `auth:session-expired`.
 - 목록 화면은 최초 로드 실패를 `ErrorScreen`(+재시도)으로, 로드 성공 이후의 재조회 실패를 "목록 유지 + error TopToast"로 구분한다. 실패를 빈 상태 문구로 보여주지 않는다.
-- 탭 화면에서 `ErrorScreen`을 쓸 때는 플로팅 탭 바(absolute)가 하단 버튼을 가리므로 래퍼에 `paddingBottom: 80`과 배경 `Colors.surfaceSubtle`을 준다. 현재 냉장고/공용 레시피/내 레시피 세 탭에 같은 값 80이 중복돼 있다(출시 후 `ErrorScreen` prop 또는 theme 토큰으로 일원화 검토).
+- 탭 화면에서 `ErrorScreen`을 쓸 때는 탭 바가 하단 버튼을 가리지 않게 래퍼에 `paddingBottom: TabBar.occupiedHeight`를 준다. 하단 inset은 `ErrorScreen`이 스스로 더한다.
 - 제출형 화면은 실패 시 TopToast를 띄우고 화면에 머물러 재시도할 수 있게 하며, 성공 토스트는 실제 성공 시에만 띄운다. 예: `app/cooking-complete.tsx`.
 - 알려진 한계: iOS `fullScreenModal` 화면과 RN `Modal`(알림함, 확인 모달 스크림) 위에서는 TopToast가 가려질 수 있다. 모달 안에서 난 실패는 모달을 먼저 닫거나 inline으로 보여준다(`DeletePasswordModal`). 상세와 후속 조치는 `docs/quality/prelaunch-open-items.md`의 B-1.
 
@@ -90,11 +98,10 @@ UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.
 
 `DESIGN_SYSTEM.md`와 코드 주석에서 확인:
 
-- 단순 구분선보다 배경 레이어와 여백을 우선한다.
-- primary CTA는 초록 계열 gradient를 사용한다.
-- floating/tab bar 계열은 glassmorphism 방향을 사용한다.
+- 카드는 그림자·테두리 없이 배경색 차이로 구분한다. 그룹 목록의 행 사이에는 `Separator`를 쓴다.
+- 주 버튼은 단색 `primary` 캡슐이다. 그라데이션을 쓰지 않는다.
 - 순수 검정 대신 `Colors.onSurface`를 사용한다.
-- 카드/칩/바텀시트는 `constants/theme.ts`의 radius/spacing/shadow 토큰을 따른다.
+- 크기·간격·반경·누름 반응은 `constants/theme.ts` 토큰을 쓴다.
 
 예외:
 
