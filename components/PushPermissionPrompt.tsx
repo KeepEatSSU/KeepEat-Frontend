@@ -36,6 +36,11 @@ const ASKED_KEY = "keepeat:askedPushPermission";
 // 수명 전체를 기다리면 그 사이 다른 화면(등록 등)으로 이동한 뒤에 뜰 수 있다.
 const PROMPT_DELAY_MS = 1_800;
 
+/** 사전 안내 표시 기록 삭제(디버그 메뉴). 다음 로그인 상태 진입 때 안내가 다시 뜬다. */
+export async function clearPushPermissionPromptRecord(): Promise<void> {
+  await AsyncStorage.removeItem(ASKED_KEY);
+}
+
 export function PushPermissionPrompt() {
   const { isAuthenticated, user } = useAuth();
   const [visible, setVisible] = useState(false);

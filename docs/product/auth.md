@@ -187,7 +187,7 @@ iOS 전용. 클라이언트는 구현돼 있으나 **기능 플래그 기본 off
 
 노출 조건(`services/appleAuth.ts`의 `isAppleLoginAvailable()`):
 
-1. `EXPO_PUBLIC_APPLE_SIGN_IN`이 `"1"` 또는 `"true"`(공백·대소문자 무시) → `constants/config.ts`의 `FEATURE_FLAGS.appleSignIn`. 미설정이면 여기서 끝난다(네이티브에 묻지 않는다).
+1. `EXPO_PUBLIC_APPLE_SIGN_IN`이 `"1"` 또는 `"true"`(공백·대소문자 무시) → `constants/config.ts`의 `FEATURE_FLAGS.appleSignIn`, 조회는 `utils/featureFlags.ts` `getFeatureFlag`. 미설정이면 여기서 끝난다(네이티브에 묻지 않는다).
 2. `Platform.OS === "ios"`. Android 는 플래그가 켜져 있어도 false.
 3. `AppleAuthentication.isAvailableAsync()` — 기기/OS 지원 여부. 네이티브 모듈이 없는 빌드(모듈 추가 전 바이너리)에서는 패키지가 false 를 돌려준다.
 

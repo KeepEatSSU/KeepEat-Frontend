@@ -24,7 +24,8 @@
 | `context/` | 앱 전역 상태. 인증, 알림, 식재료 마스터, AI 레시피 추천 컨텍스트가 있다. |
 | `services/` | API 클라이언트와 도메인별 서비스 래퍼. DTO 매핑도 대부분 여기서 처리한다. |
 | `constants/` | 런타임 설정(`config.ts`: API URL, `LEGAL_URLS`, `SUPPORT_EMAIL`), 도메인 타입, 디자인 토큰, 필터, 식재료 마스터 seed, OCR 로딩 팁(`ocrTips.ts`). |
-| `utils/` | 날짜 유틸, 알림 라우팅, 레시피 인분 계산, AI 결과 poller, AI 추천 접수 실패 분류(`recipeGenerationRequest.ts`), 레시피 신고 사유·검증·실패 문구(`recipeReport.ts`), 크롭 좌표 환산(`cropGeometry.ts`), OCR 업로드 크기 예산(`ocrUploadBudget.ts`), 계정 화면 실패 분류(`accountErrors.ts`: 현재 비밀번호 불일치 문구, 가입 인증번호 "다시 확인" 표시 여부), 등록 검증 규칙, 비밀번호 정책, 제출 가드, 외부 링크 열기(`openExternalUrl.ts`), 계정 provider 판정/표시(`authProvider.ts`) 등 헬퍼. |
+| `utils/` | 날짜 유틸, 알림 라우팅, 레시피 인분 계산, AI 결과 poller, AI 추천 접수 실패 분류(`recipeGenerationRequest.ts`), 레시피 신고 사유·검증·실패 문구(`recipeReport.ts`), 크롭 좌표 환산(`cropGeometry.ts`), OCR 업로드 크기 예산(`ocrUploadBudget.ts`), 계정 화면 실패 분류(`accountErrors.ts`: 현재 비밀번호 불일치 문구, 가입 인증번호 "다시 확인" 표시 여부), 등록 검증 규칙, 비밀번호 정책, 제출 가드, 외부 링크 열기(`openExternalUrl.ts`), 계정 provider 판정/표시(`authProvider.ts`), 앱 환경 판별(`appEnvironment.ts`), 화면 계산용 현재 시각(`now.ts`), 디버그 메뉴 노출 판정(`debugMenu.ts`), 기능 플래그 조회(`featureFlags.ts`), API 전송 단계 디버그 확장 지점(`debugTransport.ts`) 등 헬퍼. |
+| `debug/` | local·demo 전용 디버그 메뉴 본체(화면, 배지, 동작, 목업, API 로그). `utils/debugMenu.ts`만 조건부로 불러오고 prod 번들에는 포함되지 않는다(`docs/frontend/debug-menu.md`). |
 | `hooks/` | 공용 커스텀 훅. 현재 `useSheetGesture.ts`가 있다. |
 | `mocks/` | `mocks/devAuth.ts`만 남아 있다. dev 전용 인증 우회 fixture이며 `__DEV__ && DEV_BYPASS_AUTH` 이중 게이트로만 쓰인다. |
 | `plugins/` | 로컬 Expo config plugin. `withAndroidPlayCompat.js`는 Play 출시용 AndroidManifest 보정(Android 16 대화면 세로 letterbox 유지 property, 카메라 `uses-feature` `required=false`, 권한 없이 exported 로 들어오는 라이브러리 activity 정리 — Compose `PreviewActivity` 제거·canhub `CropImageActivity` `exported=false` 등)이다. `app.json` `plugins`에 등록돼 prebuild 때 적용된다. 항목별 이유는 파일 주석과 `docs/frontend/environment-configuration.md`. |
@@ -76,6 +77,7 @@ Provider 순서에서 확인된 제약:
 - `cooking-ready`
 - `cooking-step`
 - `cooking-complete`
+- `debug` (local·demo 전용)
 
 탭 화면:
 

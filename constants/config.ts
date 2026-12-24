@@ -82,6 +82,8 @@ export function isFeatureFlagEnabled(value: string | undefined): boolean {
   return normalized === "1" || normalized === "true";
 }
 
+// 빌드 값. 앱 코드는 직접 읽지 않고 utils/featureFlags.ts getFeatureFlag 를 쓴다
+// (local/demo 디버그 메뉴의 오버라이드 반영).
 export const FEATURE_FLAGS = {
   /**
    * iOS Sign in with Apple 버튼 노출. 백엔드 계약(POST /api/users/oauth2/apple)
