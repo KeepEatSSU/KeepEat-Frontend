@@ -6,7 +6,7 @@ KeepEat 프론트엔드는 개발자가 아래 명령만 선택하도록 구성�
 | --- | --- | --- |
 | `npm run start:local` | `.env`의 `EXPO_PUBLIC_API_URL_LOCAL` | Metro + 개발용 앱(KeepEat Dev), 로컬 API |
 | `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + 개발용 앱(KeepEat Dev), 공용 demo API |
-| `eas build --profile development` | EAS `preview` Environment | 개발용 앱(dev client). Metro 에 붙는 유일한 앱 |
+| `npm run build:dev` | EAS `preview` Environment | 개발용 앱(dev client). Metro 에 붙는 유일한 앱 |
 | `eas build --profile demo` | EAS `preview` Environment의 `EXPO_PUBLIC_API_URL` | 설치 가능한 Demo 앱 |
 | `eas build --profile production` | EAS `production` Environment의 `EXPO_PUBLIC_API_URL` | 실제 Production 앱 |
 | `npm run update:demo` | EAS `preview` Environment | `demo` channel OTA update |
@@ -79,6 +79,10 @@ iOS 에서 Apple 로그인 버튼을 보려면 `EXPO_PUBLIC_APPLE_SIGN_IN=1`도 
   `APP_VARIANT`의 다른 값, `APP_ENV=prod`와의 조합은 config 오류다.
 - `eas.json`의 `development` profile 에는 값을 넣지 않았다. `eas.json`은 fingerprint 입력이라 고치면
   Demo·Production 의 runtimeVersion 이 바뀐다. EAS 가 빌드 때 설정하는 `EAS_BUILD_PROFILE`로 가른다.
+- EAS 빌드 시작 명령은 `npm run build:dev`(`APP_VARIANT=dev` + `eas build --profile development`)다.
+  `EAS_BUILD_PROFILE`은 빌드 서버에만 있고 EAS CLI 의 로컬 config 평가에는 없다(eas-cli 28.3.1 소스
+  확인). `eas build --profile development`를 직접 실행하면 서명 키와 runtimeVersion 은 Demo 기준,
+  서버 빌드는 개발용 기준이 되어 `Runtime version mismatch`로 실패한다.
 - `npm run start:local`, `start:demo`(`scripts/start-variant.mjs`)는 `APP_VARIANT=dev`를 넣는다. Metro
   manifest 의 이름·scheme·package 가 개발용 앱과 같아진다.
 - 로컬 설치: `APP_VARIANT=dev APP_ENV=demo npx expo run:android --device <AVD 이름>`. `android/`가 다른

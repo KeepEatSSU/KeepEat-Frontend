@@ -14,7 +14,7 @@
 | 아이콘 배경 | 파랑 | 주황 | 초록 |
 | 서버 | Metro 가 정한다(`start:demo` 공용 demo, `start:local` 내 컴퓨터) | `https://dev-api.keep3at.cloud` | `https://api.keep3at.cloud` |
 | JS 받는 곳 | Metro | 내장 번들, OTA | 내장 번들, OTA |
-| 만드는 곳 | `eas build --profile development` 또는 로컬 `expo run:android` | `eas build --profile demo`, GitHub Actions | `eas build --profile production` |
+| 만드는 곳 | `npm run build:dev` 또는 로컬 `expo run:android` | `eas build --profile demo`, GitHub Actions | `eas build --profile production` |
 | 용도 | 개발 | 팀 내부 테스트 | 스토어 출시 |
 
 - 개발용 앱과 Demo 앱은 같은 demo 서버 로그인 복귀 주소(`keepeat-demo://`)를 쓴다. 둘 다 설치돼 있으면
@@ -39,7 +39,7 @@ npm run start:local   # 내 컴퓨터의 백엔드(8080)에 붙는다
 ```
 
 - Expo Go 로는 실행되지 않는다. 기기나 에뮬레이터에 개발용 앱(KeepEat Dev)이 설치되어 있어야 한다.
-  `eas build --profile development --platform android`로 만들거나, 로컬에서
+  `npm run build:dev -- --platform android`로 만들거나, 로컬에서
   `APP_VARIANT=dev APP_ENV=demo npx expo run:android --device <AVD 이름>`으로 설치한다.
 - 두 명령은 개발용 앱을 대상으로 Metro 를 띄운다. Demo 앱과 Production 앱은 Metro 에 붙지 않는다. Demo
   앱은 아래 "팀원에게 나눠 줄 때"용이다. 개발용 앱을 설치해도 Demo 앱은 지워지지 않는다.
@@ -92,5 +92,4 @@ npm run start:local   # 내 컴퓨터의 백엔드(8080)에 붙는다
 ## 정해지지 않은 것
 
 - Firebase 에 개발용 앱(`com.kp.app.dev`) 등록
-
 - Android package 의 최종 값

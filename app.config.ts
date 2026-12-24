@@ -23,7 +23,10 @@ function resolveAppEnvironment(value: string | undefined): AppEnvironment {
 // - APP_VARIANT=dev: 로컬 실행·빌드(scripts/start-variant.mjs, expo run:android)
 // - EAS_BUILD_PROFILE=development: eas.json development profile. eas.json 은 fingerprint
 //   입력이라 고치면 Demo·Production 의 runtimeVersion 이 바뀐다. 그래서 eas.json 에 값을
-//   넣지 않고 EAS 가 설정하는 profile 이름으로 가른다.
+//   넣지 않고 EAS 가 설정하는 profile 이름으로 가른다. 이 값은 빌드 서버에만 있다. EAS CLI 는
+//   로컬에서 config 를 평가할 때(서명 키 선택, runtimeVersion 계산) 설정하지 않으므로 빌드
+//   시작은 APP_VARIANT=dev 를 함께 넣는 `npm run build:dev`로 한다. 없으면 로컬은 Demo,
+//   서버는 개발용 앱으로 계산해 runtimeVersion 불일치로 빌드가 실패한다.
 // 미설정이면 지금까지와 같은 앱(Demo 또는 Production)이다.
 type AppVariant = "dev" | "release";
 

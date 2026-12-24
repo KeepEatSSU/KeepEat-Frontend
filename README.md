@@ -62,6 +62,8 @@ iOS bundle identifier(`com.anonymous.keepeatfront`)는 iOS 출시 때 정합니�
 | Production | `production` profile | `KeepEat` | `com.kp.app` | `keepeat` |
 
 - 개발용 앱은 `APP_VARIANT=dev` 또는 `EAS_BUILD_PROFILE=development`로 정해집니다(`app.config.ts`).
+- 개발용 앱의 EAS 빌드 명령은 `npm run build:dev`입니다. `eas build --profile development` 직접 실행은
+  runtimeVersion 불일치로 실패합니다.
 - 개발용 앱과 Demo 앱은 demo 서버 로그인 복귀 주소 `keepeat-demo://oauth2/redirect`를 함께 등록합니다.
   둘 다 설치되어 있으면 Google 로그인 복귀 때 앱 선택 창이 뜹니다.
 
@@ -96,7 +98,7 @@ eas env:create --name APP_ENV --value prod --environment production --visibility
 Build와 Update는 profile/channel에 대응하는 Environment를 함께 사용합니다.
 
 ```bash
-eas build --profile development
+npm run build:dev
 eas build --profile demo
 eas build --profile production
 ```
