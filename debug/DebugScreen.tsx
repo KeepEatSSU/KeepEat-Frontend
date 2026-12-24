@@ -46,6 +46,8 @@ import {
   formatReportValue,
   type ReportEntry,
 } from "@/debug/environmentReport";
+import { ActionButton, InfoRow, ResultText, Section, uiStyles } from "@/debug/ui";
+import { FlagSection } from "@/debug/sections/FlagSection";
 import {
   Colors,
   FontSize,
@@ -84,82 +86,6 @@ function describeProbe(result: ProbeResult): string {
   return result.ok
     ? "GET /me 성공"
     : `GET /me 실패 (status ${result.status ?? "없음"})`;
-}
-
-// ─── 공용 블록 ────────────────────────────────────────────────────────────────
-
-function Section({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {note ? <Text style={styles.sectionNote}>{note}</Text> : null}
-      <View style={styles.card}>{children}</View>
-    </View>
-  );
-}
-
-function InfoRow({ label, value }: ReportEntry) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue} selectable>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function ActionButton({
-  label,
-  onPress,
-  disabled = false,
-  tone = "default",
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  tone?: "default" | "danger";
-  testID?: string;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      testID={testID}
-      style={({ pressed }) => [
-        styles.button,
-        tone === "danger" && styles.buttonDanger,
-        disabled && styles.buttonDisabled,
-        pressed && !disabled && { opacity: 0.7 },
-      ]}
-    >
-      <Text
-        style={[styles.buttonText, tone === "danger" && styles.buttonTextDanger]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function ResultText({ text }: { text: string | null }) {
-  if (!text) return null;
-  return (
-    <Text style={styles.resultText} selectable>
-      {text}
-    </Text>
-  );
 }
 
 // ─── 화면 ─────────────────────────────────────────────────────────────────────
@@ -357,7 +283,7 @@ export function DebugScreen() {
           {environmentEntries.map((entry) => (
             <InfoRow key={entry.label} {...entry} />
           ))}
-          <View style={styles.buttonRow}>
+          <View style={uiStyles.buttonRow}>
             <ActionButton
               label="전체 정보 공유"
               onPress={shareEnvironment}
@@ -393,7 +319,7 @@ export function DebugScreen() {
             style={styles.input}
             testID="debug.date.input"
           />
-          <View style={styles.buttonRow}>
+          <View style={uiStyles.buttonRow}>
             {DATE_SHIFTS.map((shift) => (
               <ActionButton
                 key={shift.label}
@@ -402,7 +328,7 @@ export function DebugScreen() {
               />
             ))}
           </View>
-          <View style={styles.buttonRow}>
+          <View style={uiStyles.buttonRow}>
             <ActionButton
               label="적용"
               onPress={applyDate}
@@ -418,12 +344,14 @@ export function DebugScreen() {
           <ResultText text={dateResult} />
         </Section>
 
+        <FlagSection />
+
         <Section
           title="푸시 알림"
           note={`로컬 알림. 앱 실행 중에는 인앱 알림으로 표시. OS 알림 탭 경로는 지연 발송 후 앱을 백그라운드로 전환해 확인.`}
         >
           <InfoRow label="알림 권한" value={formatReportValue(permissionStatus)} />
-          <View style={styles.buttonRow}>
+          <View style={uiStyles.buttonRow}>
             <ActionButton
               label={pushDelayed ? `지연 ${PUSH_DELAY_SECONDS}초` : "즉시"}
               onPress={() => setPushDelayed((value) => !value)}
@@ -431,10 +359,10 @@ export function DebugScreen() {
             />
           </View>
           {TEST_NOTIFICATIONS.map((item) => (
-            <View key={item.type} style={styles.actionRow}>
-              <View style={styles.actionRowText}>
-                <Text style={styles.infoLabel}>{item.label}</Text>
-                <Text style={styles.actionRowMeta}>
+            <View key={item.type} style={uiStyles.actionRow}>
+              <View style={uiStyles.actionRowText}>
+                <Text style={uiStyles.infoLabel}>{item.label}</Text>
+                <Text style={uiStyles.actionRowMeta}>
                   {item.type} → {item.route}
                 </Text>
               </View>
@@ -447,7 +375,7 @@ export function DebugScreen() {
             </View>
           ))}
           {!pushAllowed ? (
-            <Text style={styles.sectionNote}>알림 권한 없음. 발송 비활성화.</Text>
+            <Text style={uiStyles.sectionNote}>알림 권한 없음. 발송 비활성화.</Text>
           ) : null}
           <ResultText text={pushResult} />
         </Section>
@@ -456,10 +384,10 @@ export function DebugScreen() {
           title="세션"
           note="기기 저장 토큰만 변경. 서버 세션 폐기 요청 없음."
         >
-          <View style={styles.actionRow}>
-            <View style={styles.actionRowText}>
-              <Text style={styles.infoLabel}>access token 만료</Text>
-              <Text style={styles.actionRowMeta}>401 → refresh → 재시도</Text>
+          <View style={uiStyles.actionRow}>
+            <View style={uiStyles.actionRowText}>
+              <Text style={uiStyles.infoLabel}>access token 만료</Text>
+              <Text style={uiStyles.actionRowMeta}>401 → refresh → 재시도</Text>
             </View>
             <ActionButton
               label="실행"
@@ -468,10 +396,10 @@ export function DebugScreen() {
               testID="debug.session.expire-access-button"
             />
           </View>
-          <View style={styles.actionRow}>
-            <View style={styles.actionRowText}>
-              <Text style={styles.infoLabel}>세션 만료</Text>
-              <Text style={styles.actionRowMeta}>
+          <View style={uiStyles.actionRow}>
+            <View style={uiStyles.actionRowText}>
+              <Text style={uiStyles.infoLabel}>세션 만료</Text>
+              <Text style={uiStyles.actionRowMeta}>
                 refresh 거절 → 만료 안내 → /login
               </Text>
             </View>
@@ -483,10 +411,10 @@ export function DebugScreen() {
               testID="debug.session.expire-session-button"
             />
           </View>
-          <View style={styles.actionRow}>
-            <View style={styles.actionRowText}>
-              <Text style={styles.infoLabel}>강제 로그아웃</Text>
-              <Text style={styles.actionRowMeta}>로컬 세션 정리</Text>
+          <View style={uiStyles.actionRow}>
+            <View style={uiStyles.actionRowText}>
+              <Text style={uiStyles.infoLabel}>강제 로그아웃</Text>
+              <Text style={uiStyles.actionRowMeta}>로컬 세션 정리</Text>
             </View>
             <ActionButton
               label="실행"
@@ -504,8 +432,8 @@ export function DebugScreen() {
           note="토큰 제외. 메모리 상태는 앱 재시작 후 반영. 알림 권한 안내 재표시 조건: 권한 미허용, 재요청 가능 상태."
         >
           {STORAGE_RESET_ITEMS.map((item) => (
-            <View key={item.key} style={styles.actionRow}>
-              <Text style={[styles.infoLabel, styles.actionRowText]}>
+            <View key={item.key} style={uiStyles.actionRow}>
+              <Text style={[uiStyles.infoLabel, uiStyles.actionRowText]}>
                 {item.label}
               </Text>
               <ActionButton
@@ -515,7 +443,7 @@ export function DebugScreen() {
               />
             </View>
           ))}
-          <View style={styles.buttonRow}>
+          <View style={uiStyles.buttonRow}>
             <ActionButton
               label="전체 초기화"
               onPress={() => void resetAll()}
@@ -552,78 +480,6 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxl,
     gap: Spacing.lg,
   },
-  section: {
-    gap: Spacing.xs,
-  },
-  sectionTitle: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-  },
-  sectionNote: {
-    fontSize: FontSize.labelMd,
-    color: Colors.outline,
-  },
-  card: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: Spacing.md,
-  },
-  infoLabel: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
-  },
-  infoValue: {
-    flexShrink: 1,
-    textAlign: "right",
-    fontSize: FontSize.bodySm,
-    color: Colors.onSurface,
-  },
-  actionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.md,
-  },
-  actionRowText: {
-    flex: 1,
-  },
-  actionRowMeta: {
-    fontSize: FontSize.labelSm,
-    color: Colors.outline,
-  },
-  buttonRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  button: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.surfaceContainer,
-  },
-  buttonDanger: {
-    backgroundColor: Colors.errorContainer,
-  },
-  buttonDisabled: {
-    opacity: 0.4,
-  },
-  buttonText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  buttonTextDanger: {
-    color: Colors.error,
-  },
   input: {
     backgroundColor: Colors.fieldBackground,
     borderRadius: Radius.md,
@@ -631,9 +487,5 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     fontSize: FontSize.bodyMd,
     color: Colors.onSurface,
-  },
-  resultText: {
-    fontSize: FontSize.labelMd,
-    color: Colors.primary,
   },
 });

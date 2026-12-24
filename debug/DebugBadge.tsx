@@ -1,4 +1,5 @@
-// 디버그 설정 적용 표시. 루트 레이아웃에 1개. 적용 중인 설정이 없으면 렌더하지 않는다.
+// 디버그 설정 적용 표시. 루트 레이아웃에 1개, 알림함(RN Modal)
+// 안에 1개. 적용 중인 설정이 없으면 렌더하지 않는다.
 // 터치를 가로채지 않는다(pointerEvents none).
 //
 // 위치: 화면 왼쪽 가장자리, 세로 표기. 상단은 상태바·화면 제목, 하단은 탭 바·CTA 와
@@ -6,18 +7,13 @@
 
 import { useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { hasFlagOverrides, subscribeFlagOverrides } from "@/debug/flagOverrides";
+import { activeDebugLabels } from "@/debug/badgeLabels";
 import { getNowOverride, subscribeNowOverride } from "@/utils/now";
 import { Colors, FontSize, FontWeight, Radius, Spacing } from "@/constants/theme";
 
-const BADGE_LENGTH = 160;
+const BADGE_LENGTH = 200;
 const BADGE_THICKNESS = 14;
-
-/** 적용 중인 디버그 설정 표기 목록. 예: ["DATE 12-25"]. */
-export function activeDebugLabels(nowOverride: string | null): string[] {
-  const labels: string[] = [];
-  if (nowOverride) labels.push(`DATE ${nowOverride.slice(5)}`);
-  return labels;
-}
 
 export function DebugBadge() {
   const nowOverride = useSyncExternalStore(
@@ -25,7 +21,12 @@ export function DebugBadge() {
     getNowOverride,
     getNowOverride,
   );
-  const labels = activeDebugLabels(nowOverride);
+  const flagsOverridden = useSyncExternalStore(
+    subscribeFlagOverrides,
+    hasFlagOverrides,
+    hasFlagOverrides,
+  );
+  const labels = activeDebugLabels({ nowOverride, flagsOverridden });
   if (labels.length === 0) return null;
 
   return (
