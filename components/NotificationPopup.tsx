@@ -40,6 +40,11 @@ import type {
 import { formatRelativeTime } from "@/utils/dateUtils";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { useNotifications } from "@/context/NotificationContext";
+import { debugMenu } from "@/utils/debugMenu";
+
+// RN Modal 은 별도 네이티브 창이라 루트 레이아웃의 디버그 배지가 가려진다. 알림함
+// 안에 같은 배지를 한 번 더 그린다. prod 에서는 null.
+const DebugBadge = debugMenu?.DebugBadge ?? null;
 
 // Per-type icon + accent color. Kept inline (not a separate config file)
 // because the popup is the only consumer.
@@ -466,6 +471,7 @@ export function NotificationPopup({
           // 즉시 모달을 닫고 낙관적으로 진행하므로 막아둘 진행 중 상태가 없다.
           onRequestClose={() => setConfirmDeleteVisible(false)}
         />
+        {DebugBadge ? <DebugBadge /> : null}
       </View>
     </Modal>
   );

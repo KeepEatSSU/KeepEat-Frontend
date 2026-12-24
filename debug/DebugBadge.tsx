@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { hasFlagOverrides, subscribeFlagOverrides } from "@/debug/flagOverrides";
+import { isMockActive, subscribeMockStates } from "@/debug/mock/store";
 import { activeDebugLabels } from "@/debug/badgeLabels";
 import { getNowOverride, subscribeNowOverride } from "@/utils/now";
 import { Colors, FontSize, FontWeight, Radius, Spacing } from "@/constants/theme";
@@ -21,12 +22,13 @@ export function DebugBadge() {
     getNowOverride,
     getNowOverride,
   );
+  const mockActive = useSyncExternalStore(subscribeMockStates, isMockActive, isMockActive);
   const flagsOverridden = useSyncExternalStore(
     subscribeFlagOverrides,
     hasFlagOverrides,
     hasFlagOverrides,
   );
-  const labels = activeDebugLabels({ nowOverride, flagsOverridden });
+  const labels = activeDebugLabels({ nowOverride, mockActive, flagsOverridden });
   if (labels.length === 0) return null;
 
   return (

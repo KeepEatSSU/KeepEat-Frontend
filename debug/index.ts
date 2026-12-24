@@ -11,3 +11,4 @@ void restoreFlagOverrides();
 
 export { DebugScreen } from "@/debug/DebugScreen";
 export { DebugBadge } from "@/debug/DebugBadge";
+export { useMockScreenKey } from "@/debug/mock/store";

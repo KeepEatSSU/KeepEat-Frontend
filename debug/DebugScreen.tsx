@@ -49,6 +49,7 @@ import {
 import { ActionButton, InfoRow, ResultText, Section, uiStyles } from "@/debug/ui";
 import { ApiLogSection } from "@/debug/sections/ApiLogSection";
 import { FlagSection } from "@/debug/sections/FlagSection";
+import { MockSection } from "@/debug/sections/MockSection";
 import {
   Colors,
   FontSize,
@@ -344,6 +345,8 @@ export function DebugScreen() {
           </View>
           <ResultText text={dateResult} />
         </Section>
+
+        <MockSection />
 
         <FlagSection />
 

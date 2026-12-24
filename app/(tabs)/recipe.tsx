@@ -64,6 +64,7 @@ import {
   toggleReaction,
   type MyRecipeListEntryDto,
 } from "@/services/recipes";
+import { useDebugScreenKey } from "@/utils/debugScreenKey";
 
 const CAL_NO_LIMIT = 1500;
 
@@ -75,7 +76,13 @@ const SORT_LABELS: Record<RecipeSortKey, string> = {
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
+// 디버그 목업 전환 시 화면 상태를 비운다(utils/debugScreenKey.ts). prod 는 고정 key.
 export default function RecipeScreen() {
+  const screenKey = useDebugScreenKey("myRecipes");
+  return <RecipeScreenContent key={screenKey} />;
+}
+
+function RecipeScreenContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showTopToast } = useToast();
