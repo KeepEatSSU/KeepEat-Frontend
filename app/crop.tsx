@@ -21,12 +21,13 @@ import * as ImageManipulator from "expo-image-manipulator";
 
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
-  Radius,
-  Shadows,
   LetterSpacing,
+  Press,
+  Radius,
+  Spacing,
 } from "@/constants/theme";
 import { OCR_LOADING_TIPS } from "@/constants/ocrTips";
 import {
@@ -93,7 +94,7 @@ function ProcessingOverlay({
           accessibilityLabel="인식 취소"
           style={({ pressed }) => [
             styles.overlayCancelBtn,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Text style={styles.overlayCancelText}>취소</Text>
@@ -490,7 +491,7 @@ export default function CropScreen() {
           }}
           style={({ pressed }) => [
             styles.cancelBtn,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Text style={styles.cancelText}>취소</Text>
@@ -587,7 +588,7 @@ export default function CropScreen() {
             styles.ocrButton,
             isCtaDisabled ? styles.ocrButtonDisabled : styles.ocrButtonActive,
             !isCtaDisabled &&
-              pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+              pressed && Press.filled,
           ]}
         >
           {/* Label hidden while processing: the overlay "취소" sits exactly
@@ -630,7 +631,7 @@ const styles = StyleSheet.create({
     height: 56,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     zIndex: 60,
   },
   cancelBtn: {
@@ -639,12 +640,12 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.regular,
     color: Colors.primary,
   },
   mainArea: {
     flex: 1,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -763,12 +764,12 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xl,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.xl,
+    backgroundColor: Colors.surfaceContainer,
+    borderRadius: Radius.full,
   },
   helpText: {
     fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   inlineValidation: {
@@ -789,27 +790,26 @@ const styles = StyleSheet.create({
     color: Colors.error,
   },
   bottomArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
   },
   // Matches detail.tsx "수정 완료" (saveBtn) so all primary CTAs share the
   // same flat single-color shape, no gradient/glow.
   ocrButton: {
-    height: 56,
-    borderRadius: Radius.xl,
+    height: Control.buttonHeight,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
   ocrButtonActive: {
     backgroundColor: Colors.primary,
-    ...Shadows.fab,
   },
   ocrButtonDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
   },
   ocrButtonText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
     letterSpacing: LetterSpacing.tight,
   },
@@ -832,7 +832,7 @@ const styles = StyleSheet.create({
   },
   progressText: {
     fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.extraBold,
+    fontWeight: FontWeight.bold,
     color: "#FFFFFF",
     letterSpacing: LetterSpacing.tight,
   },
@@ -855,13 +855,12 @@ const styles = StyleSheet.create({
   },
   tipTitle: {
     fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: "rgba(255, 255, 255, 0.70)",
-    letterSpacing: LetterSpacing.wide,
   },
   tipBody: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: "#FFFFFF",
     textAlign: "center",
     lineHeight: 24,
@@ -872,21 +871,21 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   // Opaque, same as ConfirmModal's cancel button — a translucent face let
   // the disabled CTA underneath show through (device QA 2026-09-24).
   overlayCancelBtn: {
-    height: 56,
-    borderRadius: Radius.xl,
+    height: Control.buttonHeight,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.surfaceContainerHigh,
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   overlayCancelText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
 });

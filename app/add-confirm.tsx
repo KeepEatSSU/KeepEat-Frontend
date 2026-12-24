@@ -7,10 +7,11 @@ import { useToast } from "@/components/Toast";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
+  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -410,7 +411,7 @@ export default function AddConfirmScreen() {
             onPress={addEmpty}
             style={({ pressed }) => [
               styles.addMoreBtn,
-              pressed && { opacity: 0.7 },
+              pressed && Press.filled,
             ]}
           >
             <Ionicons name="add-circle" size={24} color={Colors.primary} />
@@ -430,7 +431,7 @@ export default function AddConfirmScreen() {
           style={({ pressed }) => [
             styles.cancelBtn,
             submitting && styles.cancelBtnDisabled,
-            pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] },
+            pressed && Press.filled,
           ]}
         >
           <Text style={styles.cancelBtnText}>취소</Text>
@@ -448,7 +449,7 @@ export default function AddConfirmScreen() {
             (cannotSubmit || submitting) && styles.confirmBtnDisabled,
             !cannotSubmit &&
               !submitting &&
-              pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
+              pressed && Press.filled,
           ]}
         >
           {submitting ? (
@@ -524,27 +525,26 @@ const styles = StyleSheet.create({
 
   // Scroll
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.base,
     paddingBottom: 120,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
   },
 
   // Add more
   addMoreBtn: {
-    paddingVertical: Spacing.xxl,
+    flexDirection: "row",
+    minHeight: Control.rowHeight,
     borderRadius: Radius.xl,
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: "rgba(187, 203, 187, 0.30)",
+    backgroundColor: Colors.surfaceContainerLowest,
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
   },
   addMoreText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
   },
   inlineValidation: {
     flexDirection: "row",
@@ -567,45 +567,41 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   cancelBtn: {
     height: Glass.bottomBarActionHeight,
-    paddingHorizontal: Spacing.xl,
-    borderRadius: Radius.xl,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radius.full,
     backgroundColor: Colors.secondaryContainer,
     alignItems: "center",
     justifyContent: "center",
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
   },
   cancelBtnDisabled: {
     opacity: 0.4,
   },
   cancelBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSecondaryContainer,
   },
   confirmBtn: {
     flex: 1,
     height: Glass.bottomBarActionHeight,
-    borderRadius: Radius.xl,
-    backgroundColor: GlassAction.primaryBackground,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
   },
   confirmBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHighest,
   },
   confirmBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   confirmBtnTextDisabled: {
@@ -614,7 +610,7 @@ const styles = StyleSheet.create({
   },
   confirmHint: {
     fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     opacity: 0.5,
   },

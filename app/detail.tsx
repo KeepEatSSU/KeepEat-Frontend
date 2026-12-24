@@ -27,14 +27,13 @@ import { IngredientIcon } from "@/components/IngredientIcon";
 import { useToast } from "@/components/Toast";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
-  Radius,
-  Shadows,
   LetterSpacing,
+  Press,
+  Radius,
+  Spacing,
 } from "@/constants/theme";
 import {
   UNITS,
@@ -97,7 +96,7 @@ function StorageChips({
             style={({ pressed }) => [
               styles.storageChip,
               isActive && styles.storageChipActive,
-              pressed && { opacity: 0.8 },
+              pressed && Press.filled,
             ]}
           >
             <Text
@@ -589,7 +588,7 @@ function DetailEditor({
           style={({ pressed }) => [
             styles.headerBtn,
             submitting && styles.headerActionDisabled,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Ionicons name="close" size={24} color={Colors.onSurface} />
@@ -613,7 +612,7 @@ function DetailEditor({
           style={({ pressed }) => [
             styles.deleteBtn,
             submitting && styles.headerActionDisabled,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Text style={styles.deleteBtnText}>삭제</Text>
@@ -669,7 +668,6 @@ function DetailEditor({
               accessibilityLabel={nicknameIsDisplayName ? "이름" : "별명 (선택)"}
             />
           </View>
-          <View style={styles.heroUnderline} />
           {nameError !== "" && (
             <View style={[styles.errorRow, styles.heroErrorRow]}>
               <Ionicons
@@ -776,7 +774,7 @@ function DetailEditor({
           style={({ pressed }) => [
             styles.saveBtn,
             canSave ? styles.saveBtnActive : styles.saveBtnDisabled,
-            pressed && canSave && { opacity: 0.9 },
+            pressed && canSave && Press.filled,
           ]}
         >
           <Text
@@ -858,20 +856,21 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
   deleteBtn: {
-    backgroundColor: Colors.surfaceContainerHigh,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.lg,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: Spacing.xs,
   },
   deleteBtnText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
+    color: Colors.error,
   },
 
   // Scroll — bottom glass action overlays the content; leave breathing room
@@ -880,32 +879,30 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 112,
   },
 
   // ── Bottom save action ──
   saveBtnArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   saveBtn: {
     height: Glass.bottomBarActionHeight,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
   },
   saveBtnActive: {
-    backgroundColor: GlassAction.primaryBackground,
+    backgroundColor: Colors.primary,
   },
   saveBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
   },
   saveBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
     letterSpacing: LetterSpacing.tight,
   },
@@ -916,38 +913,33 @@ const styles = StyleSheet.create({
   // Icon slot (sits between header and hero nickname)
   iconSlot: {
     alignItems: "center",
-    marginTop: Spacing.xl,
+    marginTop: Spacing.base,
   },
 
   // Hero
   hero: {
     alignItems: "center",
     marginTop: Spacing.base,
-    marginBottom: 40,
+    marginBottom: Spacing.xl,
   },
   heroInputWrap: {
     borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    marginBottom: 6,
+    minWidth: "60%",
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   heroInputWrapFocused: {
-    backgroundColor: "rgba(0, 109, 55, 0.06)",
+    backgroundColor: Colors.primaryTint,
   },
   heroInput: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.headlineSm,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     textAlign: "center",
     padding: 0,
     margin: 0,
-  },
-  heroUnderline: {
-    height: 4,
-    width: "80%",
-    backgroundColor: "rgba(46, 204, 113, 0.25)",
-    borderRadius: Radius.full,
   },
 
   // Controls container
@@ -970,34 +962,32 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   errorText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
   },
 
   // ── Storage Chips ──
   storageRow: {
     flexDirection: "row",
-    gap: Spacing.md,
+    gap: 2,
+    padding: 2,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.surfaceContainer,
   },
   storageChip: {
     flex: 1,
-    // Match ExpandableDatePicker header paddingVertical (Spacing.md) for identical field height
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.xl,
+    minHeight: 44,
+    borderRadius: Radius.lg - 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.surfaceContainerHigh,
   },
   storageChipActive: {
     backgroundColor: Colors.primary,
-    ...Shadows.fab,
-    borderWidth: 3,
-    borderColor: "rgba(46, 204, 113, 0.20)",
   },
   storageChipText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
   storageChipTextActive: {
@@ -1009,15 +999,14 @@ const styles = StyleSheet.create({
   // drifts, sync both call sites (a future round can extract this into a
   // shared ExpiryGroupCard component).
   expiryGroup: {
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.lg,
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.xl,
     padding: Spacing.base,
     gap: Spacing.sm,
   },
   expiryGroupLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
 });
