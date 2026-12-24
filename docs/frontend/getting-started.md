@@ -3,16 +3,24 @@
 새로 합류한 사람이 앱을 실행하고 변경을 내보내기까지 필요한 것만 적는다. 세부 규칙과
 근거는 `environment-configuration.md`에 있다.
 
-## 앱은 두 개다
+## 앱은 세 개다
 
-코드는 하나이고, 환경에 따라 앱이 두 개로 만들어진다. 한 기기에 같이 설치할 수 있다.
+코드는 하나이고, 환경에 따라 앱이 세 개로 만들어진다. 한 기기에 같이 설치할 수 있다.
 
-| | Demo 앱 | Production 앱 |
-| --- | --- | --- |
-| 앱 이름 | KeepEat Demo | KeepEat |
-| 아이콘 배경 | 주황 | 초록 |
-| 서버 | `https://dev-api.keep3at.cloud` 또는 내 컴퓨터 | `https://api.keep3at.cloud` |
-| 용도 | 개발, 팀 내부 테스트 | 스토어 출시 |
+| | 개발용 앱 | Demo 앱 | Production 앱 |
+| --- | --- | --- | --- |
+| 앱 이름 | KeepEat Dev | KeepEat Demo | KeepEat |
+| Android package | `com.kp.app.dev` | `com.kp.app.demo` | `com.kp.app` |
+| 아이콘 배경 | 파랑 | 주황 | 초록 |
+| 서버 | Metro 가 정한다(`start:demo` 공용 demo, `start:local` 내 컴퓨터) | `https://dev-api.keep3at.cloud` | `https://api.keep3at.cloud` |
+| JS 받는 곳 | Metro | 내장 번들, OTA | 내장 번들, OTA |
+| 만드는 곳 | `eas build --profile development` 또는 로컬 `expo run:android` | `eas build --profile demo`, GitHub Actions | `eas build --profile production` |
+| 용도 | 개발 | 팀 내부 테스트 | 스토어 출시 |
+
+- 개발용 앱과 Demo 앱은 같은 demo 서버 로그인 복귀 주소(`keepeat-demo://`)를 쓴다. 둘 다 설치돼 있으면
+  Google 로그인 복귀 때 앱 선택 창이 뜬다. 로그인을 시작한 앱을 고른다.
+- 개발용 앱은 `google-services.json`에 `com.kp.app.dev`가 등록되기 전까지 원격 푸시를 받지 않는다
+  (`environment-configuration.md` "EAS Build와 Update").
 
 2026-12-13 현재 Production 서버는 배포 전이라 Production 앱은 만들 수 없다.
 
@@ -30,10 +38,11 @@ npm run start:demo    # 공용 demo 서버에 붙는다. 백엔드를 띄우지 
 npm run start:local   # 내 컴퓨터의 백엔드(8080)에 붙는다
 ```
 
-- Expo Go 로는 실행되지 않는다. 기기나 에뮬레이터에 development build(dev client)가 설치되어
-  있어야 한다. `eas build --profile development --platform android`로 만들거나 이미 만든 파일을
-  받는다.
-- `demo` profile 로 만든 설치형 앱은 Metro 에 붙지 않는다. 그 앱은 아래 "팀원에게 나눠 줄 때"용이다.
+- Expo Go 로는 실행되지 않는다. 기기나 에뮬레이터에 개발용 앱(KeepEat Dev)이 설치되어 있어야 한다.
+  `eas build --profile development --platform android`로 만들거나, 로컬에서
+  `APP_VARIANT=dev APP_ENV=demo npx expo run:android --device <AVD 이름>`으로 설치한다.
+- 두 명령은 개발용 앱을 대상으로 Metro 를 띄운다. Demo 앱과 Production 앱은 Metro 에 붙지 않는다. Demo
+  앱은 아래 "팀원에게 나눠 줄 때"용이다. 개발용 앱을 설치해도 Demo 앱은 지워지지 않는다.
 - Android 에뮬레이터에서 로컬 백엔드는 `http://10.0.2.2:8080`이다.
 - 코드를 바꾼 뒤에는 `npm run verify`를 돌린다.
 
@@ -81,5 +90,7 @@ npm run start:local   # 내 컴퓨터의 백엔드(8080)에 붙는다
   앱이 남는다.
 
 ## 정해지지 않은 것
+
+- Firebase 에 개발용 앱(`com.kp.app.dev`) 등록
 
 - Android package 의 최종 값

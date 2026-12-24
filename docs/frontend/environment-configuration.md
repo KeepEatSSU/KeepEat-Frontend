@@ -4,8 +4,9 @@ KeepEat 프론트엔드는 개발자가 아래 명령만 선택하도록 구성�
 
 | 명령 | API 값 위치 | 결과 |
 | --- | --- | --- |
-| `npm run start:local` | `.env`의 `EXPO_PUBLIC_API_URL_LOCAL` | Metro + Demo 앱, 로컬 API |
-| `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + Demo 앱, 공용 demo API |
+| `npm run start:local` | `.env`의 `EXPO_PUBLIC_API_URL_LOCAL` | Metro + 개발용 앱(KeepEat Dev), 로컬 API |
+| `npm run start:demo` | `.env`의 `EXPO_PUBLIC_API_URL_DEMO` | Metro + 개발용 앱(KeepEat Dev), 공용 demo API |
+| `eas build --profile development` | EAS `preview` Environment | 개발용 앱(dev client). Metro 에 붙는 유일한 앱 |
 | `eas build --profile demo` | EAS `preview` Environment의 `EXPO_PUBLIC_API_URL` | 설치 가능한 Demo 앱 |
 | `eas build --profile production` | EAS `production` Environment의 `EXPO_PUBLIC_API_URL` | 실제 Production 앱 |
 | `npm run update:demo` | EAS `preview` Environment | `demo` channel OTA update |
@@ -63,19 +64,35 @@ iOS 에서 Apple 로그인 버튼을 보려면 `EXPO_PUBLIC_APPLE_SIGN_IN=1`도 
 
 ## 앱 환경과 네이티브 식별자
 
-`APP_ENV`는 실행 스크립트와 EAS profile이 내부적으로 설정한다. 개발자가 직접
-바꿀 필요는 없다.
+`APP_ENV`(API·환경)와 개발용 앱 구분 입력은 실행 스크립트와 EAS profile이 내부적으로 설정한다.
+개발자가 직접 바꿀 필요는 없다.
 
-| `APP_ENV` | 앱 이름 | Scheme | iOS bundle identifier | Android package |
-| --- | --- | --- | --- | --- |
-| `local`, `demo` | `KeepEat Demo` | `keepeat-demo` | `com.anonymous.keepeatfront.demo` | `com.kp.app.demo` |
-| `prod` | `KeepEat` | `keepeat` | `com.anonymous.keepeatfront` | `com.kp.app` |
+앱은 3개이고 한 기기에 함께 설치된다(2026-12-24 도입).
+
+| 앱 | 입력 | 앱 이름 | Scheme | iOS bundle identifier | Android package | 아이콘 배경 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 개발용 | `APP_VARIANT=dev` 또는 EAS profile `development`, `APP_ENV` `local`·`demo` | `KeepEat Dev` | `keepeat-demo`, `keepeat-dev` | `com.anonymous.keepeatfront.dev` | `com.kp.app.dev` | 파랑 `#1D4ED8` |
+| Demo | `APP_ENV` `local`·`demo` | `KeepEat Demo` | `keepeat-demo` | `com.anonymous.keepeatfront.demo` | `com.kp.app.demo` | 주황 `#C2410C` |
+| Production | `APP_ENV=prod` | `KeepEat` | `keepeat` | `com.anonymous.keepeatfront` | `com.kp.app` | 초록 `#1A4D2E` |
+
+- 개발용 앱 판별(`app.config.ts` `resolveAppVariant`): `APP_VARIANT=dev` 또는 `EAS_BUILD_PROFILE=development`.
+  `APP_VARIANT`의 다른 값, `APP_ENV=prod`와의 조합은 config 오류다.
+- `eas.json`의 `development` profile 에는 값을 넣지 않았다. `eas.json`은 fingerprint 입력이라 고치면
+  Demo·Production 의 runtimeVersion 이 바뀐다. EAS 가 빌드 때 설정하는 `EAS_BUILD_PROFILE`로 가른다.
+- `npm run start:local`, `start:demo`(`scripts/start-variant.mjs`)는 `APP_VARIANT=dev`를 넣는다. Metro
+  manifest 의 이름·scheme·package 가 개발용 앱과 같아진다.
+- 로컬 설치: `APP_VARIANT=dev APP_ENV=demo npx expo run:android --device <AVD 이름>`. `android/`가 다른
+  variant 로 생성돼 있으면 package·scheme 이 섞이므로 `--clean` prebuild 뒤 빌드한다.
+- `extra.appEnvironment`(디버그 메뉴 등 `local`/`demo` 판별)는 `APP_ENV` 값 그대로다. 개발용 앱이라고
+  바뀌지 않는다.
+- 변경 전후 비교(2026-12-24): `APP_ENV` `demo`·`prod`·`local`의 `npx expo config --json` 출력과
+  `npx expo-updates fingerprint:generate`(android, ios) 해시가 같았다. 개발용 앱 해시는 별도 값이다.
 
 위 iOS·Android 식별자는 Expo 기본 placeholder 다. Android package 는 **Play 첫 업로드 전에
 한 번 바꾸고**(`docs/quality/android-launch-runbook.md` 3절, 아래 "앱 식별자 일괄 치환")
 그 뒤로는 바꾸지 않는다 — Play 에 올린 앱의 package 는 바꿀 수 없다. 바꾼 날짜와 값은 이
 문단에 적는다. iOS bundle identifier 는 iOS 출시 때 정한다. 앱 이름과 scheme은 변경하지 않는다.
-Demo와 Production은 서로 다른 앱 샌드박스를 사용하므로 한 기기에 동시에 설치할 수 있고
+세 앱은 서로 다른 앱 샌드박스를 사용하므로 한 기기에 동시에 설치할 수 있고
 SecureStore 토큰도 분리된다.
 
 런처에서 두 앱을 구분하도록 Demo(`local`, `demo`)는 아이콘 배경색이 주황 `#C2410C`이다
@@ -83,6 +100,13 @@ SecureStore 토큰도 분리된다.
 `icon`(`assets/images/icon-demo.png`, `icon.png`의 배경만 다시 칠한 1024x1024)을 바꾼다. 스플래시와
 알림 아이콘은 같다. 네이티브 설정이라 새 Demo 빌드에서만 바뀌고 OTA 로는 반영되지 않는다.
 `icon.png`를 바꾸면 `icon-demo.png`도 다시 만든다. 기기에서 본 적은 아직 없다(확인 필요).
+
+개발용 앱은 같은 방식으로 배경이 파랑 `#1D4ED8`이고 `assets/images/icon-dev.png`를 쓴다.
+
+- 생성 방법(`icon-demo.png`와 같음): `icon.png`의 각 픽셀을 흰 글리프와 배경 `#1A4D2E`의 혼합으로 보고
+  혼합 비율(RGB 채널 평균)을 유지한 채 배경색만 바꾼다. 이 방법으로 `icon-demo.png`를 다시 만들면
+  원본과 픽셀이 같다(2026-12-24 확인).
+- `icon.png`를 바꾸면 `icon-dev.png`도 다시 만든다.
 
 ### 앱 식별자 일괄 치환 (`scripts/set-app-identifier.mjs`)
 
@@ -98,7 +122,7 @@ node scripts/set-app-identifier.mjs --android <pkg> --ios <bundleId> [--write]
 
 | 옵션 | 뜻 |
 | --- | --- |
-| `--android <pkg>` | 필수. production package. demo 는 `app.config.ts`가 `<pkg>.demo`로 만든다 |
+| `--android <pkg>` | 필수. production package. demo 는 `app.config.ts`가 `<pkg>.demo`, 개발용 앱은 `<pkg>.dev`로 만든다. 마지막 세그먼트 `demo`·`dev`는 거부 |
 | `--ios <bundleId>` | 선택. 없으면 iOS 식별자와 문서의 iOS 값은 그대로 둔다(1.0 은 Android 단독) |
 | `--dry-run` | 기본값. 바뀔 파일과 줄, 바꾸지 않는 파일과 이유를 출력만 한다 |
 | `--write` | 실제로 쓴다. 루트 `google-services.json`에 `<pkg>`와 `<pkg>.demo` client 가 **모두** 있어야 한다(없으면 거부) |
@@ -108,7 +132,7 @@ node scripts/set-app-identifier.mjs --android <pkg> --ios <bundleId> [--write]
   미준비 등).
 - 하는 일: 값 검증(Android applicationId 규칙, Java·Kotlin 예약어, `com.example`·`android` 같은 예약
   네임스페이스, 길이). 옛 값은 `app.json`에서 읽는다. `git ls-files`로 찾은 텍스트 파일에서 옛 값과
-  정확히 같은 문자열만 바꾸고(`<옛 값>.demo` → `<새 값>.demo`), `app.json`은 마지막에 쓴다. 쓰기 뒤
+  정확히 같은 문자열만 바꾸고(`<옛 값>.demo` → `<새 값>.demo`, `<옛 값>.dev` → `<새 값>.dev`), `app.json`은 마지막에 쓴다. 쓰기 뒤
   `app.json`의 package·scheme과 Maestro `appId`(= `<pkg>.demo`)를 다시 확인한다.
 - 하지 않는 일: scheme(`keepeat`/`keepeat-demo`, Google 로그인 redirect 와 묶임), `google-services.json`
   (Firebase 에서 다시 내려받는 파일), 기록 문서(`docs/decisions`, 감사 기록, 이름에 날짜가 붙은 docs,
@@ -125,7 +149,15 @@ node scripts/set-app-identifier.mjs --android <pkg> --ios <bundleId> [--write]
 `services/googleAuth.ts`는 현재 Expo scheme으로 callback을 생성한다.
 
 - Demo: `keepeat-demo://oauth2/redirect`
+- 개발용: `keepeat-demo://oauth2/redirect`(scheme 배열의 첫 값)
 - Production: `keepeat://oauth2/redirect`
+
+- 서버의 로그인 복귀 주소는 서버마다 하나다(demo 서버 `keepeat-demo://oauth2/redirect`). 그래서 개발용
+  앱도 `keepeat-demo`를 등록한다. 백엔드는 바꾸지 않았다.
+- 개발용 앱과 Demo 앱이 함께 설치되면 복귀 때 OS 가 앱 선택 창을 띄운다. 로그인을 시작한 앱을 고른다.
+- `keepeat-dev`는 개발용 앱만 여는 딥링크용이다. 로그인 복귀에는 쓰지 않는다.
+- dev client 는 `Constants.expoConfig`를 Metro manifest 에서 읽는다. `start-variant.mjs` 없이 띄운 Metro
+  (`APP_ENV=demo`만)에서도 첫 scheme 은 `keepeat-demo`라 복귀 주소는 같다.
 
 백엔드에도 두 redirect URI를 모두 허용해야 한다. 이 흐름은 Expo Go가 아니라
 development build 또는 standalone 앱을 전제로 한다.
@@ -153,6 +185,21 @@ Android 앱을 추가하고 재발급한 파일(두 client 포함)을 레포 루
 우선 사용하고, 없으면 레포 루트 `google-services.json`으로 fallback한다
 (`app.config.ts`). 파일이 있어도 `.demo` client 항목이 없으면 Android 빌드가
 `No matching client found for package name` 오류로 실패한다.
+
+개발용 앱(`com.kp.app.dev`)과 Firebase:
+
+- 2026-12-24 현재 `google-services.json`에는 `com.kp.app`, `com.kp.app.demo` client 만 있다.
+- `app.config.ts`는 `GOOGLE_SERVICES_JSON` 또는 루트 `google-services.json`에 `com.kp.app.dev` client 가
+  있을 때만 그 파일을 `googleServicesFile`로 지정한다. 없으면 지정하지 않아 빌드는 성공한다.
+- 지정하지 않은 빌드에서는 Firebase 가 초기화되지 않아 원격 푸시가 동작하지 않는다.
+  `services/pushNotifications.ts`의 `registerForPushNotificationsAsync`가 토큰 발급 오류를 받아
+  `null`을 돌려주므로 앱은 계속 동작한다(로그 `Expo push token is unavailable`).
+- 원격 푸시가 필요하면 Firebase 콘솔에서 같은 프로젝트에 Android 앱 `com.kp.app.dev`를 추가하고, 세
+  client 가 든 `google-services.json`을 내려받아 루트 파일과 EAS `preview`의 `GOOGLE_SERVICES_JSON`(등록한
+  경우)을 교체한다. 그 뒤 개발용 앱을 다시 빌드한다. EAS credentials 에 개발용 앱의 FCM V1 키 연결도
+  필요하다(확인 필요).
+- `google-services.json` 내용은 Demo·Production fingerprint 입력이다. 파일을 교체하면 두 앱 모두 새
+  빌드가 필요하다.
 
 runtimeVersion 은 Expo fingerprint 정책이다(`app.config.ts`, 2026-12-14. 이전에는 Demo
 `1.0.0-demo`, Production `1.0.0` 고정 문자열). 값은 네이티브에 영향을 주는 입력(의존성, app
@@ -679,8 +726,8 @@ Data safety 영향:
 
 | 파일 | 책임 |
 | --- | --- |
-| `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환. 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증, prod 릴리스 번들의 약관/개인정보처리방침 URL 검증 |
-| `scripts/start-variant.mjs` | Metro 명령별 API URL 선택과 환경 주입 |
+| `app.config.ts` | `APP_ENV`와 개발용 앱 구분(`APP_VARIANT`, `EAS_BUILD_PROFILE`)을 네이티브 식별자, scheme, runtimeVersion으로 변환. 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증, prod 릴리스 번들의 약관/개인정보처리방침 URL 검증 |
+| `scripts/start-variant.mjs` | Metro 명령별 API URL 선택과 환경 주입. `APP_VARIANT=dev` 고정 |
 | `scripts/set-app-identifier.mjs` | 앱 식별자(Android package, 선택으로 iOS bundle identifier) 일괄 치환. 기본은 미리 보기(위 "앱 식별자 일괄 치환") |
 | `constants/config.ts` | 최종 `EXPO_PUBLIC_API_URL` 검증과 `API_BASE_URL` 제공. `LEGAL_URLS`(https가 아니면 `null`) 제공 |
 | `eas.json` | development/demo/production build profile과 Update channel 설정. production Android AAB와 submit profile(내부 테스트 트랙, draft) |
