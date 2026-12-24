@@ -10,6 +10,7 @@ import {
 } from "@/utils/appEnvironment";
 import {
   buildEnvironmentReport,
+  describeLaunchSource,
   formatReportValue,
 } from "@/debug/environmentReport";
 
@@ -46,4 +47,13 @@ test("environmentReport: 빈 값은 '-', 줄 단위 출력", () => {
     ]),
     "APP_ENV: demo\n사용자 ID: -",
   );
+});
+
+test("environmentReport: 실행 번들 Metro·내장·OTA 구분", () => {
+  const source = (isDev, isEmbeddedLaunch, updateId) =>
+    describeLaunchSource({ isDev, isEmbeddedLaunch, updateId });
+  assert.equal(source(true, false, null), "Metro(개발)");
+  assert.equal(source(false, true, "id"), "내장");
+  assert.equal(source(false, false, "id"), "OTA");
+  assert.equal(source(false, false, null), "-");
 });

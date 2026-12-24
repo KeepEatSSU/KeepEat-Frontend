@@ -14,3 +14,24 @@ export function formatReportValue(value: unknown): string {
 export function buildEnvironmentReport(entries: readonly ReportEntry[]): string {
   return entries.map((entry) => `${entry.label}: ${entry.value}`).join("\n");
 }
+
+export type LaunchSource = {
+  isDev: boolean;
+  isEmbeddedLaunch: boolean;
+  updateId: string | null | undefined;
+};
+
+/**
+ * 실행 중인 JS 번들의 출처.
+ * Metro(dev client)에서도 `Updates.isEmbeddedLaunch` 는 false 라, 이 값만으로는
+ * OTA 와 구분되지 않는다. OTA 는 updateId 가 있을 때만 인정한다.
+ */
+export function describeLaunchSource({
+  isDev,
+  isEmbeddedLaunch,
+  updateId,
+}: LaunchSource): string {
+  if (isDev) return "Metro(개발)";
+  if (isEmbeddedLaunch) return "내장";
+  return updateId ? "OTA" : "-";
+}

@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { requireOptionalNativeModule } from "expo";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as Updates from "expo-updates";
@@ -41,6 +42,7 @@ import {
 } from "@/debug/actions";
 import {
   buildEnvironmentReport,
+  describeLaunchSource,
   formatReportValue,
   type ReportEntry,
 } from "@/debug/environmentReport";
@@ -61,6 +63,14 @@ const DATE_SHIFTS = [
 ] as const;
 
 const PUSH_DELAY_SECONDS = 5;
+
+// 빌드 번호(Android versionCode, iOS CFBundleVersion). expo-constants 18 에는 구현이
+// 없다. ExpoApplication 은 expo-notifications 의존성으로 이미 바이너리에 포함된다.
+// 직접 의존성을 추가하지 않으려고 네이티브 모듈을 바로 조회한다. 없으면 "-".
+const NATIVE_BUILD_VERSION =
+  requireOptionalNativeModule<{ nativeBuildVersion?: string | null }>(
+    "ExpoApplication",
+  )?.nativeBuildVersion;
 
 function shiftISODate(iso: string, days: number): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
@@ -189,13 +199,17 @@ export function DebugScreen() {
     { label: "앱 버전", value: formatReportValue(Constants.expoConfig?.version) },
     {
       label: "빌드 번호",
-      value: formatReportValue(Constants.nativeBuildVersion),
+      value: formatReportValue(NATIVE_BUILD_VERSION),
     },
     { label: "runtimeVersion", value: formatReportValue(Updates.runtimeVersion) },
     { label: "채널", value: formatReportValue(Updates.channel) },
     {
       label: "실행 번들",
-      value: Updates.isEmbeddedLaunch ? "내장" : "OTA",
+      value: describeLaunchSource({
+        isDev: __DEV__,
+        isEmbeddedLaunch: Updates.isEmbeddedLaunch,
+        updateId: Updates.updateId,
+      }),
     },
     { label: "OTA update ID", value: formatReportValue(Updates.updateId) },
     { label: "OTA 생성 시각", value: formatReportValue(Updates.createdAt) },
@@ -487,7 +501,7 @@ export function DebugScreen() {
 
         <Section
           title="로컬 저장값"
-          note="토큰 제외. 메모리 상태는 앱 재시작 후 반영."
+          note="토큰 제외. 메모리 상태는 앱 재시작 후 반영. 알림 권한 안내 재표시 조건: 권한 미허용, 재요청 가능 상태."
         >
           {STORAGE_RESET_ITEMS.map((item) => (
             <View key={item.key} style={styles.actionRow}>

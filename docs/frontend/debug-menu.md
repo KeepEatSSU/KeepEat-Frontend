@@ -1,6 +1,6 @@
 # 디버그 메뉴 기획
 
-상태: 확정(2026-12-21). 1차 구현(2026-12-21, 기기 확인 전). 2차 미구현.
+상태: 확정(2026-12-21). 1차 구현(2026-12-21), 기기 확인(2026-12-25, Android 에뮬레이터·로컬 서버). 2차 미구현.
 
 ## 목적
 
@@ -32,7 +32,7 @@
 - 앱이 사용하는 "오늘 날짜" 변경
 - 적용 대상: 소비기한 D-day 계산, 임박·만료 표시
 - 미적용 대상: 서버 요청, 서버 계산값(알림, AI 추천). 백엔드 변경 없음
-- 적용 중 화면 상단 배지 표시
+- 적용 중 화면 왼쪽 가장자리 배지 표시
 - 앱 재시작 시 초기화
 
 ### 3. 푸시 알림 테스트
@@ -87,7 +87,7 @@
 
 ## 공통 표시 규칙
 
-- 디버그 설정 하나라도 적용 중이면 화면 상단 배지 표시
+- 디버그 설정 하나라도 적용 중이면 화면 왼쪽 가장자리 배지 표시
 - 배지에 적용 중인 항목 표기 (예: `DATE 12-25`, `MOCK`)
 
 ## 완료 기준
@@ -206,9 +206,20 @@
 
 - `APP_ENV=prod npx expo export --platform android`(OTA 경로), `APP_ENV=prod npx expo export:embed --platform android --dev false`(EAS Build 경로) 결과물에서 디버그 전용 문자열(`debug.invalid.token`, `debug.badge`, `디버그 메뉴`, `기준 날짜` 등) 0건. 같은 명령의 `APP_ENV=demo` 결과물에는 존재
 - Hermes 번들의 한글 문자열은 UTF-16으로 저장되므로 `grep -a`로는 찾지 못한다. ASCII 문자열(`debug.invalid.token`)로 확인한다
-- demo export 직후 캐시를 비우지 않고 prod export를 해도 제외 유지
+- 전제: 빈 Metro 캐시. 캐시 키가 `EXPO_PUBLIC_*` 값을 구분하지 않아, 같은 캐시에서 demo 다음에 prod를 export하면 prod 번들에 디버그 코드가 포함되고, 반대 순서면 demo 번들에서 빠진다(2026-12-25 재현). 로컬 export·release 빌드는 캐시 삭제 필요([environment-configuration.md](./environment-configuration.md) "로컬 release 빌드의 Metro 캐시"). EAS 빌드와 GitHub Actions는 빈 캐시에서 시작해 해당 없음. 포함된 경우에도 실행 조건(`appEnvironment`)으로 진입·표시 차단
+- 빈 캐시 재확인(2026-12-25): prod 0건, demo 존재
 - `expo start`(dev)는 `EXPO_PUBLIC_APP_ENV`를 HMR env로 주입(`demo` 확인)
 - fingerprint(`runtimeVersion`) 불변: `app.config.ts` 변경 전후 `expo-updates fingerprint:generate` 해시 동일(demo, prod). OTA 배포 가능
+
+### 환경 정보
+
+- 빌드 번호: `ExpoApplication` 네이티브 모듈의 `nativeBuildVersion`(Android versionCode, iOS CFBundleVersion). `expo-constants` 18에는 `Constants.nativeBuildVersion` 구현이 없음. 모듈은 `expo-notifications` 의존성으로 바이너리에 포함되어 의존성 추가 없음. 모듈이 없으면 `-`
+- 실행 번들: `Metro(개발)`(`__DEV__`), `내장`(`isEmbeddedLaunch`), `OTA`(`updateId` 있음). 판별 불가 시 `-`
+
+### 배지 위치
+
+- 화면 왼쪽 가장자리 중앙, 세로 표기, 두께 14dp. 화면 좌우 여백 16dp 안쪽
+- 상단 배치(1차 기획) 변경 사유: 상태바·화면 제목 가림. 하단은 탭 바·CTA와 겹침
 
 ### 기준 날짜
 
@@ -241,6 +252,7 @@
 | AI 추천 결과 캐시 | `context/RecipeRecommendationContext.tsx` `clearPersistedRecommendation` (export, 목록 보완) |
 
 - 메모리 상태(마스터 snapshot, AI 추천 상태)는 재시작 후 반영
+- 알림 권한 사전 안내 재표시 조건: 기록 삭제, 알림 권한 미허용, 시스템 권한 창 재요청 가능 상태. 허용 상태에서는 초기화 후에도 미표시
 - "첫 실행 안내" 전용 키는 없다. 첫 실행 시 표시되는 안내는 알림 권한 사전 안내와 OCR 고지
 
 ### 테스트
@@ -249,7 +261,13 @@
 - `scripts/test/tap-sequence.test.mjs`: 연속 탭 판정
 - `scripts/test/app-environment.test.mjs`: 환경 판별, 환경 정보 문자열
 
+## 기기 확인 (2026-12-25)
+
+- 환경: Android 에뮬레이터(API 36), 개발용 앱, Metro `APP_ENV=local`, 로컬 백엔드, 로그인 상태
+- 정상: 7회 탭 진입, 환경 정보, 기준 날짜(D-day·임박·만료, 재진입 반영, 해제, 재시작 시 초기화), 배지 위치, 로컬 알림 타입별 발송과 탭 이동(인앱·알림창), access token 만료 후 재발급(서버 응답 401, `code` 없음), 세션 만료 안내와 `/login` 전환, 강제 로그아웃, 저장값 개별·전체 초기화
+
 ## 확인 필요
 
-- 기기 확인 전 항목: `demo` 앱 진입(7회 탭), 각 기능 동작, 배지 위치(노치·상태바), 로컬 알림 표시와 탭 이동(Android 채널 포함), access token 무효화 시 서버 응답이 401(코드 없음)인지 — 서버가 코드 있는 401을 주면 refresh 없이 실패로 끝난다
+- `demo` 앱 바이너리에서 진입과 환경 정보(`내장`·`OTA` 표시, 빌드 번호)
+- iOS 전 항목
 - `prod` 앱에서 `keepeat://debug` 딥링크 직접 진입 시 미표시·복귀 동작(코드상 처리, 기기 미확인)
