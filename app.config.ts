@@ -1,4 +1,6 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 type AppEnvironment = "local" | "demo" | "prod";
 
@@ -15,6 +17,60 @@ function resolveAppEnvironment(value: string | undefined): AppEnvironment {
   throw new Error(
     `[app.config] Unsupported APP_ENV "${environment}". Use "local", "demo", or "prod".`,
   );
+}
+
+// 개발용 앱(dev client) 구분. APP_ENV(API·환경)와 따로 정한다.
+// - APP_VARIANT=dev: 로컬 실행·빌드(scripts/start-variant.mjs, expo run:android)
+// - EAS_BUILD_PROFILE=development: eas.json development profile. eas.json 은 fingerprint
+//   입력이라 고치면 Demo·Production 의 runtimeVersion 이 바뀐다. 그래서 eas.json 에 값을
+//   넣지 않고 EAS 가 설정하는 profile 이름으로 가른다.
+// 미설정이면 지금까지와 같은 앱(Demo 또는 Production)이다.
+type AppVariant = "dev" | "release";
+
+function resolveAppVariant(environment: AppEnvironment): AppVariant {
+  const value = process.env.APP_VARIANT?.trim();
+  if (value && value !== "dev") {
+    throw new Error(
+      `[app.config] Unsupported APP_VARIANT "${value}". Use "dev" or leave it unset.`,
+    );
+  }
+  const variant: AppVariant =
+    value === "dev" || process.env.EAS_BUILD_PROFILE === "development"
+      ? "dev"
+      : "release";
+  if (variant === "dev" && environment === "prod") {
+    throw new Error(
+      '[app.config] The dev app variant needs APP_ENV "local" or "demo".',
+    );
+  }
+  return variant;
+}
+
+// google-services.json 에 package 의 client 가 있으면 그 파일을, 없으면 undefined 를 돌려준다.
+// client 가 없는 파일을 지정하면 google-services Gradle plugin 이
+// "No matching client found for package name" 으로 빌드를 멈춘다.
+function resolveDevGoogleServicesFile(
+  file: string | undefined,
+  androidPackage: string,
+): string | undefined {
+  if (!file) return undefined;
+  const absolute = path.resolve(__dirname, file);
+  if (!existsSync(absolute)) return undefined;
+  try {
+    const json = JSON.parse(readFileSync(absolute, "utf8")) as {
+      client?: {
+        client_info?: { android_client_info?: { package_name?: string } };
+      }[];
+    };
+    const hasClient = (json.client ?? []).some(
+      (client) =>
+        client.client_info?.android_client_info?.package_name ===
+        androidPackage,
+    );
+    return hasClient ? file : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function requireConfigValue(value: string | undefined, key: string): string {
@@ -76,6 +132,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const environment = resolveAppEnvironment(process.env.APP_ENV);
   assertBundledApiUrl(environment);
   const isDemo = environment !== "prod";
+  const isDevApp = resolveAppVariant(environment) === "dev";
   const productionName = requireConfigValue(config.name, "name");
   const slug = requireConfigValue(config.slug, "slug");
   const productionScheme = requireConfigValue(
@@ -137,6 +194,57 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // 같은 색으로 다시 칠한 icon-demo.png. 스플래시와 알림 아이콘은 그대로다.
   // 네이티브 설정이라 새 빌드에서만 바뀐다.
   const demoIconBackgroundColor = "#C2410C";
+
+  // 개발용 앱(KeepEat Dev)은 Demo·Production 과 한 기기에 같이 설치되는 세 번째 앱이다.
+  // 식별자는 <production>.dev, 아이콘 배경은 파랑(icon-dev.png 는 icon-demo.png 와 같은
+  // 방법으로 icon.png 의 배경만 다시 칠했다). scheme 첫 값은 keepeat-demo 다 — 서버의 로그인
+  // 복귀 주소가 keepeat-demo://oauth2/redirect 하나라 services/googleAuth.ts 가 첫 scheme 으로
+  // 복귀 주소를 만든다. Demo 앱과 같이 설치되면 복귀 때 OS 가 앱 선택 창을 띄운다.
+  // keepeat-dev 는 이 앱만 여는 딥링크용이다.
+  // google-services.json 에 <production>.dev client 가 없으면 googleServicesFile 을 빼서
+  // 빌드가 실패하지 않게 한다(원격 푸시 토큰 발급만 실패한다).
+  const devIconBackgroundColor = "#1D4ED8";
+
+  if (isDevApp) {
+    const devPackage = `${productionPackage}.dev`;
+    const devGoogleServicesFile = resolveDevGoogleServicesFile(
+      process.env.GOOGLE_SERVICES_JSON || config.android?.googleServicesFile,
+      devPackage,
+    );
+    return {
+      ...config,
+      name: `${productionName} Dev`,
+      icon: "./assets/images/icon-dev.png",
+      slug,
+      scheme: [`${productionScheme}-demo`, `${productionScheme}-dev`],
+      plugins,
+      ios: {
+        ...config.ios,
+        bundleIdentifier: `${productionBundleIdentifier}.dev`,
+        infoPlist,
+      },
+      android: {
+        ...config.android,
+        package: devPackage,
+        adaptiveIcon: config.android?.adaptiveIcon
+          ? {
+              ...config.android.adaptiveIcon,
+              backgroundColor: devIconBackgroundColor,
+            }
+          : config.android?.adaptiveIcon,
+        googleServicesFile: devGoogleServicesFile,
+      },
+      extra: {
+        ...config.extra,
+        appEnvironment: environment,
+      },
+      updates: {
+        ...config.updates,
+        url: `https://u.expo.dev/${projectId}`,
+      },
+      runtimeVersion,
+    };
+  }
 
   return {
     ...config,
