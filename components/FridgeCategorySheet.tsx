@@ -30,11 +30,12 @@ import { CATEGORIES } from "@/constants/ingredients-master";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
-  Shadows,
+  SheetStyle,
   Spacing,
 } from "@/constants/theme";
 
@@ -112,7 +113,7 @@ export function FridgeCategorySheet({
               <Pressable
                 onPress={reset}
                 hitSlop={8}
-                style={({ pressed }) => pressed && { opacity: 0.6 }}
+                style={({ pressed }) => pressed && Press.plain}
               >
                 <Text style={styles.resetText}>초기화</Text>
               </Pressable>
@@ -158,7 +159,7 @@ export function FridgeCategorySheet({
                 onPress={close}
                 style={({ pressed }) => [
                   styles.cancelBtn,
-                  pressed && { opacity: 0.7 },
+                  pressed && Press.filled,
                 ]}
               >
                 <Text style={styles.cancelText}>취소</Text>
@@ -167,7 +168,7 @@ export function FridgeCategorySheet({
                 onPress={apply}
                 style={({ pressed }) => [
                   styles.applyBtn,
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                  pressed && Press.filled,
                 ]}
               >
                 <Text style={styles.applyText}>적용하기</Text>
@@ -202,7 +203,7 @@ function Chip({
         styles.chip,
         active && styles.chipActive,
         disabled && styles.chipDisabled,
-        pressed && !disabled && { opacity: 0.7 },
+        pressed && !disabled && Press.filled,
       ]}
     >
       <Text
@@ -239,15 +240,12 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingTop: Spacing.md,
+    ...SheetStyle.container,
+    paddingTop: Spacing.xs,
     maxHeight: "85%",
-    ...Shadows.ambient,
   },
   // 드래그 hit zone — 작은 4px 바만으론 잡기 어려우니 시트 최상단 전체
   // 폭에 두툼한 padding으로 영역을 키운다. 시각은 동일(센터의 작은 바만 보임).
@@ -255,41 +253,36 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.base,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   handleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
+    ...SheetStyle.handle,
   },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.base,
   },
   title: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   resetText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
+    color: Colors.primary,
   },
   body: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: Spacing.md,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+    marginBottom: Spacing.sm,
   },
   chipsWrap: {
     flexDirection: "row",
@@ -303,7 +296,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
+    minHeight: 36,
   },
   chipActive: {
     backgroundColor: Colors.primary,
@@ -311,24 +305,24 @@ const styles = StyleSheet.create({
   // 0건 카테고리 — 시각적으로 분명히 죽이되 라벨/카운트는 보이게 (왜 못
   // 누르는지 사용자가 즉시 이해 가능).
   chipDisabled: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surfaceContainer,
     opacity: 0.5,
   },
   chipText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   chipTextActive: {
     color: Colors.onPrimary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   chipTextDisabled: {
     color: Colors.outline,
   },
   chipCount: {
     fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
   chipCountActive: {
@@ -339,35 +333,34 @@ const styles = StyleSheet.create({
   },
   applyRow: {
     flexDirection: "row",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
   },
   cancelBtn: {
     flex: 1,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerHigh,
     alignItems: "center",
     justifyContent: "center",
+    minHeight: Control.buttonHeight,
   },
   cancelText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
   },
   applyBtn: {
     flex: 2,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    ...Shadows.fab,
+    minHeight: Control.buttonHeight,
   },
   applyText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
 });

@@ -28,6 +28,7 @@ import {
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -55,12 +56,12 @@ const TYPE_VISUAL: Record<
   expiry_soon: {
     icon: "alarm-outline",
     color: Colors.error,
-    bg: "rgba(186, 26, 26, 0.10)",
+    bg: "rgba(201, 0, 15, 0.10)",
   },
   recipe_ready: {
     icon: "restaurant-outline",
-    color: Colors.primaryContainer,
-    bg: "rgba(46, 204, 113, 0.12)",
+    color: Colors.primary,
+    bg: "rgba(46, 204, 113, 0.16)",
   },
 };
 
@@ -209,7 +210,7 @@ export function NotificationPopup({
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.retryBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Text style={styles.retryText}>다시 시도하기</Text>
@@ -255,7 +256,7 @@ export function NotificationPopup({
             hitSlop={8}
             style={({ pressed }) => [
               styles.closeBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons name="close" size={24} color={Colors.onSurface} />
@@ -276,7 +277,7 @@ export function NotificationPopup({
                 hitSlop={6}
                 style={({ pressed }) => [
                   styles.actionBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Ionicons
@@ -301,7 +302,7 @@ export function NotificationPopup({
               hitSlop={6}
               style={({ pressed }) => [
                 styles.actionBtn,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Ionicons
@@ -325,7 +326,7 @@ export function NotificationPopup({
                 hitSlop={6}
                 style={({ pressed }) => [
                   styles.actionBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Text style={styles.actionBtnTextNeutral}>취소</Text>
@@ -337,7 +338,7 @@ export function NotificationPopup({
                 disabled={notifications.length === 0}
                 style={({ pressed }) => [
                   styles.actionBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Ionicons
@@ -365,7 +366,7 @@ export function NotificationPopup({
               style={({ pressed }) => [
                 styles.actionBtn,
                 selectedIds.size === 0 && { opacity: 0.4 },
-                pressed && selectedIds.size > 0 && { opacity: 0.6 },
+                pressed && selectedIds.size > 0 && Press.plain,
               ]}
             >
               <Ionicons
@@ -428,7 +429,7 @@ export function NotificationPopup({
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
@@ -508,7 +509,7 @@ function NotificationCard({
         styles.card,
         !item.isRead && styles.cardUnread,
         selectMode && isSelected && styles.cardSelected,
-        pressed && { opacity: 0.85 },
+        pressed && Press.filled,
       ]}
     >
       <View style={[styles.iconBubble, { backgroundColor: visual.bg }]}>
@@ -557,7 +558,7 @@ function NotificationCard({
           hitSlop={8}
           style={({ pressed }) => [
             styles.removeBtn,
-            pressed && { opacity: 0.5 },
+            pressed && Press.plain,
           ]}
         >
           <Ionicons
@@ -585,13 +586,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.xs,
     paddingBottom: Spacing.xs,
   },
   headerTitle: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.titleLg,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
@@ -610,7 +611,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.sm,
   },
   actionsLeftCluster: {
@@ -628,24 +629,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
   actionBtnText: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
     color: Colors.primary,
   },
   actionBtnTextNeutral: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   actionBtnTextDestructive: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
   },
 
   // List
   listContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     gap: Spacing.sm,
     flexGrow: 1,
   },
@@ -656,17 +657,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.md,
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.base,
+    borderRadius: Radius.xl,
     backgroundColor: Colors.surfaceContainerLowest,
   },
   cardUnread: {
-    // Mid-mint between surfaceSubtle (#F8FAF8) and secondaryContainer (#B5F1C0).
-    // The previous #F0FAF3 was too close to the screen surface (#F8F9FA) and
-    // visually under-weighted next to the white read cards → unread looked
-    // less prominent. Bumping saturation here restores the proper hierarchy
-    // without adding a shadow (No-Line rule).
-    backgroundColor: "#D9F5E0",
+    // 읽은 카드(흰색)와 구분되는 옅은 녹색. outline 보조 텍스트 대비 4.5:1 이상.
+    backgroundColor: "#E3F5E9",
   },
   // 다중선택 모드 — 선택된 카드 강조.
   cardSelected: {
@@ -710,30 +707,30 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     marginBottom: 2,
   },
   cardSubtitle: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.bodySm,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    lineHeight: 16,
+    lineHeight: 18,
   },
   cardRight: {
     alignItems: "flex-end",
     gap: 6,
   },
   cardTime: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.labelMd,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: Radius.full,
-    backgroundColor: Colors.primaryContainer,
+    backgroundColor: Colors.primary,
   },
 
   // Footer (loading / end-of-list)
@@ -743,7 +740,7 @@ const styles = StyleSheet.create({
   },
   footerEnd: {
     fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -755,8 +752,8 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 

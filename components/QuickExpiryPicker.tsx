@@ -2,10 +2,11 @@ import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
+  Press,
   Radius,
+  Spacing,
 } from "@/constants/theme";
 import { type StorageType } from "@/constants/domain";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
@@ -174,9 +175,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   label: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   buttons: {
     flexDirection: "row",
@@ -196,17 +197,17 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLowest,
   },
   btnPressed: {
-    backgroundColor: Colors.surfaceContainerHigh,
+    ...Press.filled,
   },
   btnActive: {
     backgroundColor: Colors.primary,
   },
   btnActivePressed: {
-    opacity: 0.85,
+    ...Press.filled,
   },
   btnPrefix: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.labelMd,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   btnPrefixActive: {
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
   },
   btnValue: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   btnValueActive: {

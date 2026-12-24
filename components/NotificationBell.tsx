@@ -9,9 +9,15 @@
 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Colors, FontSize, FontWeight, Radius } from "@/constants/theme";
+import {
+  Colors,
+  FontSize,
+  FontWeight,
+  Press,
+  Radius,
+} from "@/constants/theme";
 
-const BADGE_COLOR = "#E63946";
+const BADGE_COLOR = "#FF3B30";
 
 interface Props {
   unreadCount: number;
@@ -33,12 +39,12 @@ export function NotificationBell({ unreadCount, onPress }: Props) {
       hitSlop={8}
       style={({ pressed }) => [
         styles.container,
-        pressed && { opacity: 0.6 },
+        pressed && Press.plain,
       ]}
     >
       <Ionicons
         name="notifications-outline"
-        size={22}
+        size={24}
         color={Colors.onSurface}
       />
       {hasUnread && (
@@ -54,16 +60,16 @@ export function NotificationBell({ unreadCount, onPress }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
   badge: {
     position: "absolute",
-    top: 4,
-    right: 4,
+    top: 5,
+    right: 5,
     minWidth: 16,
     height: 16,
     paddingHorizontal: 4,
@@ -74,7 +80,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: FontSize.labelXs,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
     lineHeight: 14,
   },

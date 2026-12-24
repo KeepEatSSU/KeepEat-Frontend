@@ -3,8 +3,8 @@ import {
   Colors,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 
@@ -53,7 +53,7 @@ export function InfoModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.xxl,
@@ -61,19 +61,18 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xxl + 8,
-    paddingBottom: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
     width: "100%",
     maxWidth: 360,
-    ...Shadows.ambient,
   },
   title: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   body: {
     fontSize: FontSize.bodyMd,
@@ -84,18 +83,18 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   closeButton: {
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.lg,
+    minHeight: 48,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.surfaceContainerHigh,
   },
   closeText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   pressed: {
-    opacity: 0.7,
+    ...Press.filled,
   },
 });

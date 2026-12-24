@@ -26,11 +26,12 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  Shadows,
+  Spacing,
 } from "@/constants/theme";
 
 interface DeletePasswordModalProps {
@@ -168,7 +169,7 @@ export function DeletePasswordModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.xxl,
@@ -176,23 +177,22 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xxl + 8,
-    paddingBottom: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
     width: "100%",
     maxWidth: 320,
-    ...Shadows.ambient,
   },
   title: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   subtitle: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
     lineHeight: 22,
@@ -207,33 +207,35 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
+    minHeight: Control.fieldHeight,
   },
   // 에러 문구가 inputRow의 하단 여백 안으로 들어오도록 간격을 나눈다.
   inputRowError: {
     marginBottom: Spacing.sm,
   },
   errorText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
     marginBottom: Spacing.base,
   },
   input: {
     flex: 1,
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.bodyLg,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
   },
   buttonRow: {
     flexDirection: "row",
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   button: {
     flex: 1,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
+    minHeight: 48,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -241,8 +243,7 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   pressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.97 }],
+    ...Press.filled,
   },
   destructiveButton: {
     backgroundColor: Colors.error,
@@ -252,12 +253,12 @@ const styles = StyleSheet.create({
   },
   destructiveText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onError,
   },
   cancelText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
   },
 });

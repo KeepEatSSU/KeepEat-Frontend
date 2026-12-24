@@ -1,13 +1,15 @@
 // Task 3: Reusable pill-shaped action chip (quick-select buttons, etc.)
-// - Full radius (999), muted grey-mint background, action-trigger (not toggle)
+// - Full radius (999), grey fill background, action-trigger (not toggle)
 // - Light haptic feedback on press for tactile feedback
 
 import { Pressable, Text, StyleSheet, type ViewStyle, type StyleProp } from "react-native";
 import * as Haptics from "expo-haptics";
 import {
+  Colors,
   FontSize,
   FontWeight,
-  PillTokens,
+  Press,
+  Radius,
   Spacing,
 } from "@/constants/theme";
 
@@ -57,25 +59,24 @@ export function Pill({
 
 const styles = StyleSheet.create({
   pill: {
-    paddingVertical: Spacing.sm,
+    minHeight: 32,
+    paddingVertical: 6,
     paddingHorizontal: Spacing.md,
-    borderRadius: PillTokens.radius,
-    backgroundColor: PillTokens.background,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceContainer,
     alignItems: "center",
     justifyContent: "center",
   },
   pillPressed: {
-    backgroundColor: PillTokens.backgroundPressed,
-    opacity: 0.85,
-    transform: [{ scale: 0.96 }],
+    ...Press.filled,
   },
   pillDisabled: {
     opacity: 0.4,
   },
   pillText: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
-    color: PillTokens.text,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
   },
   pillTextDisabled: {
     opacity: 0.6,

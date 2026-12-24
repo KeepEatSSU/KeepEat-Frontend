@@ -3,12 +3,13 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
-  Radius,
-  Shadows,
   LetterSpacing,
+  Press,
+  Radius,
+  Spacing,
 } from "@/constants/theme";
 
 // ─── ErrorScreen ──────────────────────────────────────────────────────────────
@@ -87,7 +88,7 @@ export function ErrorScreen({
             onPress={onRetry}
             style={({ pressed }) => [
               styles.retryButton,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Text style={styles.retryText}>다시 시도하기</Text>
@@ -97,7 +98,7 @@ export function ErrorScreen({
           onPress={handleHome}
           style={({ pressed }) => [
             styles.ctaButton,
-            pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+            pressed && Press.filled,
           ]}
         >
           <Text style={styles.ctaText}>{buttonLabel}</Text>
@@ -112,26 +113,26 @@ export function ErrorScreen({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
+    backgroundColor: Colors.surface,
   },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   code: {
-    fontSize: 96,
-    lineHeight: 104,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.primary,
+    fontSize: 72,
+    lineHeight: 80,
+    fontWeight: FontWeight.bold,
+    color: Colors.outlineVariant,
     letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
     textAlign: "center",
   },
   message: {
     fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
     letterSpacing: LetterSpacing.tight,
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   bottomArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     gap: Spacing.md,
   },
@@ -161,15 +162,14 @@ const styles = StyleSheet.create({
   },
   ctaButton: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    ...Shadows.fab,
+    minHeight: Control.buttonHeight,
   },
   ctaText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
 });

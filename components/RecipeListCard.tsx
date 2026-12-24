@@ -18,8 +18,8 @@ import {
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 import type { ReactionType } from "@/constants/domain";
@@ -115,7 +115,7 @@ export function RecipeListCard({
             accessibilityState={{ selected: liked }}
             style={({ pressed }) => [
               styles.reactionBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons
@@ -141,7 +141,7 @@ export function RecipeListCard({
             accessibilityState={{ selected: disliked }}
             style={({ pressed }) => [
               styles.reactionBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons
@@ -211,17 +211,15 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    padding: Spacing.lg,
+    padding: Spacing.base,
     gap: Spacing.md,
-    ...Shadows.floatingCard,
   },
   cardPressed: {
-    opacity: 0.96,
-    transform: [{ scale: 0.985 }],
+    ...Press.filled,
   },
   cardTitle: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
@@ -236,8 +234,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   metaText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   metaDot: {
@@ -252,14 +250,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   methodPill: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
+    paddingHorizontal: 10,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerLow,
   },
   methodPillText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.labelMd,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   reactionRow: {
@@ -274,18 +272,18 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   reactionCount: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     minWidth: 14,
     textAlign: "right",
   },
   reactionCountActive: {
     color: Colors.primary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   reactionCountDislike: {
     color: Colors.error,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
 });

@@ -1,5 +1,5 @@
 /**
- * +(FAB) 메뉴 바텀시트 — 갤러리/카메라/수동 입력 3개 액션.
+ * 탭 바 추가(+) 메뉴 바텀시트 — 갤러리/카메라/수동 입력 3개 액션.
  *
  * 동작 보존이 핵심: 사용자가 메뉴를 선택하면 "시트 닫힘 애니메이션 완료
  * 후" 해당 액션(ImagePicker 또는 navigate)이 실행되어야 함 — 시트가
@@ -17,7 +17,6 @@ import { useCallback, useRef } from "react";
 import {
   Modal,
   View,
-  Text,
   Pressable,
   StyleSheet,
 } from "react-native";
@@ -28,14 +27,12 @@ import {
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
+import { GroupedList, GroupedRow } from "@/components/GroupedList";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import {
   Colors,
+  SheetStyle,
   Spacing,
-  FontSize,
-  FontWeight,
-  Radius,
-  Shadows,
 } from "@/constants/theme";
 
 // ─── Types & Data ─────────────────────────────────────────────────────────────
@@ -132,26 +129,23 @@ export function AddMenuSheet({
             </GestureDetector>
 
             {/* Menu buttons */}
-            <View style={styles.menuList}>
+            <GroupedList separatorInset={Spacing.base + 24 + Spacing.base}>
               {MENU_ITEMS.map((item) => (
-                <Pressable
+                <GroupedRow
                   key={item.key}
                   testID={`add-menu.${item.key}-button`}
+                  label={item.label}
                   onPress={() => handleMenuPress(actions[item.action])}
-                  style={({ pressed }) => [
-                    styles.menuItem,
-                    pressed && styles.menuItemPressed,
-                  ]}
-                >
-                  <MaterialIcons
-                    name={item.icon}
-                    size={24}
-                    color={Colors.primary}
-                  />
-                  <Text style={styles.menuLabel}>{item.label}</Text>
-                </Pressable>
+                  leading={
+                    <MaterialIcons
+                      name={item.icon}
+                      size={24}
+                      color={Colors.primary}
+                    />
+                  }
+                />
               ))}
-            </View>
+            </GroupedList>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
@@ -171,50 +165,20 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.40)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.glassBackground,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-    ...Shadows.ambient,
+    ...SheetStyle.container,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
   },
   handleRow: {
     alignItems: "center",
     paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xl,
-    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
   },
   handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  menuList: {
-    gap: Spacing.md,
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    height: 64,
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.base,
-  },
-  menuItemPressed: {
-    backgroundColor: Colors.surfaceContainerLow,
-    transform: [{ scale: 0.98 }],
-  },
-  menuLabel: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-    textAlign: "center",
-    marginRight: 24 + Spacing.base,
+    ...SheetStyle.handle,
   },
 });

@@ -18,9 +18,10 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -216,7 +217,7 @@ export function CapacityInput({
             accessibilityLabel={`단위 ${unit}, 탭하여 변경`}
             style={({ pressed }) => [
               styles.unitChip,
-              pressed && onUnitPress && { opacity: 0.6 },
+              pressed && onUnitPress && Press.plain,
             ]}
           >
             <Text
@@ -285,23 +286,22 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   label: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     marginBottom: Spacing.xs,
   },
-  // single rounded-square container, radius 16, no border/shadow
   field: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: Colors.fieldBackground,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     paddingHorizontal: Spacing.sm,
+    minHeight: Control.fieldHeight,
   },
   fieldError: {
-    backgroundColor: "rgba(255, 218, 214, 0.30)",
+    backgroundColor: Colors.errorTint,
   },
   // Side button: icon + step number, ≥44×44 tap area
   sideBtn: {
@@ -322,8 +322,8 @@ const styles = StyleSheet.create({
   },
   // Icon is primary; step number is secondary (smaller, muted)
   stepText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.labelMd,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     marginHorizontal: Spacing.xs,
   },
@@ -335,8 +335,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   valueText: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.titleLg,
+    fontWeight: FontWeight.semiBold,
     // Value is information, not an interaction target — use neutral dark text
     // (matches 구매일자/소비기한 value color). Primary green stays on label + unit chip.
     color: Colors.onSurface,
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
   },
   unitText: {
     fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   hintRow: {
@@ -369,8 +369,8 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   hintText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
   },
 });

@@ -27,7 +27,14 @@
  * passes none of them.
  */
 
-import { Colors, FontSize, FontWeight, Radius, Spacing } from "@/constants/theme";
+import {
+  Colors,
+  Control,
+  FontSize,
+  FontWeight,
+  Radius,
+  Spacing,
+} from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode, Ref } from "react";
 import {
@@ -285,26 +292,26 @@ const styles = StyleSheet.create({
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.md,
   },
   searchBar: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.full,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    minHeight: 44, // unified touch target across both tabs
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.searchHeight,
   },
   searchIcon: {
     marginRight: Spacing.sm,
   },
   searchInput: {
     flex: 1,
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
@@ -318,7 +325,7 @@ const styles = StyleSheet.create({
     flexGrow: 0,
   },
   chipsContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     // 4px breathing room so the chip's borderRadius AA isn't clipped by the
     // ScrollView's vertical bounds — selected chips with dark backgrounds
     // were rendering with squared-off corners without this.
@@ -335,8 +342,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: Spacing.base,
     gap: Spacing.xs,
-    backgroundColor: Colors.surfaceContainerHigh,
-    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.full,
   },
   // Fitted mode override — chips share a fixed gap and split the leftover
   // width equally via `flexGrow: 1`. Each chip's natural content size is its
@@ -350,7 +357,7 @@ const styles = StyleSheet.create({
     // 말줄임돼 냉장/냉동을 구분할 수 없게 된다 — 360dp 기기에서 라벨이 1.3x
     // 가 되면 6칩 합(≈373dp)이 폭을 넘어 모든 칩이 함께 줄어든다. 큰 글꼴
     // 넘침은 라벨 배율 상한(CHIP_MAX_FONT_SCALE)으로 막고, 그래도 남는 몇 dp
-    // 는 row 의 paddingHorizontal 24 안으로 흘려보낸다(화면 밖 아님).
+    // 는 row 의 paddingHorizontal 20 안으로 흘려보낸다(화면 밖 아님).
     paddingHorizontal: Spacing.xs,
     gap: 2,
   },
@@ -405,7 +412,7 @@ const styles = StyleSheet.create({
   },
   countBadgeText: {
     fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSecondaryContainer,
   },
   countBadgeTextSelected: {
@@ -418,7 +425,7 @@ const styles = StyleSheet.create({
   chipsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     gap: Spacing.sm,
   },
@@ -428,7 +435,7 @@ const styles = StyleSheet.create({
   chipsFitted: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     gap: Spacing.sm,
   },

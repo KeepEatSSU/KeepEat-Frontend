@@ -1,5 +1,5 @@
 // ExpandableDatePicker
-// Task 2 (final unify): calendar container — no shadow, radius 16, bg Colors.surfaceSubtle
+// Task 2 (final unify): calendar container — no shadow, radius 16, bg Colors.surface
 // Task 3 (preserved): today/selected hierarchy via dayComponent; quick-select pills unchanged
 
 import { useState, useEffect, useMemo } from "react";
@@ -23,12 +23,14 @@ import type { DateData } from "react-native-calendars";
 import { Pill } from "@/components/Pill";
 import {
   Colors,
-  Spacing,
+  Control,
+  Fonts,
   FontSize,
   FontWeight,
-  Radius,
   LetterSpacing,
-  Fonts,
+  Press,
+  Radius,
+  Spacing,
 } from "@/constants/theme";
 import { toISODate, fromISODate } from "@/utils/dateUtils";
 
@@ -88,8 +90,8 @@ const QUICK_ACTIONS: { key: string; label: string; delta: number | "today" }[] =
 // ─── Calendar theme (mapped to design tokens) ────────────────────────────────
 
 const calendarTheme = {
-  backgroundColor: "#FFFFFF",
-  calendarBackground: "#FFFFFF",
+  backgroundColor: Colors.surfaceContainerLowest,
+  calendarBackground: Colors.surfaceContainerLowest,
   textSectionTitleColor: Colors.onSurfaceVariant,
   selectedDayBackgroundColor: Colors.primary,
   selectedDayTextColor: Colors.onPrimary,
@@ -101,9 +103,9 @@ const calendarTheme = {
   textDayFontFamily: Fonts.body,
   textMonthFontFamily: Fonts.display,
   textDayHeaderFontFamily: Fonts.body,
-  textDayFontWeight: FontWeight.medium,
-  textMonthFontWeight: FontWeight.bold,
-  textDayHeaderFontWeight: FontWeight.bold,
+  textDayFontWeight: FontWeight.regular,
+  textMonthFontWeight: FontWeight.semiBold,
+  textDayHeaderFontWeight: FontWeight.semiBold,
   textDayFontSize: FontSize.bodyMd,
   textMonthFontSize: FontSize.titleLg,
   textDayHeaderFontSize: FontSize.labelMd,
@@ -166,7 +168,7 @@ function DayCell({ date, state, marking, onPress }: DayComponentProps) {
       accessibilityState={{ selected: isSelected, disabled: isDisabled }}
       style={({ pressed }) => [
         dayStyles.cell,
-        pressed && !isDisabled && !isSelected && { opacity: 0.6 },
+        pressed && !isDisabled && !isSelected && Press.plain,
       ]}
     >
       <View
@@ -270,7 +272,7 @@ export function ExpandableDatePicker({
           isCompact ? styles.headerCompact : styles.header,
           expanded && !isCompact && styles.headerExpanded,
           disabled && styles.headerDisabled,
-          pressed && !disabled && { opacity: 0.7 },
+          pressed && !disabled && Press.filled,
         ]}
       >
         {isCompact ? (
@@ -360,21 +362,20 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   label: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     marginBottom: Spacing.xs,
   },
-  // Task 2: input-field grammar — radius 16, fieldBackground, no border/shadow
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: Colors.fieldBackground,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.fieldHeight,
   },
   headerExpanded: {
     backgroundColor: Colors.fieldBackground,
@@ -384,8 +385,8 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   headerText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   headerTextDisabled: {
@@ -406,28 +407,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   compactLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     marginBottom: 2,
   },
   compactDate: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
-  // Task: expanded panel floats ABOVE the sheet (surfaceSubtle) via pure white bg.
-  // No shadow, no border — contrast alone creates the "lift."
   expandWrap: {
     marginTop: Spacing.sm,
-    backgroundColor: "#FFFFFF",
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.lg,
+    padding: Spacing.xs,
     gap: Spacing.md,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   quickActionsRow: {
     flexDirection: "row",
@@ -440,7 +436,7 @@ const styles = StyleSheet.create({
   calendarWrap: {
     borderRadius: Radius.lg,
     overflow: "hidden",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.surfaceContainerLowest,
   },
 });
 
@@ -476,17 +472,17 @@ const dayStyles = StyleSheet.create({
   },
   text: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     fontFamily: Fonts.body,
     color: Colors.onSurface,
   },
   textToday: {
     color: Colors.primary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   textSelected: {
     color: Colors.onPrimary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   textDisabled: {
     color: Colors.outlineVariant,

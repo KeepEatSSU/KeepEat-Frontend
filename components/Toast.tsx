@@ -470,16 +470,16 @@ const styles = StyleSheet.create({
     elevation: FEEDBACK_Z_INDEX,
   },
   topFeedbackCard: {
+    ...Shadows.floating,
     width: "100%",
     maxWidth: Feedback.maxWidth,
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
     borderRadius: Radius.xl,
-    ...Shadows.ambient,
   },
   feedbackIconWrap: {
     width: 28,
@@ -491,8 +491,8 @@ const styles = StyleSheet.create({
   topFeedbackText: {
     flex: 1,
     flexShrink: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.bodyMd,
+    lineHeight: 20,
     fontWeight: FontWeight.semiBold,
   },
 
@@ -505,9 +505,9 @@ const styles = StyleSheet.create({
     elevation: NOTIFICATION_Z_INDEX,
   },
   notifCard: {
+    ...Shadows.floating,
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    ...Shadows.ambient,
   },
   notifContent: {
     flexDirection: "row",
@@ -524,8 +524,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   notifTitle: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: 2,
   },

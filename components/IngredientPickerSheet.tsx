@@ -18,11 +18,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
-  Radius,
   LetterSpacing,
+  Press,
+  Radius,
+  Spacing,
 } from "@/constants/theme";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import { IngredientIcon } from "@/components/IngredientIcon";
@@ -221,7 +223,7 @@ export function IngredientPickerSheet({
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.customAddButton,
-              pressed && { opacity: 0.8 },
+              pressed && Press.filled,
             ]}
           >
             <Text style={styles.customAddText}>다시 시도</Text>
@@ -265,7 +267,7 @@ export function IngredientPickerSheet({
               accessibilityLabel="뒤로"
               style={({ pressed }) => [
                 styles.backButton,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Ionicons name="chevron-back" size={28} color={Colors.onSurface} />
@@ -338,7 +340,7 @@ export function IngredientPickerSheet({
                           accessibilityRole="button"
                           style={({ pressed }) => [
                             styles.recentRow,
-                            pressed && { opacity: 0.6 },
+                            pressed && Press.plain,
                           ]}
                         >
                           <IngredientIcon
@@ -381,7 +383,7 @@ export function IngredientPickerSheet({
                             accessibilityRole="button"
                             style={({ pressed }) => [
                               styles.categoryCell,
-                              pressed && { opacity: 0.7 },
+                              pressed && Press.filled,
                             ]}
                           >
                             <IngredientIcon
@@ -441,7 +443,7 @@ export function IngredientPickerSheet({
                         accessibilityRole="button"
                         style={({ pressed }) => [
                           styles.customAddButton,
-                          pressed && { opacity: 0.8 },
+                          pressed && Press.filled,
                         ]}
                       >
                         <Text style={styles.customAddText}>
@@ -622,7 +624,7 @@ function CategoryGridModal({
           accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.backButton,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Ionicons name="close" size={28} color={Colors.onSurface} />
@@ -769,7 +771,7 @@ const CategoryPage = memo(function CategoryPage({
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.itemCell,
-                pressed && { opacity: 0.7 },
+                pressed && Press.filled,
               ]}
             >
               <IngredientIcon ingredientId={ing.id} size={56} />
@@ -809,7 +811,7 @@ function PickerRow({
       style={({ pressed }) => [
         styles.categoryItem,
         isSelected && styles.categoryItemSelected,
-        pressed && { opacity: 0.7 },
+        pressed && Press.filled,
       ]}
     >
       <View style={styles.rowLeft}>
@@ -848,7 +850,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: Spacing.sm,
-    paddingBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
     backgroundColor: Colors.surface,
   },
   backButton: {
@@ -860,7 +862,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
@@ -868,36 +870,37 @@ const styles = StyleSheet.create({
     width: 48,
   },
   searchContainer: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
     backgroundColor: Colors.surface,
   },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    backgroundColor: Colors.surfaceContainer,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    minHeight: Control.searchHeight,
   },
   searchInput: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
   },
   listContainer: {
     flex: 1,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surface,
   },
   list: {
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
   },
 
   // ── Split layout (default state, search empty) ──
@@ -923,11 +926,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   paneLabel: {
-    fontSize: 11,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
-    letterSpacing: 0.5,
-    marginBottom: 10,
+    fontSize: FontSize.bodySm,
+    color: Colors.outline,
+    marginBottom: Spacing.sm,
     paddingHorizontal: Spacing.xs,
   },
   // Vertical stack: circular icon on top, name below. Centered so the
@@ -940,8 +941,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   recentName: {
-    fontSize: 11,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.labelMd,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     textAlign: "center",
   },
@@ -954,7 +955,7 @@ const styles = StyleSheet.create({
   },
   recentEmptyText: {
     fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
     lineHeight: 16,
@@ -976,11 +977,11 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xs,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   categoryCellName: {
-    fontSize: 12,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     textAlign: "center",
   },
@@ -995,11 +996,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     zIndex: 1,
   },
-  // The modal's title sits flat (no LetterSpacing.tight) and uses regular
-  // body weight — the spec calls for a quieter header than the picker's own.
   modalHeaderTitle: {
-    fontSize: 16,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.titleLg,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
 
@@ -1025,8 +1024,8 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
   },
   tabTextActive: {
-    color: Colors.onSurface,
-    fontWeight: FontWeight.medium,
+    color: Colors.primary,
+    fontWeight: FontWeight.semiBold,
   },
   tabUnderline: {
     position: "absolute",
@@ -1058,8 +1057,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   itemName: {
-    fontSize: 12,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     textAlign: "center",
   },
@@ -1070,26 +1069,25 @@ const styles = StyleSheet.create({
   },
   emptyGridText: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   sectionLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     marginBottom: Spacing.sm,
   },
   categoryItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: Spacing.base,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.base,
     borderRadius: Radius.lg,
     minHeight: 56,
-    marginBottom: Spacing.xs,
+    marginBottom: Spacing.sm,
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   rowLeft: {
     flex: 1,
@@ -1098,15 +1096,15 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   categoryItemSelected: {
-    backgroundColor: "rgba(0, 109, 55, 0.07)",
+    backgroundColor: Colors.secondaryContainer,
   },
   categoryText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   categoryTextSelected: {
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   placeholderBlock: {
@@ -1123,22 +1121,23 @@ const styles = StyleSheet.create({
   },
   placeholderHint: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
   },
   customAddButton: {
     marginTop: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 48,
   },
   customAddText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
 });

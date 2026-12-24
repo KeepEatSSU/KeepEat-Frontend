@@ -7,7 +7,11 @@
  */
 
 import { useTabBarProgress } from "@/context/TabBarVisibilityContext";
-import { Colors, Glass, TabBar } from "@/constants/theme";
+import {
+  Colors,
+  Glass,
+  TabBar,
+} from "@/constants/theme";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { LinearGradient } from "expo-linear-gradient";

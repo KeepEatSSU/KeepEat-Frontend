@@ -16,11 +16,12 @@
 import type { ReactionType } from "@/constants/domain";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
-  Shadows,
+  SheetStyle,
   Spacing,
 } from "@/constants/theme";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
@@ -269,7 +270,7 @@ export function RecipeFilterSheet({
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="필터 초기화"
-                style={({ pressed }) => pressed && { opacity: 0.6 }}
+                style={({ pressed }) => pressed && Press.plain}
               >
                 <Text style={styles.resetText}>초기화</Text>
               </Pressable>
@@ -384,7 +385,7 @@ export function RecipeFilterSheet({
                 accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.cancelBtn,
-                  pressed && { opacity: 0.7 },
+                  pressed && Press.filled,
                 ]}
               >
                 <Text style={styles.cancelText}>취소</Text>
@@ -394,7 +395,7 @@ export function RecipeFilterSheet({
                 accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.applyBtn,
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                  pressed && Press.filled,
                 ]}
               >
                 {/* 모든 호출처에서 동일한 라벨 — 매칭 개수는 위 hint 줄에서
@@ -429,7 +430,7 @@ function Chip({
       style={({ pressed }) => [
         styles.chip,
         active && styles.chipActive,
-        pressed && { opacity: 0.7 },
+        pressed && Press.filled,
       ]}
     >
       <Text style={[styles.chipText, active && styles.chipTextActive]}>
@@ -449,15 +450,12 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingTop: Spacing.md,
+    ...SheetStyle.container,
+    paddingTop: Spacing.xs,
     maxHeight: "85%",
-    ...Shadows.ambient,
   },
   // 드래그 hit zone — 작은 4px 바만으론 잡기 어려우니 시트 최상단 전체
   // 폭에 두툼한 padding으로 영역을 키운다. 시각은 동일(센터의 작은 바만 보임).
@@ -465,41 +463,36 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.base,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   handleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
+    ...SheetStyle.handle,
   },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.base,
   },
   title: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   resetText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
+    color: Colors.primary,
   },
   body: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: Spacing.md,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+    marginBottom: Spacing.sm,
   },
   sectionLabelSpaced: {
     marginTop: Spacing.lg,
@@ -513,19 +506,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainerLowest,
+    minHeight: 36,
+    justifyContent: "center",
   },
   chipActive: {
     backgroundColor: Colors.primary,
   },
   chipText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   chipTextActive: {
     color: Colors.onPrimary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   caloriesHeader: {
     flexDirection: "row",
@@ -544,10 +539,10 @@ const styles = StyleSheet.create({
   // 활성(0건 결과도 유효한 적용 결과).
   matchHint: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
   },
   matchHintEmpty: {
@@ -555,35 +550,34 @@ const styles = StyleSheet.create({
   },
   applyRow: {
     flexDirection: "row",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
   },
   cancelBtn: {
     flex: 1,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerHigh,
     alignItems: "center",
     justifyContent: "center",
+    minHeight: Control.buttonHeight,
   },
   cancelText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
   },
   applyBtn: {
     flex: 2,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    ...Shadows.fab,
+    minHeight: Control.buttonHeight,
   },
   applyText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
 });

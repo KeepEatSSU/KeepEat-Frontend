@@ -1,32 +1,37 @@
 /**
- * KeepEat Design System — "The Digital Curator"
- * Single source of truth extracted from DESIGN_SYSTEM.md
+ * KeepEat 디자인 토큰. iOS HIG 의 색·글자·반경 체계를 기준으로 하고 브랜드 녹색을
+ * 강조색으로 쓴다. 라이트 모드 전용. 사용 규칙: docs/frontend/design-system.md
  */
 
-import { Platform, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
-// ─── Colors: Tonal Architecture ───────────────────────────────────────────────
+// ─── Colors ───────────────────────────────────────────────────────────────────
 
 export const Colors = {
-  // Surface Hierarchy (paper-stack model)
-  surface: "#F8F9FA",
+  // 배경 2단: 화면(그룹 배경) 위에 흰 카드.
+  surface: "#F2F2F7",
   surfaceContainerLowest: "#FFFFFF",
-  surfaceContainerLow: "#F3F4F5",
-  surfaceContainer: "#EDEEEF",
-  surfaceContainerHigh: "#E7E8E9",
-  surfaceContainerHighest: "#E1E3E4",
-  surfaceVariant: "#E1E3E4",
 
-  // Primary (Safety Green heritage)
+  // 채움(fill). 흰 카드와 회색 화면 배경 어느 쪽에 올려도 구분되도록 반투명이다.
+  // 뒤가 비치면 안 되는 자리(사진·지도 위 버튼 등)에는 쓰지 않는다.
+  surfaceContainerLow: "rgba(118, 118, 128, 0.10)",
+  surfaceContainer: "rgba(118, 118, 128, 0.12)",
+  surfaceContainerHigh: "rgba(118, 118, 128, 0.16)",
+  surfaceContainerHighest: "rgba(118, 118, 128, 0.24)",
+  fieldBackground: "rgba(118, 118, 128, 0.12)",
+
+  // Primary
   primary: "#006D37",
   primaryContainer: "#2ECC71",
   onPrimary: "#FFFFFF",
   onPrimaryContainer: "#005027",
+  /** 선택된 행·칩의 옅은 강조 배경. */
+  primaryTint: "rgba(0, 109, 55, 0.08)",
 
   // Secondary
   secondary: "#336943",
-  secondaryContainer: "#B5F1C0",
-  onSecondaryContainer: "#396F48",
+  secondaryContainer: "#DCF2E3",
+  onSecondaryContainer: "#1F5C35",
 
   // Tertiary (caution / warning)
   tertiary: "#98472A",
@@ -34,62 +39,49 @@ export const Colors = {
   onTertiaryContainer: "#772E14",
 
   // Error (urgent / expiring)
-  error: "#BA1A1A",
-  errorContainer: "#FFDAD6",
+  error: "#C9000F",
+  errorContainer: "#FFE5E3",
   onError: "#FFFFFF",
+  errorTint: "rgba(201, 0, 15, 0.07)",
 
-  // Text / On-surface (never pure black)
-  onSurface: "#191C1D",
-  onSurfaceVariant: "#3D4A3E",
+  // Text
+  onSurface: "#1C1C1E",
+  onSurfaceVariant: "#3C3C43",
+  // 보조 텍스트·placeholder·비활성 아이콘. 흰색 5.99:1, surface 5.37:1, 회색 채움
+  // 위 4.68:1 로 AA(4.5:1)를 만족한다. iOS secondaryLabel(#8A8A8E)은 미달이다.
+  outline: "#636366",
 
-  // Outline. 보조 텍스트/placeholder/비활성 아이콘에도 쓰이는 토큰이라 밝은
-  // 배경에서 AA(4.5:1)를 맞춘다: 흰색 5.4:1, surface 5.1:1, 알림 미읽음 배경
-  // #D9F5E0 4.65:1 (이전 #6C7B6D 는 4.48/4.25/3.86). onSurfaceVariant 와의
-  // 차이(약 1.7:1)는 남아 있어 흐린 칩 텍스트 구분은 유지된다.
-  outline: "#5F6E60",
-  outlineVariant: "#BBCBBB",
+  // 구분선·빈 상태 아이콘
+  outlineVariant: "#C6C6C8",
 
-  // Glassmorphism. Base alpha for glass surfaces (bottom bars, AddMenuSheet).
-  // 0.82 let list text bleed through the floating tab bar and collide with the
-  // tab labels (2026-09-24 실기 QA 발견 8) — light-only app, so readability
-  // wins over see-through: near-opaque with a hint of translucency.
-  glassBackground: "rgba(255, 255, 255, 0.94)",
-
-  // Input field surfaces (Task: unified input-field grammar)
-  surfaceSubtle: "#F8FAF8",   // very pale mint-white — calendar container
-  fieldBackground: "#F1F3F2", // neutral grey-mint — capacity/date input fields
+  /** 모달·시트 뒤 어두운 층. */
+  scrim: "rgba(0, 0, 0, 0.32)",
 } as const;
 
-// Primary gradient (135deg)
-export const PrimaryGradient = {
-  colors: [Colors.primary, Colors.primaryContainer] as const,
-  start: { x: 0, y: 0 },
-  end: { x: 1, y: 1 },
-} as const;
-
-// ─── Typography: Editorial Authority ──────────────────────────────────────────
+// ─── Typography ───────────────────────────────────────────────────────────────
 
 export const Fonts = {
   display: "PlusJakartaSans",
   body: "Manrope",
 } as const;
 
+// iOS Dynamic Type 기본 크기(Large) 기준.
 export const FontSize = {
-  displayMd: 32,
-  headlineMd: 24,
-  headlineSm: 20,
-  titleLg: 18,
-  titleSm: 14,
-  bodyLg: 16,
-  bodyMd: 14,
-  bodySm: 13,
-  labelMd: 12,
-  labelSm: 11,
+  largeTitle: 34,
+  headlineMd: 28, // Title 1
+  headlineSm: 20, // Title 3
+  titleLg: 17, // Headline(semiBold)
+  titleSm: 15,
+  bodyLg: 17, // Body
+  bodyMd: 15, // Subheadline
+  bodySm: 13, // Footnote
+  labelMd: 12, // Caption 1
+  labelSm: 11, // Caption 2
   labelXs: 10,
 } as const;
 
+// 본문 regular, 강조·버튼·행 제목 semiBold, 큰 제목 bold.
 export const FontWeight = {
-  extraBold: "800" as const,
   bold: "700" as const,
   semiBold: "600" as const,
   medium: "500" as const,
@@ -98,105 +90,117 @@ export const FontWeight = {
 
 export const LetterSpacing = {
   tight: -0.32,
-  wide: 0.5,
 } as const;
 
-// ─── Elevation & Depth: Tonal Layering ────────────────────────────────────────
+// ─── Border Radius ────────────────────────────────────────────────────────────
 
+export const Radius = {
+  xs: 4,
+  sm: 8,
+  md: 10,
+  lg: 14, // 입력 필드, 작은 카드
+  xl: 20, // 카드, 그룹 목록
+  xxl: 28, // 시트, 모달
+  full: 9999, // 버튼, 칩
+} as const;
+
+// ─── Spacing ──────────────────────────────────────────────────────────────────
+
+export const Spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  base: 16,
+  lg: 20, // 화면 좌우 여백
+  xl: 24,
+  xxl: 32,
+} as const;
+
+// ─── Elevation ────────────────────────────────────────────────────────────────
+
+// 카드는 배경색 차이로만 구분하고 그림자를 쓰지 않는다. 그림자는 콘텐츠 위에 떠
+// 있는 요소에만 쓴다. Android 의 elevation 은 반투명 배경 안쪽까지 어둡게 비치므로
+// boxShadow 를 쓴다(API 28 미만에서는 표시되지 않는다).
 export const Shadows = {
-  ambient: {
-    shadowColor: "#191C1D",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.06,
-    shadowRadius: 32,
-    elevation: 4,
-  },
-  // Soft floating card shadow for list cards.
-  // iOS: Gaussian blur shadow tuned for the "Digital Curator" ambient feel.
-  // Android: Material z-depth renders more crisply than iOS Gaussian, so the
-  // numeric elevation is deliberately lower than the iOS radius to match
-  // visual weight rather than raw dimension.
-  floatingCard: Platform.select({
-    ios: {
-      shadowColor: "#191C1D",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.06,
-      shadowRadius: 12,
-    },
-    android: {
-      elevation: 1,
-    },
-    default: {},
-  }),
-  fab: {
-    // FAB 본체가 Primary(#006D37 진한 초록)로 통일됨 — 그림자도 동일 톤으로
-    // 맞춰 일관된 발광 (이전 #2ECC71 밝은 초록은 본체와 색이 어긋남).
-    shadowColor: "#006D37",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
+  floating: {
+    boxShadow:
+      "0px 8px 24px rgba(0, 0, 0, 0.12), 0px 1px 4px rgba(0, 0, 0, 0.06)",
   },
 } as const;
 
-export const GhostBorder = {
-  borderWidth: 1,
-  borderColor: "rgba(187, 203, 187, 0.15)",
+/** 목록 행 사이 구분선. */
+export const Separator = {
+  height: StyleSheet.hairlineWidth,
+  backgroundColor: Colors.outlineVariant,
 } as const;
+
+// ─── Press feedback ───────────────────────────────────────────────────────────
+
+export const Press = {
+  /** 아이콘·텍스트 버튼. */
+  plain: { opacity: 0.6 },
+  /** 채움 버튼, 칩, 카드. */
+  filled: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  /** 그룹 목록의 행. */
+  row: { backgroundColor: "rgba(118, 118, 128, 0.14)" },
+} as const;
+
+// ─── Controls ─────────────────────────────────────────────────────────────────
+
+export const Control = {
+  /** 화면·시트의 주 버튼 높이. */
+  buttonHeight: 52,
+  /** 입력 필드 최소 높이. */
+  fieldHeight: 50,
+  /** 검색 입력 최소 높이. */
+  searchHeight: 44,
+  /** 그룹 목록 행 최소 높이. */
+  rowHeight: 52,
+} as const;
+
+// ─── Sheets ───────────────────────────────────────────────────────────────────
+
+export const SheetStyle = {
+  container: {
+    backgroundColor: Colors.surface,
+    borderTopLeftRadius: Radius.xxl,
+    borderTopRightRadius: Radius.xxl,
+  },
+  handle: {
+    width: 36,
+    height: 5,
+    borderRadius: Radius.full,
+    backgroundColor: "rgba(60, 60, 67, 0.30)",
+  },
+} as const;
+
+// ─── Glass ────────────────────────────────────────────────────────────────────
 
 export const Glass = {
-  backgroundColor: Colors.glassBackground,
-  backdropBlur: 20,
-  bottomBarTopRadius: 20,
-  bottomBarPaddingBottomMin: 8,
-  bottomBarContentPaddingTop: 8,
-  bottomBarActionHeight: 52,
-  bottomBarSecondaryActionMinHeight: 30,
-  bottomBarSecondaryActionGap: 0,
-  bottomBarSecondaryActionOverlap: 14,
-  // Drawn on top of `backgroundColor` (BottomGlassSurface), so the effective
-  // alpha is 1 - (1 - 0.94) * (1 - stop). Raised together with glassBackground
-  // so scrolled content no longer shows through behind tab labels / CTAs.
-  bottomBarGradient: [
-    "rgba(255, 255, 255, 0.90)",
-    "rgba(255, 255, 255, 0.95)",
-    "rgba(255, 255, 255, 0.98)",
-  ] as const,
-  bottomBarGradientStart: { x: 0, y: 0 },
-  bottomBarGradientEnd: { x: 0, y: 1 },
-  bottomBarSurfaceHighlight: {
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.32)",
-  },
-  // 플로팅 캡슐 재질. Android 의 elevation 은 반투명 배경 안쪽까지 어둡게 비쳐
-  // boxShadow 를 쓴다(API 28 미만에서는 그림자 없이 hairline 만 남는다).
+  // 플로팅 캡슐 재질. 실시간 블러 없이 반투명 흰색 + hairline + 그림자.
   capsule: {
     backgroundColor: "rgba(255, 255, 255, 0.86)",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(60, 60, 67, 0.18)",
-    boxShadow:
-      "0px 8px 24px rgba(0, 0, 0, 0.12), 0px 1px 4px rgba(0, 0, 0, 0.06)",
+    ...Shadows.floating,
   },
   selectionFill: "rgba(118, 118, 128, 0.16)",
-  // 캡슐 뒤 콘텐츠를 화면 배경색으로 옅게 만드는 층.
+  // 하단 플로팅 요소 뒤 콘텐츠를 화면 배경색(Colors.surface)으로 옅게 만드는 층.
   edgeFade: [
-    "rgba(248, 249, 250, 0)",
-    "rgba(248, 249, 250, 0.72)",
-    "rgba(248, 249, 250, 0.94)",
+    "rgba(242, 242, 247, 0)",
+    "rgba(242, 242, 247, 0.80)",
+    "rgba(242, 242, 247, 0.96)",
   ] as const,
   edgeFadeLocations: [0, 0.45, 1] as const,
-  bottomBarSurfaceShadow: Platform.select({
-    ios: {
-      shadowColor: "#191C1D",
-      shadowOffset: { width: 0, height: -2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 10,
-    },
-    android: {
-      elevation: 3,
-    },
-    default: {},
-  }),
+
+  // 하단 액션 바(BottomGlassSurface)
+  bottomBarFadeHeight: 20,
+  bottomBarPaddingBottomMin: 12,
+  bottomBarContentPaddingTop: 8,
+  bottomBarActionHeight: Control.buttonHeight,
+  bottomBarSecondaryActionMinHeight: 36,
+  bottomBarSecondaryActionGap: 0,
+  bottomBarSecondaryActionOverlap: 12,
 } as const;
 
 // ─── Floating tab bar ─────────────────────────────────────────────────────────
@@ -226,26 +230,6 @@ export const TabBar = {
   occupiedHeight: TAB_BAR_HEIGHT + TAB_BAR_BOTTOM_GAP + TAB_BAR_CONTENT_GAP,
 } as const;
 
-export const GlassAction = {
-  primaryBackground: "rgba(0, 109, 55, 0.95)",
-  topHighlight: {
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.28)",
-  },
-  elevated: Platform.select({
-    ios: {
-      shadowColor: "#191C1D",
-      shadowOffset: { width: 0, height: 9 },
-      shadowOpacity: 0.10,
-      shadowRadius: 20,
-    },
-    android: {
-      elevation: 4,
-    },
-    default: {},
-  }),
-} as const;
-
 // ─── Feedback Surfaces ───────────────────────────────────────────────────────
 
 export const Feedback = {
@@ -271,16 +255,16 @@ export const Feedback = {
       foreground: Colors.onError,
       softBackground: Colors.errorContainer,
       softForeground: Colors.error,
-      iconBackground: "rgba(186, 26, 26, 0.12)",
-      borderColor: "rgba(186, 26, 26, 0.18)",
+      iconBackground: "rgba(201, 0, 15, 0.12)",
+      borderColor: "rgba(201, 0, 15, 0.18)",
     },
     info: {
       solidBackground: Colors.onSurface,
       foreground: Colors.onPrimary,
       softBackground: Colors.surfaceContainerLowest,
       softForeground: Colors.onSurface,
-      iconBackground: "rgba(25, 28, 29, 0.08)",
-      borderColor: "rgba(108, 123, 109, 0.18)",
+      iconBackground: "rgba(28, 28, 30, 0.08)",
+      borderColor: "rgba(60, 60, 67, 0.18)",
     },
     warning: {
       solidBackground: Colors.tertiary,
@@ -291,46 +275,4 @@ export const Feedback = {
       borderColor: "rgba(152, 71, 42, 0.18)",
     },
   },
-} as const;
-
-// ─── Border Radius ────────────────────────────────────────────────────────────
-
-export const Radius = {
-  xs: 4,
-  sm: 6,
-  md: 8,
-  lg: 12,
-  xl: 16,
-  xxl: 24,
-  full: 9999,
-} as const;
-
-// ─── Spacing ──────────────────────────────────────────────────────────────────
-
-export const Spacing = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  base: 16,
-  lg: 20,
-  xl: 24,
-  xxl: 32,
-} as const;
-
-// ─── Status Indicator Colors (10% opacity background glow) ───────────────────
-
-export const StatusGlow = {
-  fresh: "rgba(46, 204, 113, 0.10)",
-  caution: "rgba(255, 152, 117, 0.10)",
-  expiring: "rgba(186, 26, 26, 0.10)",
-} as const;
-
-// ─── Pill (Task 3) ────────────────────────────────────────────────────────────
-// Shared tokens for the <Pill /> component used by quick-action chips.
-
-export const PillTokens = {
-  background: "#F1F3F2",
-  backgroundPressed: "#E4E8E6",
-  text: "#3A3F3B",
-  radius: 999,
 } as const;
