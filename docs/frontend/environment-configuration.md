@@ -84,6 +84,10 @@ SecureStore 토큰도 분리된다.
 알림 아이콘은 같다. 네이티브 설정이라 새 Demo 빌드에서만 바뀌고 OTA 로는 반영되지 않는다.
 `icon.png`를 바꾸면 `icon-demo.png`도 다시 만든다. 기기에서 본 적은 아직 없다(확인 필요).
 
+`app.config.ts`는 config 평가 시 `process.env.EXPO_PUBLIC_APP_ENV`에 같은 값을 넣는다. config 출력은
+바뀌지 않아 fingerprint에 영향이 없고, JS 번들에는 문자열로 인라인된다. 디버그 메뉴의 prod 번들 제외에
+쓴다(`utils/debugMenu.ts`). 직접 설정하지 않는다.
+
 ### 앱 식별자 일괄 치환 (`scripts/set-app-identifier.mjs`)
 
 식별자를 바꿀 때 쓰는 도구다(`84df26a`). 절차 전체(값 결정 → Firebase 등록 → 새
@@ -679,7 +683,7 @@ Data safety 영향:
 
 | 파일 | 책임 |
 | --- | --- |
-| `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환. 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증, prod 릴리스 번들의 약관/개인정보처리방침 URL 검증 |
+| `app.config.ts` | `APP_ENV`를 네이티브 식별자, scheme, runtimeVersion으로 변환. JS 번들용 `EXPO_PUBLIC_APP_ENV` 주입(디버그 메뉴 prod 번들 제외, `docs/frontend/debug-menu.md`). 릴리스 번들의 `EXPO_PUBLIC_API_URL` 검증, prod 릴리스 번들의 약관/개인정보처리방침 URL 검증 |
 | `scripts/start-variant.mjs` | Metro 명령별 API URL 선택과 환경 주입 |
 | `scripts/set-app-identifier.mjs` | 앱 식별자(Android package, 선택으로 iOS bundle identifier) 일괄 치환. 기본은 미리 보기(위 "앱 식별자 일괄 치환") |
 | `constants/config.ts` | 최종 `EXPO_PUBLIC_API_URL` 검증과 `API_BASE_URL` 제공. `LEGAL_URLS`(https가 아니면 `null`) 제공 |

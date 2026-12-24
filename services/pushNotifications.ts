@@ -72,6 +72,11 @@ async function readRegistrationState(): Promise<PushTokenRegistrationState | nul
   }
 }
 
+/** 서버 등록을 마친 Expo push token 기록(디버그 메뉴 표시용). 없으면 null. */
+export async function getPushTokenRegistrationState(): Promise<PushTokenRegistrationState | null> {
+  return readRegistrationState();
+}
+
 export async function clearPushTokenRegistrationState(): Promise<void> {
   await AsyncStorage.removeItem(REGISTRATION_STATE_KEY);
 }

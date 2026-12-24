@@ -12,6 +12,8 @@
     "constants/**/*.tsx",
     "context/**/*.ts",
     "context/**/*.tsx",
+    "debug/**/*.ts",
+    "debug/**/*.tsx",
     "hooks/**/*.ts",
     "hooks/**/*.tsx",
     "mocks/**/*.ts",

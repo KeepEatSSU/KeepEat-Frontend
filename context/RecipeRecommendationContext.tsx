@@ -85,7 +85,7 @@ async function loadPersistedRecommendation(): Promise<PersistedRecommendation | 
   }
 }
 
-async function clearPersistedRecommendation(): Promise<void> {
+export async function clearPersistedRecommendation(): Promise<void> {
   try {
     await AsyncStorage.removeItem(PERSIST_KEY);
   } catch {
