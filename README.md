@@ -52,10 +52,20 @@
 ## 앱 Variant와 API 환경
 
 production 앱의 식별자는 이름 `KeepEat`, scheme `keepeat`, Android package `com.kp.app`입니다.
-iOS bundle identifier(`com.anonymous.keepeatfront`)는 iOS 출시 때 정합니다. development/demo 빌드는 demo
-variant로 생성되며 이름과 scheme, iOS/Android 식별자에 `Demo` 또는 `.demo`가
-붙습니다. 두 variant는 서로 다른 앱 샌드박스를 사용하므로 SecureStore 데이터도
-분리됩니다.
+iOS bundle identifier(`com.anonymous.keepeatfront`)는 iOS 출시 때 정합니다. 앱은 3개이고 한 기기에
+함께 설치됩니다. 세 앱은 서로 다른 앱 샌드박스를 사용하므로 SecureStore 데이터도 분리됩니다.
+
+| 앱 | 만드는 곳 | 이름 | Android package | Scheme |
+| --- | --- | --- | --- | --- |
+| 개발용(dev client) | `development` profile, `npm run start:*`의 대상 | `KeepEat Dev` | `com.kp.app.dev` | `keepeat-demo`, `keepeat-dev` |
+| Demo | `demo` profile | `KeepEat Demo` | `com.kp.app.demo` | `keepeat-demo` |
+| Production | `production` profile | `KeepEat` | `com.kp.app` | `keepeat` |
+
+- 개발용 앱은 `APP_VARIANT=dev` 또는 `EAS_BUILD_PROFILE=development`로 정해집니다(`app.config.ts`).
+- 개발용 앱의 EAS 빌드 명령은 `npm run build:dev`입니다. `eas build --profile development` 직접 실행은
+  runtimeVersion 불일치로 실패합니다.
+- 개발용 앱과 Demo 앱은 demo 서버 로그인 복귀 주소 `keepeat-demo://oauth2/redirect`를 함께 등록합니다.
+  둘 다 설치되어 있으면 Google 로그인 복귀 때 앱 선택 창이 뜹니다.
 
 로컬 Metro 실행은 `.env`의 실행 환경별 API URL을 사용합니다. 선택된 값은 앱이
 읽는 `EXPO_PUBLIC_API_URL`로 주입됩니다. `.env`는 Git에서 무시됩니다.
@@ -88,7 +98,7 @@ eas env:create --name APP_ENV --value prod --environment production --visibility
 Build와 Update는 profile/channel에 대응하는 Environment를 함께 사용합니다.
 
 ```bash
-eas build --profile development
+npm run build:dev
 eas build --profile demo
 eas build --profile production
 ```
@@ -104,6 +114,10 @@ OTA update(`update:demo` / `update:prod`)는 GitHub Actions(`.github/workflows/o
 `EXPO_PUBLIC_PRIVACY_POLICY_URL`)도 필요합니다. `eas update`에서 `--environment`를
 빠뜨리면 같은 이유로 실패합니다. 로컬 release 빌드는 셸에 URL을 직접 줍니다. 상세는
 `docs/frontend/environment-configuration.md`를 확인합니다.
+
+개발용 앱은 `google-services.json`에 `com.kp.app.dev` client 가 있을 때만 그 파일을 씁니다. 지금은 없어서
+Firebase 없이 빌드되고 원격 푸시를 받지 않습니다. 등록 절차는
+`docs/frontend/environment-configuration.md` "EAS Build와 Update"에 있습니다.
 
 Android demo 빌드가 푸시 토큰을 발급하려면 `google-services.json`에
 `.demo` package(`com.kp.app.demo`) client 항목이 있어야 합니다.
