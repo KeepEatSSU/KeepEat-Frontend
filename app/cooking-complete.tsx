@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import {
   ActivityIndicator,
   Dimensions,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,13 +15,13 @@ import { CommonActions, useNavigation } from "@react-navigation/native";
 import ConfettiCannon from "react-native-confetti-cannon";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
-  Radius,
   LetterSpacing,
+  Press,
+  Radius,
+  Spacing,
 } from "@/constants/theme";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
@@ -321,7 +320,7 @@ export default function CookingCompleteScreen() {
             (pressed || submitting) && { opacity: 0.6 },
           ]}
         >
-          <Ionicons name="close" size={24} color={Colors.primary} />
+          <Ionicons name="close" size={24} color={Colors.onSurface} />
         </Pressable>
         <Text style={styles.logo}>KeepEat</Text>
         <View style={{ width: 44 }} />
@@ -489,10 +488,7 @@ export default function CookingCompleteScreen() {
             styles.ctaButton,
             submitting && styles.ctaButtonDisabled,
             pressed &&
-              !submitting && {
-                opacity: 0.85,
-                transform: [{ scale: 0.98 }],
-              },
+              !submitting && Press.filled,
           ]}
         >
           {submitting ? (
@@ -535,12 +531,11 @@ export default function CookingCompleteScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const COOKING_BG = "#F0FDF4";
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COOKING_BG,
+    backgroundColor: Colors.surface,
   },
   centered: {
     alignItems: "center",
@@ -552,7 +547,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     height: 56,
   },
   headerBtn: {
@@ -563,26 +558,26 @@ const styles = StyleSheet.create({
   },
   logo: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: "#166534",
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
 
   // Scroll
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 112,
   },
 
   // Hero
   hero: {
     alignItems: "center",
-    marginTop: Spacing.xxl + 8,
+    marginTop: Spacing.xl,
     marginBottom: Spacing.xxl,
   },
   heroTitle: {
-    fontSize: 30,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.largeTitle,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
     letterSpacing: LetterSpacing.tight,
@@ -590,21 +585,21 @@ const styles = StyleSheet.create({
   },
   heroSubtitle: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSecondaryContainer,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     textAlign: "center",
   },
 
   // Section
   sectionLabel: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.titleLg,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     marginBottom: Spacing.xs,
   },
   sectionHint: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.lg,
   },
@@ -617,7 +612,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
   },
@@ -638,28 +633,16 @@ const styles = StyleSheet.create({
   },
   toggleCard: {
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.base,
     borderRadius: Radius.xl,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: "transparent",
+    backgroundColor: Colors.surfaceContainerLowest,
     gap: 6,
-    ...Platform.select({
-      ios: {
-        backgroundColor: "#FFFFFF",
-        shadowColor: "#191C1D",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-      },
-      android: {
-        backgroundColor: "#FFFFFF",
-        elevation: 1,
-      },
-    }),
   },
   toggleCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: "#E8F5E9",
+    backgroundColor: Colors.secondaryContainer,
   },
   toggleTopRow: {
     flexDirection: "row",
@@ -697,7 +680,7 @@ const styles = StyleSheet.create({
   },
   toggleNickname: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     flexShrink: 1,
   },
@@ -712,18 +695,18 @@ const styles = StyleSheet.create({
   },
   toggleMeta: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginLeft: 22 + Spacing.md, // align under name (checkCircle + gap)
   },
   toggleMetaUrgent: {
     color: Colors.error,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
 
   // Bottom CTA
   bottomArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   // 고정 height 는 큰 글꼴에서 "선택한 N개 비우고 식사하러 가기"가 2줄이 되면
@@ -732,19 +715,17 @@ const styles = StyleSheet.create({
   // paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
   ctaButton: {
     minHeight: Glass.bottomBarActionHeight,
-    backgroundColor: GlassAction.primaryBackground,
-    borderRadius: Radius.xl,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
   },
   ctaButtonDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
   },
   ctaText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
     // 큰 글꼴에서 2줄이 되면 줄이 왼쪽으로 붙는다 — 1줄일 때는 영향 없음.
     textAlign: "center",

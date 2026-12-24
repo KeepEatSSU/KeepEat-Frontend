@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,13 +13,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
-  Radius,
   LetterSpacing,
+  Press,
+  Radius,
+  Separator,
+  Spacing,
 } from "@/constants/theme";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
@@ -177,10 +177,6 @@ export default function CookingReadyScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Background decorations */}
-      <View style={styles.bgCircleTopRight} />
-      <View style={styles.bgCircleBottomLeft} />
-
       {/* ── Header ── */}
       <View style={styles.header}>
         <Pressable
@@ -189,10 +185,10 @@ export default function CookingReadyScreen() {
           accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.closeBtn,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
-          <Ionicons name="close" size={24} color={Colors.primary} />
+          <Ionicons name="close" size={24} color={Colors.onSurface} />
         </Pressable>
         <Text style={styles.logo}>KeepEat</Text>
         <View style={{ width: 44 }} />
@@ -220,7 +216,7 @@ export default function CookingReadyScreen() {
               accessibilityLabel={`${portions}인분, 인분 변경`}
               style={({ pressed }) => [
                 styles.portionChip,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Text style={styles.portionChipText}>{portions}인분</Text>
@@ -292,7 +288,7 @@ export default function CookingReadyScreen() {
           accessibilityLabel="바로 요리하러 가기"
           style={({ pressed }) => [
             styles.ctaButton,
-            pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
+            pressed && Press.filled,
           ]}
         >
           <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
@@ -323,34 +319,15 @@ export default function CookingReadyScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const COOKING_BG = "#F0FDF4";
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COOKING_BG,
+    backgroundColor: Colors.surface,
   },
   centered: {
     alignItems: "center",
     justifyContent: "center",
-  },
-  bgCircleTopRight: {
-    position: "absolute",
-    top: -40,
-    right: -40,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: "rgba(46, 204, 113, 0.08)",
-  },
-  bgCircleBottomLeft: {
-    position: "absolute",
-    bottom: -60,
-    left: -60,
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: "rgba(181, 241, 192, 0.12)",
   },
 
   // Header
@@ -358,7 +335,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     height: 56,
     zIndex: 10,
   },
@@ -371,51 +348,39 @@ const styles = StyleSheet.create({
   },
   logo: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: "#166534",
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
 
   // Scroll
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: 120,
     alignItems: "center",
   },
 
   // Hero
   hero: {
-    marginTop: Spacing.xxl,
-    marginBottom: Spacing.xxl,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xl,
+    alignSelf: "stretch",
   },
   heroTitle: {
-    fontSize: 34,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.largeTitle,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    textAlign: "center",
     letterSpacing: LetterSpacing.tight,
-    lineHeight: 44,
+    lineHeight: 42,
   },
 
   // Glass card
   glassCard: {
     width: "100%",
-    borderRadius: Radius.xl,
-    padding: Spacing.xl,
-    marginBottom: Spacing.xxl,
-    ...Platform.select({
-      ios: {
-        backgroundColor: "rgba(255, 255, 255, 0.80)",
-        shadowColor: "#191C1D",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: {
-        backgroundColor: "#FFFFFF",
-        elevation: 3,
-      },
-    }),
+    borderRadius: Radius.xxl,
+    padding: Spacing.lg,
+    backgroundColor: Colors.surfaceContainerLowest,
+    marginBottom: Spacing.xl,
   },
 
   // Card header with mini portions
@@ -423,27 +388,26 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
   cardTitle: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    letterSpacing: LetterSpacing.wide,
-    textTransform: "uppercase",
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   portionChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainer,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 1,
     borderRadius: Radius.full,
+    minHeight: 32,
   },
   portionChipText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
 
@@ -457,54 +421,53 @@ const styles = StyleSheet.create({
   checkName: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   checkQty: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
   // Divider (tonal)
   divider: {
-    height: 1,
-    backgroundColor: "rgba(187, 203, 187, 0.20)",
+    ...Separator,
     marginVertical: Spacing.md,
   },
 
   // Missing section
   missingLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.sm,
   },
   missingName: {
     flex: 1,
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.outlineVariant,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     textDecorationLine: "line-through",
   },
   missingQty: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.outlineVariant,
+    fontSize: FontSize.bodyMd,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
 
   // Confirmation
   confirmMessage: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSecondaryContainer,
+    fontSize: FontSize.bodyLg,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     textAlign: "center",
-    lineHeight: 28,
+    lineHeight: 24,
   },
 
   // Bottom CTA
   bottomArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   // cooking-step의 navBtnPrimary와 통일 — gradient/큰 텍스트로 인한 시각적
@@ -519,14 +482,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.xs,
-    borderRadius: Radius.xl,
-    backgroundColor: GlassAction.primaryBackground,
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primary,
   },
   ctaText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
 });

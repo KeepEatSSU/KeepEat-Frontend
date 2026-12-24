@@ -18,14 +18,13 @@ import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
-  Radius,
-  Shadows,
   LetterSpacing,
+  Press,
+  Radius,
+  Spacing,
 } from "@/constants/theme";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
@@ -472,10 +471,10 @@ export default function CookingStepScreen() {
           accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.headerBtn,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
-          <Ionicons name="close" size={24} color={Colors.primary} />
+          <Ionicons name="close" size={24} color={Colors.onSurface} />
         </Pressable>
         <Text style={styles.logo}>KeepEat</Text>
         <View style={{ width: 44 }} />
@@ -611,7 +610,7 @@ export default function CookingStepScreen() {
             styles.navBtn,
             styles.navBtnSecondary,
             isFirst && styles.navBtnDisabled,
-            !isFirst && pressed && { opacity: 0.7 },
+            !isFirst && pressed && Press.filled,
           ]}
         >
           <Ionicons
@@ -640,7 +639,7 @@ export default function CookingStepScreen() {
           style={({ pressed }) => [
             styles.navBtn,
             styles.navBtnPrimary,
-            pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
+            pressed && Press.filled,
           ]}
         >
           <Text style={styles.navBtnPrimaryText} maxFontSizeMultiplier={1.3}>
@@ -677,12 +676,11 @@ export default function CookingStepScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const COOKING_BG = "#F0FDF4";
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COOKING_BG,
+    backgroundColor: Colors.surface,
   },
   centered: {
     alignItems: "center",
@@ -694,7 +692,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     height: 56,
   },
   headerBtn: {
@@ -705,8 +703,8 @@ const styles = StyleSheet.create({
   },
   logo: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: "#166534",
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
 
@@ -719,15 +717,15 @@ const styles = StyleSheet.create({
   },
   stepCurrent: {
     fontSize: 48,
-    fontWeight: FontWeight.extraBold,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
     letterSpacing: LetterSpacing.tight,
   },
-  // outlineVariant 는 COOKING_BG 위에서 1.62:1 이라 사실상 안 보였다. outline 은
+  // outlineVariant 는 Colors.surface 위에서 1.62:1 이라 사실상 안 보였다. outline 은
   // 4:1 이상으로 큰 글자 기준(3:1)을 넘는다.
   stepTotal: {
     fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -738,39 +736,27 @@ const styles = StyleSheet.create({
   // 패딩을 contentContainer 쪽에 둬야 카드 그림자가 좌우에서 잘리지 않는다.
   contentArea: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
     paddingBottom: 112,
   },
 
   // Glass card
   glassCard: {
-    borderRadius: Radius.xl,
-    padding: Spacing.xl,
+    borderRadius: Radius.xxl,
+    padding: Spacing.lg,
+    backgroundColor: Colors.surfaceContainerLowest,
     marginBottom: Spacing.xxl,
-    ...Platform.select({
-      ios: {
-        backgroundColor: "rgba(255, 255, 255, 0.80)",
-        shadowColor: "#191C1D",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: {
-        backgroundColor: "#FFFFFF",
-        elevation: 3,
-      },
-    }),
   },
   instructionText: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.headlineSm,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     lineHeight: 30,
     letterSpacing: LetterSpacing.tight,
   },
   timeChipInline: {
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
     backgroundColor: "rgba(0, 109, 55, 0.10)",
     paddingHorizontal: 2,
@@ -791,19 +777,18 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   timerLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
     marginBottom: Spacing.xs,
   },
 
   timerText: {
     fontSize: 56,
-    fontWeight: FontWeight.extraBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: 2,
+    letterSpacing: 0,
+    fontVariant: ["tabular-nums"],
   },
   timerActive: {
     color: Colors.primary,
@@ -824,12 +809,14 @@ const styles = StyleSheet.create({
   timerAdjustBtn: {
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerHigh,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceContainer,
+    minHeight: 44,
+    justifyContent: "center",
   },
   timerAdjustText: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
   timerPlayBtn: {
@@ -839,19 +826,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    ...Shadows.fab,
   },
   timerPlayBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
-    shadowOpacity: 0,
-    elevation: 0,
   },
 
   // Bottom navigation
   bottomNav: {
     flexDirection: "row",
     gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   // 고정 height 는 큰 글꼴에서 문구가 2줄이 되면 버튼 밖으로 삐져나갔다.
@@ -863,33 +847,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: Radius.xl,
+    borderRadius: Radius.full,
     gap: Spacing.xs,
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
   },
   navBtnPrimary: {
-    backgroundColor: GlassAction.primaryBackground,
+    backgroundColor: Colors.primary,
   },
   navBtnSecondary: {
     backgroundColor: Colors.secondaryContainer,
   },
   navBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
-    shadowOpacity: 0,
-    elevation: 0,
   },
   navBtnPrimaryText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   navBtnSecondaryText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSecondaryContainer,
   },
   navBtnTextDisabled: {
-    color: Colors.outlineVariant,
+    color: Colors.outline,
   },
 });

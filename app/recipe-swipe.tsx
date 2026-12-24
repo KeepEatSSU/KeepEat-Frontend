@@ -7,8 +7,8 @@ import {
   FontSize,
   FontWeight,
   LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
@@ -454,7 +454,7 @@ function CompletionView({
             onPress={onConfirm}
             style={({ pressed }) => [
               styles.completionBtn,
-              pressed && { opacity: 0.85 },
+              pressed && Press.filled,
             ]}
           >
             <Text style={styles.completionBtnText}>
@@ -476,7 +476,7 @@ function CompletionView({
             onPress={onRetry}
             style={({ pressed }) => [
               styles.completionBtn,
-              pressed && { opacity: 0.85 },
+              pressed && Press.filled,
             ]}
           >
             <Text style={styles.completionBtnText}>내 레시피</Text>
@@ -516,7 +516,7 @@ function SaveFailedView({
         onPress={onRetrySave}
         style={({ pressed }) => [
           styles.completionBtn,
-          pressed && { opacity: 0.85 },
+          pressed && Press.filled,
         ]}
       >
         <Text style={styles.completionBtnText}>다시 저장</Text>
@@ -525,7 +525,7 @@ function SaveFailedView({
         onPress={onLeave}
         style={({ pressed }) => [
           styles.completionTextBtn,
-          pressed && { opacity: 0.6 },
+          pressed && Press.plain,
         ]}
       >
         <Text style={styles.completionTextBtnText}>저장하지 않고 나가기</Text>
@@ -557,7 +557,7 @@ function NoResultsView({ onRetry }: { onRetry: () => void }) {
         onPress={onRetry}
         style={({ pressed }) => [
           styles.completionBtn,
-          pressed && { opacity: 0.85 },
+          pressed && Press.filled,
         ]}
       >
         <Text style={styles.completionBtnText}>내 레시피</Text>
@@ -985,7 +985,7 @@ export default function RecipeSwipeScreen() {
           accessibilityLabel="닫기"
           style={({ pressed }) => [
             styles.headerBtn,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Ionicons name="close" size={24} color={Colors.onSurface} />
@@ -1002,7 +1002,7 @@ export default function RecipeSwipeScreen() {
             accessibilityLabel="이 레시피 신고하기"
             style={({ pressed }) => [
               styles.headerBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons
@@ -1150,7 +1150,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     height: 56,
   },
   headerBtn: {
@@ -1161,19 +1161,19 @@ const styles = StyleSheet.create({
   },
   logo: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.primary,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
   },
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.md,
   },
   screenTitle: {
-    fontSize: 28,
+    fontSize: FontSize.headlineMd,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
@@ -1208,7 +1208,7 @@ const styles = StyleSheet.create({
     width: "100%",
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xxl + 8,
     paddingBottom: Spacing.xxl + 16,
     justifyContent: "flex-start",
@@ -1238,7 +1238,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 26,
-    fontWeight: FontWeight.extraBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     textAlign: "center",
@@ -1271,25 +1271,25 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   metaTextEmphasis: {
     fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
 
   // Ingredients
   cardDivider: {
-    height: 1,
-    backgroundColor: Colors.surfaceContainerHigh,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.outlineVariant,
     marginVertical: Spacing.base,
   },
   ingredientLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     marginBottom: Spacing.sm,
   },
   ingredientWrap: {
@@ -1298,14 +1298,14 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   ingredientChip: {
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainer,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 2,
     borderRadius: Radius.full,
   },
   ingredientChipText: {
     fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   ingredientChipMore: {
@@ -1323,18 +1323,17 @@ const styles = StyleSheet.create({
   // ── Flip back face — cooking steps ──
   backTitle: {
     fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     letterSpacing: LetterSpacing.tight,
     textAlign: "center",
     marginBottom: Spacing.xs,
   },
   backSubtitle: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.bodySm,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
     textAlign: "center",
-    letterSpacing: LetterSpacing.wide,
     marginBottom: Spacing.lg,
   },
   stepsScroll: {
@@ -1364,13 +1363,13 @@ const styles = StyleSheet.create({
   },
   stepNumberText: {
     fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   stepText: {
     flex: 1,
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     lineHeight: 22,
   },
@@ -1381,7 +1380,7 @@ const styles = StyleSheet.create({
   },
   stepsEmptyText: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -1421,7 +1420,7 @@ const styles = StyleSheet.create({
   },
   completionTitle: {
     fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
     letterSpacing: LetterSpacing.tight,
@@ -1429,7 +1428,7 @@ const styles = StyleSheet.create({
   },
   completionBody: {
     fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
     lineHeight: 22,
@@ -1438,13 +1437,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     paddingHorizontal: Spacing.xxl,
     paddingVertical: Spacing.base,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.full,
     marginTop: Spacing.md,
-    ...Shadows.fab,
   },
   completionBtnText: {
     fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   completionTextBtn: {
