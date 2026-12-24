@@ -36,6 +36,8 @@ interface CapacityInputProps {
   hasError?: boolean;
   /** Optional label rendered above the field (matches ExpandableDatePicker label style). */
   label?: string;
+  /** 흰 카드가 아니라 회색 화면 배경 위에 바로 놓일 때 — 필드를 흰색으로 칠한다. */
+  onPage?: boolean;
 }
 
 const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
@@ -55,6 +57,7 @@ export function CapacityInput({
   min = 0,
   hasError = false,
   label,
+  onPage = false,
 }: CapacityInputProps) {
   const step = CAPACITY_STEP[unit];
 
@@ -151,7 +154,13 @@ export function CapacityInput({
   return (
     <View style={styles.container}>
       {label && <Text style={styles.label}>{label}</Text>}
-      <View style={[styles.field, hasError && styles.fieldError]}>
+      <View
+        style={[
+          styles.field,
+          onPage && styles.fieldOnPage,
+          hasError && styles.fieldError,
+        ]}
+      >
         <Pressable
           onPress={() => !isMin && tapAdjust(-1)}
           hitSlop={HIT_SLOP}
@@ -290,6 +299,9 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.xs,
+  },
+  fieldOnPage: {
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   field: {
     flexDirection: "row",

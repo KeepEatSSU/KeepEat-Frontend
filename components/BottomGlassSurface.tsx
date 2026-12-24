@@ -40,8 +40,8 @@ export function BottomGlassSurface({
       testID={testID}
     >
       <LinearGradient
-        colors={Glass.edgeFade}
-        locations={Glass.edgeFadeLocations}
+        colors={Glass.bottomBarFade}
+        locations={Glass.bottomBarFadeLocations}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />

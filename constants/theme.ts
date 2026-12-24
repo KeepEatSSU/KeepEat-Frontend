@@ -193,7 +193,14 @@ export const Glass = {
   ] as const,
   edgeFadeLocations: [0, 0.45, 1] as const,
 
-  // 하단 액션 바(BottomGlassSurface)
+  // 하단 액션 바(BottomGlassSurface). 버튼 아래 보조 글자가 뒤 콘텐츠와 겹쳐
+  // 보이지 않게 탭 바 뒤(edgeFade)보다 빨리 불투명해진다.
+  bottomBarFade: [
+    "rgba(242, 242, 247, 0)",
+    "rgba(242, 242, 247, 0.92)",
+    "rgba(242, 242, 247, 1)",
+  ] as const,
+  bottomBarFadeLocations: [0, 0.3, 0.65] as const,
   bottomBarFadeHeight: 20,
   bottomBarPaddingBottomMin: 12,
   bottomBarContentPaddingTop: 8,

@@ -446,7 +446,11 @@ export default function MyPageScreen() {
               accessibilityLabel={
                 notifDisplayValue ? "푸시 알림 수신 켜짐" : "푸시 알림 수신 꺼짐"
               }
-              trackColor={{ true: Colors.primary }}
+              trackColor={{
+                true: Colors.primary,
+                false: Colors.surfaceContainerHighest,
+              }}
+              thumbColor={Colors.surfaceContainerLowest}
             />
           </View>
 

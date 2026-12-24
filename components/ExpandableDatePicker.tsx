@@ -130,6 +130,8 @@ interface ExpandableDatePickerProps {
    *    look feels too heavy. The expanded calendar is identical for both.
    */
   variant?: "default" | "compact";
+  /** 흰 카드가 아니라 회색 화면 배경 위에 바로 놓일 때 — 필드를 흰색으로 칠한다. */
+  onPage?: boolean;
 }
 
 // ─── Custom day renderer (Task 2: today vs selected hierarchy) ────────────────
@@ -205,6 +207,7 @@ export function ExpandableDatePicker({
   disabledText,
   suffix,
   variant = "default",
+  onPage = false,
 }: ExpandableDatePickerProps) {
   const isCompact = variant === "compact";
   const [expanded, setExpanded] = useState(false);
@@ -270,6 +273,7 @@ export function ExpandableDatePicker({
         accessibilityState={{ disabled, expanded }}
         style={({ pressed }) => [
           isCompact ? styles.headerCompact : styles.header,
+          onPage && !isCompact && styles.headerOnPage,
           expanded && !isCompact && styles.headerExpanded,
           disabled && styles.headerDisabled,
           pressed && !disabled && Press.filled,
@@ -366,6 +370,9 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.xs,
+  },
+  headerOnPage: {
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   header: {
     flexDirection: "row",

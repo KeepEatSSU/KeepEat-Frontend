@@ -689,6 +689,7 @@ function DetailEditor({
               unit={unit}
               onValueChange={setCapacity}
               onUnitPress={cycleUnit}
+              onPage
               hasError={quantityError !== ""}
             />
             {quantityError !== "" && (
@@ -709,6 +710,7 @@ function DetailEditor({
             onChange={handlePurchaseDateChange}
             maximumDate={today}
             suffix="구매"
+            onPage
           />
 
           <StorageChips selected={storage} onSelect={handleStorageChange} />
@@ -728,7 +730,6 @@ function DetailEditor({
                   expirationDate={expirationDate}
                   onPick={setExpirationDate}
                   showLabel={false}
-                  inGroup
                 />
                 <ExpandableDatePicker
                   value={expirationDate}
@@ -742,6 +743,7 @@ function DetailEditor({
                 value={expirationDate}
                 onChange={setExpirationDate}
                 suffix="까지"
+                onPage
               />
             )}
             {expiryError !== "" && (

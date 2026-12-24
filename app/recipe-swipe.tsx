@@ -1195,13 +1195,13 @@ const styles = StyleSheet.create({
   // back face is absolute-overlaid. Shadow on this layer still renders (not
   // clipped — no overflow: hidden here).
   //
-  // Background is fieldBackground (not pure white) so that when both faces
-  // dip to opacity ~0.1 mid-crossfade, the wrapper's gray-mint tint shows
+  // Background is an opaque light gray (not pure white) so that when both faces
+  // dip to opacity ~0.1 mid-crossfade, the wrapper's gray tint shows
   // through at ~80% strength, erasing the "empty white frame" feeling on
   // iOS and mirroring Android's native ripple tint for platform parity.
   cardWrapper: {
     width: "100%",
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: "#E5E5EA",
     borderRadius: Radius.xxl,
   },
   card: {
