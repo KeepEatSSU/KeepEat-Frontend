@@ -9,33 +9,100 @@
 
 UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.ts`, 사용 규칙은 `DESIGN_SYSTEM.md`를 확인한다.
 
-## 확인된 토큰 구조
+## 수치 표
 
-`constants/theme.ts`:
+토큰 값은 아래 표와 같다. 값을 바꿀 때는 표와 `constants/theme.ts`를 함께 고친다.
 
-- `Colors`, `Fonts`, `FontSize`, `FontWeight`, `LetterSpacing`, `Radius`, `Spacing`
-- `Shadows`: 떠 있는 요소 전용 `floating` 하나
-- `Separator`: 목록 행 구분선
-- `Press`: 누름 반응 `plain`·`filled`·`row`
-- `Control`: 버튼·필드·검색·행 높이
-- `SheetStyle`: 바텀시트 배경·상단 반경·손잡이
-- `Glass`: 캡슐 재질, 뒤쪽 그라데이션, 하단 액션 바 치수
-- `TabBar`: 플로팅 탭 바 치수
-- `Feedback`
+출처:
 
-주요 색상:
+- **HIG**: Apple Human Interface Guidelines. [Typography](https://developer.apple.com/design/human-interface-guidelines/typography), [Color](https://developer.apple.com/design/human-interface-guidelines/color), [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars), [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)
+- **UIKit**: Mac에 설치된 UIKit 26의 실제 컴포넌트를 폭 402pt iPhone 화면 조건(Mac Catalyst)으로 띄워 잰 값
+- **외부**: 공개 저장소에 남은 측정값. HIG와 UIKit으로 확인하지 못한 값에만 쓴다. 정확도는 앞의 둘보다 낮다
+- **앱**: 공식 값이 없거나 일부러 다르게 둔 값. 이유를 함께 적는다
 
-- primary `#006D37`, primaryContainer `#2ECC71`
-- surface `#F2F2F7`(화면), surfaceContainerLowest `#FFFFFF`(카드)
-- surfaceContainer 계열·fieldBackground: 반투명 회색 채움. 흰 카드와 회색 화면 양쪽에서 구분된다
-- error `#C9000F`(흰색·errorContainer 위 4.5:1 이상)
-- outline `#636366`: 흰색 5.99:1, surface 5.37:1, 회색 채움 위 4.68:1. `outlineVariant`(`#C6C6C8`)는 구분선·빈 상태 아이콘 전용이라 대비 기준 밖이다
+Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 못했다. 파일을 열려면 계정에서 약관 동의가 필요하다.
+
+### 글자
+
+| 토큰 | 크기/행간 | 자간 | 출처 |
+| --- | --- | --- | --- |
+| `largeTitle` | 34/41 | 0 | HIG. 자간은 앱 |
+| `title1` | 28/34 | 0 | HIG. 자간은 앱 |
+| `title2` | 22/28 | -0.26 | HIG |
+| `title3` | 20/25 | -0.45 | HIG |
+| `headline`, `body` | 17/22 | -0.43 | HIG |
+| `callout` | 16/21 | -0.31 | HIG |
+| `subheadline` | 15/20 | -0.23 | HIG |
+| `footnote` | 13/18 | -0.08 | HIG |
+| `caption1` | 12/16 | 0 | HIG |
+| `caption2` | 11/13 | 0.06 | HIG |
+| `tabLabel` | 10/13 | 0 | UIKit. 행간은 앱 |
+| `display` | 56/64 | 0 | 앱. 타이머와 오류 코드 |
+
+- 28·34pt의 영문 자간은 +0.38, +0.40이다. 한글은 글자 폭이 일정해 더 벌어져 보이므로 0으로 둔다. 나머지 한글 보정은 없다
+- 탭 화면 제목은 28 bold다. 34는 한 줄 헤더에서 과하게 커 보였다
+- 글꼴: iOS는 시스템 글꼴(번들하지 않음), Android는 Pretendard Regular·SemiBold·Bold. `app.json`의 `expo-font` 플러그인이 네이티브 글꼴로 넣는다. 라이선스(SIL OFL 1.1)는 `assets/fonts/`에 있다
+- 행간·자간은 `components/Text.tsx`가 크기에 맞춰 적용한다. 화면은 `react-native`의 `Text`·`TextInput`을 직접 쓰지 않는다(ESLint로 막음). 화면 스타일에는 `fontSize`와 `fontWeight`만 적는다
+
+### 크기와 간격
+
+| 토큰 | 값 | 출처 |
+| --- | --- | --- |
+| `Spacing.lg` 화면 좌우 여백, 행 안쪽 여백, 구분선 들임 | 20 | UIKit |
+| `Spacing.section` 묶음 목록 사이 | 35 | UIKit |
+| `Control.rowHeight`, `fieldHeight` | 53 | UIKit 목록 행 |
+| `Radius.xl` 묶음 목록, 카드, 필드 | 26 | UIKit |
+| `Radius.lg` 카드 안 요소 | 16 | 앱. 카드 반경 26 - 안쪽 여백 10 |
+| `Control.minTouch`, `navButton` | 44 | HIG, UIKit |
+| `Control.buttonHeight` | 50 | UIKit large 버튼 50.5 |
+| `Control.chipHeight` | 34 | UIKit medium 버튼 34.5 |
+| `Control.navBarHeight` | 54 | UIKit |
+| `Control.searchHeight` | 44 | UIKit 검색 필드의 터치 영역. 필드만은 36 |
+| `Control.segmentedHeight`, `segmentedInset` | 32, 2 | UIKit |
+| 스위치(`Toggle`) | 63x28, 손잡이 37x24 | UIKit |
+| 알림 배지(`NotificationBell`) | 높이 19, 글자 12 | UIKit |
+| `Radius.xxl`, `SheetStyle.handle` | 38, 36x5 | UIKit 시트 |
+| `AlertStyle` 폭 | 320 | UIKit |
+| `AlertStyle` 반경, 위 여백, 버튼 높이·간격 | 34, 26, 48·8 | 외부([PlatformMetricsIOS](https://github.com/iamcgn/swiftui-web/blob/main/Sources/SwiftUIWebCore/Platform/PlatformMetricsIOS.swift), iOS 27 기준) |
+| `Control.checkbox`, `iconCircle*`, `largeCircle` | 24, 28·36, 64 | 앱 |
+
+### 탭 바
+
+| 토큰(`TabBar`) | 값 | 출처 |
+| --- | --- | --- |
+| `height`, `maxWidth` | 62, 336 | UIKit |
+| `itemInset`, `iconBox` | 4, 28 | UIKit |
+| 라벨 | 10pt | UIKit |
+| `sideMargin`, `bottomIOS` | 21 | 외부([FabBar](https://github.com/ryanashcraft/FabBar/blob/main/Sources/FabBar/Internal/Constants.swift)) |
+| `bottomIOSNoInset` | 10 | UIKit |
+| `accessoryGap`, `contentGap`, `bottomGap`, `minBottomInset` | 8, 16, 4, 16 | 앱 |
+
+### 색
+
+| 토큰 | 값 | 출처 |
+| --- | --- | --- |
+| `surface`, `surfaceContainerLowest` | `#F2F2F7`, `#FFFFFF` | HIG 묶음 배경 |
+| `surfaceContainerLow`~`Highest` | 회색 8·12·16·20% | iOS 시스템 fill |
+| `onSurface`, `separator` | `#000000`, `rgba(60,60,67,0.29)` | iOS label, separator |
+| `badge` | `#FF383C` | HIG Red |
+| `outline` | `#636366` | 앱. iOS secondaryLabel은 흰색 위 대비가 3.6:1이라 HIG 권장 4.5:1에 못 미친다 |
+| `primary` | `#006D37` | 앱 브랜드 색 |
+| `error` | `#C9000F` | 앱. HIG Red는 글자색으로 대비가 부족하다 |
+| `buttonGray`, `buttonDisabled` | `#E3E3E8`, `#E9E9ED` | 앱. 시스템 fill을 화면 배경에 얹은 색에 가깝게 맞춘 불투명 값. 하단 바에서 뒤 글자가 비치지 않는다 |
 
 ## 플로팅 탭 바
 
-- `components/FloatingTabBar.tsx`: 아이콘만 있는 캡슐 하나. 추가(+)도 캡슐 안 항목이다. 선택 항목은 알약형 배경이 이동한다. 라벨은 화면에 없고 `accessibilityLabel`로 둔다
-- 캡슐 배경은 흰색 86%, 캡슐 아래·위에는 화면 배경색 그라데이션(`Glass.edgeFade`)이 깔린다. 2026-09-24 QA에서 반투명 탭 바 뒤 글자가 라벨과 겹친 문제가 있었으므로, 알파를 낮추기 전에 목록이 탭 바 아래로 지나가는 화면에서 확인한다
-- 실시간 블러 없음. 저사양 Android의 스크롤 비용과 네이티브 의존성 추가를 피한 결정이다
+- `components/FloatingTabBar.tsx`: 탭 4개를 담은 캡슐과 오른쪽 원형 추가 버튼. 탭에는 아이콘과 라벨을 함께 둔다(HIG 권장, UITabBar 기본). 추가 버튼은 화면 이동이 아니라 동작이라 캡슐에서 분리했다
+- 재질은 `components/GlassMaterial.tsx`가 고른다
+
+| 환경 | 재질 |
+| --- | --- |
+| iOS 26 이상 | Liquid Glass(`expo-glass-effect`) |
+| 그 밖의 iOS | 블러(`expo-blur`) |
+| Android 12(API 31) 이상 | 블러(`expo-blur`의 `dimezisBlurView`, GPU 처리) |
+| Android 11 이하 | 반투명 흰색. 이 버전의 블러는 CPU로 돌아 스크롤이 끊길 수 있다 |
+
+- Android 블러는 탭 아이콘까지 함께 찍어 흐린다. 블러 반경이 작으면 아이콘 둘레에 번진 자국이 남으므로 `Glass.blurIntensity`와 `blurReductionAndroid`를 함께 조정한다
 - 스크롤 숨김은 `context/TabBarVisibilityContext.tsx`가 맡는다. 판정은 `utils/tabBarScroll.ts`(테스트 `scripts/test/tab-bar-scroll.test.mjs`)
   - 아래로 스크롤하면 숨기고, 위로 스크롤하거나 맨 위에 닿으면 보인다
   - 탭 전환·재진입 때 다시 보인다
@@ -53,13 +120,15 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 
 확인된 주요 컴포넌트:
 
-- 헤더: `AppHeaderLogo`, `AppHeaderRight`, `AppSearchChipsHeader`
+- 기본: `Text`(글자), `Button`(화면·시트·알림창 버튼), `Chip`, `SegmentedControl`, `Toggle`, `SearchField`·`FilterButton`
+- 헤더: `ScreenHeader`(`LargeTitleHeader`, `NavigationHeader`, `HeaderButton`, `HeaderTextButton`), `AppHeaderLogo`, `AppHeaderRight`, `AppSearchChipsHeader`
+- 인증·계정 화면 폼 스타일: `formStyles`
 - 알림: `NotificationBell`, `NotificationPopup`, `PushPermissionPrompt`
 - 모달: `ConfirmModal`, `InfoModal`, `DeletePasswordModal` (비밀번호 찾기는 모달이 아니라 `app/find-password.tsx` 화면이다)
 - 시트: `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `IngredientPickerSheet`
 - 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`
 - 목록: `GroupedList`, `GroupedRow`(흰 카드 하나로 묶은 행과 구분선)
-- 하단: `FloatingTabBar`, `BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`
+- 하단: `FloatingTabBar`, `GlassMaterial`, `BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`
 - 피드백: `Toast`, `ErrorScreen`
 
 `CapacityInput`, `ExpandableDatePicker`는 흰 카드가 아니라 화면 배경 위에 바로 둘 때 `onPage`를 준다(필드가 흰색이 된다).
@@ -100,7 +169,7 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 
 - 카드는 그림자·테두리 없이 배경색 차이로 구분한다. 그룹 목록의 행 사이에는 `Separator`를 쓴다.
 - 주 버튼은 단색 `primary` 캡슐이다. 그라데이션을 쓰지 않는다.
-- 순수 검정 대신 `Colors.onSurface`를 사용한다.
+- 본문 글자는 `Colors.onSurface`를 사용한다.
 - 크기·간격·반경·누름 반응은 `constants/theme.ts` 토큰을 쓴다.
 
 예외:
@@ -109,11 +178,12 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 
 ## 아이콘
 
-현재 앱은 `@expo/vector-icons`의 `Ionicons` 사용이 많이 확인된다. 새 아이콘도 기존 화면 패턴과 맞춰 우선 `Ionicons`를 검토한다.
+현재 앱은 `@expo/vector-icons`의 `Ionicons` 사용이 많이 확인된다. 새 아이콘도 기존 화면 패턴과 맞춰 우선 `Ionicons`를 쓴다. SF Symbols와 선 굵기가 비슷하다. 냉장고 아이콘만 `MaterialCommunityIcons`다. 크기는 `Control.navIcon`(22), `rowIcon`(22), `inlineIcon`(14)을 쓴다.
 
 ## TODO / 확인 필요
 
-- 실제 font asset 로딩 위치와 Plus Jakarta Sans/Manrope 적용 완료 여부.
+- iOS 26 Liquid Glass와 iOS 전체 화면. 시뮬레이터에서 확인하지 못했다.
+- 저사양 Android 실기기의 블러 스크롤 성능.
 - 디자인 시스템 문서와 현재 구현이 어긋난 부분 목록.
 - 컴포넌트별 variant 규격.
 - 다크 모드 지원 여부. 현재 `app.json`은 `userInterfaceStyle: light` 고정이고 코드에 다크 토큰이 없다(라이트 전용). 지원하려면 토큰 정책부터 정해야 한다.
