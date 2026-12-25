@@ -10,6 +10,7 @@ import {
   Radius,
   Spacing,
   Control,
+  Shadows,
 } from "@/constants/theme";
 import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
 import {
@@ -1141,6 +1142,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "baseline",
     paddingHorizontal: Spacing.lg,
+    marginTop: Spacing.sm,
     marginBottom: Spacing.md,
   },
   screenTitle: {
@@ -1171,7 +1173,7 @@ const styles = StyleSheet.create({
   // iOS and mirroring Android's native ripple tint for platform parity.
   cardWrapper: {
     width: "100%",
-    backgroundColor: "#E5E5EA",
+    backgroundColor: Colors.cardBack,
     borderRadius: Radius.xxl,
   },
   card: {
@@ -1179,14 +1181,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xxl,
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xxl + 8,
-    paddingBottom: Spacing.xxl + 16,
+    paddingTop: Spacing.xxl,
+    paddingBottom: Spacing.xxl,
     justifyContent: "flex-start",
-    shadowColor: "#191C1D",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 4,
+    ...Shadows.floating,
   },
   // Front face — absolute overlay, content-sized within [min, max] (inline
   // from the `maxHeight` prop). The previously in-flow front face no longer
@@ -1355,7 +1353,7 @@ const styles = StyleSheet.create({
   bottomBtns: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: Spacing.xxl + 8,
+    gap: Spacing.xxl,
     paddingTop: Spacing.md,
   },
   roundBtn: {
@@ -1364,11 +1362,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#191C1D",
-    shadowOffset: { width: Control.largeCircle, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    ...Shadows.floating,
   },
   roundBtnReject: {
     backgroundColor: Colors.errorContainer,

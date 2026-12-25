@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/Button";
+import { HeaderTextButton, NavigationHeader } from "@/components/ScreenHeader";
 import { Text } from "@/components/Text";
 import {
   View,
@@ -483,20 +484,15 @@ export default function CropScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Top Bar ── */}
-      <View style={styles.topBar}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderTextButton
+          label="취소"
           onPress={() => {
             if (isProcessing) cancelProcessing();
             router.back();
           }}
-          style={({ pressed }) => [
-            styles.cancelBtn,
-            pressed && Press.plain,
-          ]}
-        >
-          <Text style={styles.cancelText}>취소</Text>
-        </Pressable>
-      </View>
+        />
+      </NavigationHeader>
 
       {/* ── Main area ── */}
       <View style={styles.mainArea}>
@@ -604,22 +600,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface,
-  },
-  topBar: {
-    height: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    zIndex: 60,
-  },
-  cancelBtn: {
-    paddingVertical: Spacing.sm,
-    paddingRight: Spacing.base,
-  },
-  cancelText: {
-    fontSize: FontSize.headline,
-    fontWeight: FontWeight.regular,
-    color: Colors.primary,
   },
   mainArea: {
     flex: 1,

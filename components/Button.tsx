@@ -28,11 +28,11 @@ import {
 const VARIANTS = {
   primary: { background: Colors.primary, foreground: Colors.onPrimary },
   gray: {
-    background: Colors.surfaceContainerHigh,
+    background: Colors.buttonGray,
     foreground: Colors.onSurface,
   },
   destructive: {
-    background: Colors.surfaceContainerHigh,
+    background: Colors.buttonGray,
     foreground: Colors.error,
   },
 } as const;
@@ -77,7 +77,7 @@ export function Button({
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: inactive ? Colors.surfaceContainer : background },
+        { backgroundColor: inactive ? Colors.buttonDisabled : background },
         pressed && !inactive && Press.filled,
         style,
       ]}

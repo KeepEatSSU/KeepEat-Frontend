@@ -21,6 +21,10 @@ export const Colors = {
   surfaceContainerHigh: "rgba(120, 120, 128, 0.16)",
   surfaceContainerHighest: "rgba(120, 120, 128, 0.20)",
 
+  // 회색 버튼과 비활성 버튼. 하단 바에서 뒤 글자가 비치지 않게 불투명하다.
+  buttonGray: "#E3E3E8",
+  buttonDisabled: "#E9E9ED",
+
   // Primary
   primary: "#006D37",
   primaryContainer: "#2ECC71",
@@ -54,6 +58,8 @@ export const Colors = {
 
   // 빈 상태 아이콘·비활성 표시
   outlineVariant: "#C6C6C8",
+  /** 추천 카드 뒤판(iOS Gray 5). 뒤집는 동안 비치지 않게 불투명하다. */
+  cardBack: "#E5E5EA",
   separator: "rgba(60, 60, 67, 0.29)",
 
   /** 알림 배지. */
@@ -267,14 +273,17 @@ export const Glass = {
       "0px 8px 32px rgba(0, 0, 0, 0.14), 0px 0px 1px rgba(0, 0, 0, 0.16)",
   },
   /** 블러 위에 얹는 흰색. 뒤 색이 비치되 아이콘 대비는 유지하는 값. */
-  tint: "rgba(255, 255, 255, 0.62)",
+  tint: "rgba(255, 255, 255, 0.28)",
   /** 블러를 쓸 수 없는 기기의 대체 재질. */
   fallback: "rgba(250, 250, 252, 0.94)",
   highlight: "rgba(255, 255, 255, 0.70)",
-  blurIntensity: 40,
+  // Android 블러는 탭 아이콘까지 함께 찍어 흐린다. 반경(intensity / reduction)이
+  // 작으면 아이콘 둘레에 번진 자국이 남아 25 로 넓게 둔다.
+  blurIntensity: 70,
+  blurReductionAndroid: 2.8,
   selectionFill: "rgba(120, 120, 128, 0.16)",
   // 탭 바 아래쪽 화면 끝을 화면 배경색으로 옅게 만드는 층(scroll edge effect).
-  edgeFade: ["rgba(242, 242, 247, 0)", "rgba(242, 242, 247, 0.85)"] as const,
+  edgeFade: ["rgba(242, 242, 247, 0)", "rgba(242, 242, 247, 0.60)"] as const,
 
   // 하단 액션 바(BottomGlassSurface). 버튼 아래 보조 글자가 뒤 콘텐츠와 겹쳐
   // 보이지 않게 탭 바 뒤(edgeFade)보다 빨리 불투명해진다.

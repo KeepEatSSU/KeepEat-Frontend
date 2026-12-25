@@ -41,7 +41,8 @@ export function GlassMaterial({
       {HAS_BLUR && (
         <BlurView
           intensity={Glass.blurIntensity}
-          tint="light"
+          tint="default"
+          blurReductionFactor={Glass.blurReductionAndroid}
           experimentalBlurMethod="dimezisBlurView"
           style={StyleSheet.absoluteFill}
         />
