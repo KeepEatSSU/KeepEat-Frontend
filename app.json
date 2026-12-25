@@ -98,32 +98,6 @@
           "color": "#006D37"
         }
       ],
-      [
-        "expo-font",
-        {
-          "android": {
-            "fonts": [
-              {
-                "fontFamily": "Pretendard",
-                "fontDefinitions": [
-                  {
-                    "path": "./assets/fonts/Pretendard-Regular.otf",
-                    "weight": 400
-                  },
-                  {
-                    "path": "./assets/fonts/Pretendard-SemiBold.otf",
-                    "weight": 600
-                  },
-                  {
-                    "path": "./assets/fonts/Pretendard-Bold.otf",
-                    "weight": 700
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      ],
       "expo-web-browser",
       "expo-apple-authentication",
       "./plugins/withAndroidPlayCompat",

@@ -78,9 +78,6 @@ export const Colors = {
 
 // ─── Typography ───────────────────────────────────────────────────────────────
 
-/** iOS 는 시스템 글꼴(undefined), Android 는 app.json 의 expo-font 로 넣은 Pretendard. */
-export const FontFamily = Platform.select({ android: "Pretendard" });
-
 // HIG Typography, Dynamic Type 기본 크기(Large). 이름은 iOS 텍스트 스타일과 같다.
 export const FontSize = {
   largeTitle: 34,
@@ -99,28 +96,46 @@ export const FontSize = {
   display: 56,
 } as const;
 
-/**
- * 글자 크기별 행간(HIG)과 자간(SF Pro tracking). `components/Text.tsx` 가 적용한다.
- * 28·34pt 의 SF 자간은 +0.38·+0.40 이지만 한글은 글자 폭이 고정폭에 가까워 더 벌어져
- * 보이므로 0 으로 둔다.
- */
-export const TypeScale: Record<
-  number,
-  { lineHeight: number; letterSpacing: number }
-> = {
+type TypeMetrics = Record<number, { lineHeight: number; letterSpacing: number }>;
+
+/** iOS 행간(HIG). 자간은 시스템 글꼴이 크기별로 스스로 적용하므로 쓰이지 않는다. */
+const TYPE_SCALE_IOS: TypeMetrics = {
   56: { lineHeight: 64, letterSpacing: 0 },
   34: { lineHeight: 41, letterSpacing: 0 },
   28: { lineHeight: 34, letterSpacing: 0 },
-  22: { lineHeight: 28, letterSpacing: -0.26 },
-  20: { lineHeight: 25, letterSpacing: -0.45 },
-  17: { lineHeight: 22, letterSpacing: -0.43 },
-  16: { lineHeight: 21, letterSpacing: -0.31 },
-  15: { lineHeight: 20, letterSpacing: -0.23 },
-  13: { lineHeight: 18, letterSpacing: -0.08 },
+  22: { lineHeight: 28, letterSpacing: 0 },
+  20: { lineHeight: 25, letterSpacing: 0 },
+  17: { lineHeight: 22, letterSpacing: 0 },
+  16: { lineHeight: 21, letterSpacing: 0 },
+  15: { lineHeight: 20, letterSpacing: 0 },
+  13: { lineHeight: 18, letterSpacing: 0 },
   12: { lineHeight: 16, letterSpacing: 0 },
-  11: { lineHeight: 13, letterSpacing: 0.06 },
+  11: { lineHeight: 13, letterSpacing: 0 },
   10: { lineHeight: 13, letterSpacing: 0 },
 };
+
+/**
+ * Android 시스템 글꼴(Roboto, Noto Sans CJK)용. 크기 단계는 iOS 와 같다. 한글 글자가
+ * 더 크고 넓어서 행간을 늘리고 자간을 크기의 약 2% 만큼 좁힌다.
+ */
+const TYPE_SCALE_ANDROID: TypeMetrics = {
+  56: { lineHeight: 66, letterSpacing: -1 },
+  34: { lineHeight: 44, letterSpacing: -0.7 },
+  28: { lineHeight: 37, letterSpacing: -0.6 },
+  22: { lineHeight: 30, letterSpacing: -0.4 },
+  20: { lineHeight: 27, letterSpacing: -0.4 },
+  17: { lineHeight: 24, letterSpacing: -0.3 },
+  16: { lineHeight: 23, letterSpacing: -0.3 },
+  15: { lineHeight: 21, letterSpacing: -0.3 },
+  13: { lineHeight: 18, letterSpacing: -0.2 },
+  12: { lineHeight: 17, letterSpacing: -0.1 },
+  11: { lineHeight: 15, letterSpacing: 0 },
+  10: { lineHeight: 14, letterSpacing: 0 },
+};
+
+/** 글자 크기별 행간·자간. `components/Text.tsx` 가 적용한다. */
+export const TypeScale: TypeMetrics =
+  Platform.OS === "android" ? TYPE_SCALE_ANDROID : TYPE_SCALE_IOS;
 
 // 본문 regular, 강조·버튼·행 제목 semiBold, 큰 제목 bold.
 export const FontWeight = {

@@ -24,25 +24,29 @@ Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 못했다. 파일을 열려�
 
 ### 글자
 
-| 토큰 | 크기/행간 | 자간 | 출처 |
-| --- | --- | --- | --- |
-| `largeTitle` | 34/41 | 0 | HIG. 자간은 앱 |
-| `title1` | 28/34 | 0 | HIG. 자간은 앱 |
-| `title2` | 22/28 | -0.26 | HIG |
-| `title3` | 20/25 | -0.45 | HIG |
-| `headline`, `body` | 17/22 | -0.43 | HIG |
-| `callout` | 16/21 | -0.31 | HIG |
-| `subheadline` | 15/20 | -0.23 | HIG |
-| `footnote` | 13/18 | -0.08 | HIG |
-| `caption1` | 12/16 | 0 | HIG |
-| `caption2` | 11/13 | 0.06 | HIG |
-| `tabLabel` | 10/13 | 0 | UIKit. 행간은 앱 |
-| `display` | 56/64 | 0 | 앱. 타이머와 오류 코드 |
+크기 단계는 두 플랫폼이 같고 HIG 값이다. 행간과 자간은 글꼴이 달라 나눈다.
 
-- 28·34pt의 영문 자간은 +0.38, +0.40이다. 한글은 글자 폭이 일정해 더 벌어져 보이므로 0으로 둔다. 나머지 한글 보정은 없다
+| 토큰 | 크기 | iOS 행간(HIG) | Android 행간 | Android 자간 |
+| --- | --- | --- | --- | --- |
+| `largeTitle` | 34 | 41 | 44 | -0.7 |
+| `title1` | 28 | 34 | 37 | -0.6 |
+| `title2` | 22 | 28 | 30 | -0.4 |
+| `title3` | 20 | 25 | 27 | -0.4 |
+| `headline`, `body` | 17 | 22 | 24 | -0.3 |
+| `callout` | 16 | 21 | 23 | -0.3 |
+| `subheadline` | 15 | 20 | 21 | -0.3 |
+| `footnote` | 13 | 18 | 18 | -0.2 |
+| `caption1` | 12 | 16 | 17 | -0.1 |
+| `caption2` | 11 | 13 | 15 | 0 |
+| `tabLabel` | 10(UIKit) | 13(앱) | 14 | 0 |
+| `display` | 56(앱) | 64(앱) | 66 | -1 |
+
+- 글꼴: 두 플랫폼 모두 시스템 글꼴. 글꼴 파일을 넣지 않고 `fontFamily`도 정하지 않는다. Android의 글꼴은 기기마다 다를 수 있다(에뮬레이터는 Roboto와 Noto Sans CJK)
+- iOS 자간은 시스템 글꼴이 크기에 맞춰 스스로 적용하므로 정하지 않는다
+- Android 값은 앱이 정했다. Noto Sans CJK의 한글은 iOS 한글보다 크고 넓어 보인다. HIG 행간을 그대로 쓰면 두 줄 이상에서 빽빽하므로 0~3 늘리고, 자간은 약 2% 좁혔다. Android 16 에뮬레이터 화면을 보고 맞췄다
+- 한글과 숫자는 글꼴이 달라 가운데 정렬로 나란히 두면 높이가 약 1dp 어긋난다. 한 줄에 나란한 정보는 글자끼리 `alignSelf: "baseline"`으로 맞춘다(`RecipeListCard`, `recipe-swipe`, `recipe-detail`)
 - 탭 화면 제목은 28 bold다. 34는 한 줄 헤더에서 과하게 커 보였다
-- 글꼴: iOS는 시스템 글꼴(번들하지 않음), Android는 Pretendard Regular·SemiBold·Bold. `app.json`의 `expo-font` 플러그인이 네이티브 글꼴로 넣는다. 라이선스(SIL OFL 1.1)는 `assets/fonts/`에 있다
-- 행간·자간은 `components/Text.tsx`가 크기에 맞춰 적용한다. 화면은 `react-native`의 `Text`·`TextInput`을 직접 쓰지 않는다(ESLint로 막음). 화면 스타일에는 `fontSize`와 `fontWeight`만 적는다
+- 행간·자간은 `components/Text.tsx`가 적용한다. 화면은 `react-native`의 `Text`·`TextInput`을 직접 쓰지 않는다(ESLint로 막음). 화면 스타일에는 `fontSize`와 `fontWeight`만 적는다
 
 ### 크기와 간격
 
@@ -97,11 +101,11 @@ Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 못했다. 파일을 열려�
 
 | 환경 | 재질 |
 | --- | --- |
-| iOS 26 이상 | Liquid Glass(`expo-glass-effect`) |
-| 그 밖의 iOS | 블러(`expo-blur`) |
+| iOS | 블러(`expo-blur`) |
 | Android 12(API 31) 이상 | 블러(`expo-blur`의 `dimezisBlurView`, GPU 처리) |
 | Android 11 이하 | 반투명 흰색. 이 버전의 블러는 CPU로 돌아 스크롤이 끊길 수 있다 |
 
+- iOS 26 전용 Liquid Glass(`expo-glass-effect`)는 넣지 않았다. 출시 대상이 Android이고 iOS 26에서 실행해 확인하지 못했다
 - Android 블러는 탭 아이콘까지 함께 찍어 흐린다. 블러 반경이 작으면 아이콘 둘레에 번진 자국이 남으므로 `Glass.blurIntensity`와 `blurReductionAndroid`를 함께 조정한다
 - 스크롤 숨김은 `context/TabBarVisibilityContext.tsx`가 맡는다. 판정은 `utils/tabBarScroll.ts`(테스트 `scripts/test/tab-bar-scroll.test.mjs`)
   - 아래로 스크롤하면 숨기고, 위로 스크롤하거나 맨 위에 닿으면 보인다
@@ -182,7 +186,8 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 
 ## TODO / 확인 필요
 
-- iOS 26 Liquid Glass와 iOS 전체 화면. 시뮬레이터에서 확인하지 못했다.
+- iOS 전체 화면. 시뮬레이터 런타임이 없어 확인하지 못했다.
+- 시스템 글꼴이 다른 Android 기기(예: 삼성)에서의 글자 배치.
 - 저사양 Android 실기기의 블러 스크롤 성능.
 - 디자인 시스템 문서와 현재 구현이 어긋난 부분 목록.
 - 컴포넌트별 variant 규격.

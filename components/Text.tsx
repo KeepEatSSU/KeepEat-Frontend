@@ -2,14 +2,12 @@
  * 앱의 모든 글자가 지나는 곳. 화면에서는 `react-native` 의 Text·TextInput 대신
  * 이 파일의 것을 쓴다(ESLint 가 막는다).
  *
- * - 글꼴: iOS 는 시스템 글꼴(SF, Apple SD Gothic Neo)을 그대로 쓰고, Android 는
- *   app.json 의 expo-font 로 넣은 Pretendard 를 쓴다. SF 는 Apple 플랫폼 밖에서
- *   배포할 수 없다.
- * - 행간·자간: `fontSize` 만 적으면 constants/theme.ts 의 TypeScale(HIG)에서
- *   채운다. 스타일에 직접 적은 값이 우선한다.
+ * - 글꼴: 두 플랫폼 모두 시스템 글꼴을 쓴다. fontFamily 를 정하지 않는다.
+ * - 행간·자간: `fontSize` 만 적으면 constants/theme.ts 의 TypeScale 에서 채운다.
+ *   스타일에 직접 적은 값이 우선한다.
  */
 
-import { FontFamily, TypeScale } from "@/constants/theme";
+import { TypeScale } from "@/constants/theme";
 import { createContext, useContext, type Ref } from "react";
 import {
   Platform,
@@ -22,7 +20,7 @@ import {
   type TextStyle,
 } from "react-native";
 
-// 중첩된 Text 는 바깥 글꼴·행간을 물려받으므로 다시 정하지 않는다.
+// 중첩된 Text 는 바깥 행간을 물려받으므로 다시 정하지 않는다.
 const InsideTextContext = createContext(false);
 
 function resolveTextStyle(
@@ -35,7 +33,6 @@ function resolveTextStyle(
   const resolved: TextStyle = {};
 
   if (!nested) {
-    if (FontFamily) resolved.fontFamily = FontFamily;
     // 한 줄 입력칸에 lineHeight 를 주면 글자가 위아래로 어긋난다.
     if (scale && !input) resolved.lineHeight = scale.lineHeight;
     if (Platform.OS === "android") resolved.includeFontPadding = false;

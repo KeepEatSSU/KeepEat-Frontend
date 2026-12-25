@@ -1225,23 +1225,27 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: Spacing.xs,
   },
+  // 묶음을 풀어 아이콘·글자를 metaRow 에 바로 놓는다. 한글과 숫자는 글꼴이 달라
+  // 가운데 정렬로는 높이가 어긋나므로 글자끼리 기준선을 맞춘다.
   metaItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.md,
+    display: "contents",
   },
   metaDivider: {
+    marginHorizontal: Spacing.md,
     width: 1,
     height: 12,
     backgroundColor: Colors.outlineVariant,
   },
   metaText: {
+    alignSelf: "baseline",
+    marginLeft: Spacing.xs,
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   metaTextEmphasis: {
+    alignSelf: "baseline",
+    marginLeft: Spacing.xs,
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,

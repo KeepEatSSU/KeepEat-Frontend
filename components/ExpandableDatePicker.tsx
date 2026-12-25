@@ -24,7 +24,6 @@ import { Pill } from "@/components/Pill";
 import {
   Colors,
   Control,
-  FontFamily,
   FontSize,
   FontWeight,
   Press,
@@ -99,9 +98,6 @@ const calendarTheme = {
   textDisabledColor: Colors.outlineVariant,
   arrowColor: Colors.primary,
   monthTextColor: Colors.onSurface,
-  textDayFontFamily: FontFamily,
-  textMonthFontFamily: FontFamily,
-  textDayHeaderFontFamily: FontFamily,
   textDayFontWeight: FontWeight.regular,
   textMonthFontWeight: FontWeight.semiBold,
   textDayHeaderFontWeight: FontWeight.semiBold,

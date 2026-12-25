@@ -1179,11 +1179,13 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   metaChipHighlight: {
+    alignSelf: "baseline",
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   metaChipLabel: {
+    alignSelf: "baseline",
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
