@@ -19,10 +19,10 @@ import {
   Spacing,
 } from "@/constants/theme";
 import { Children, Fragment, type ReactNode } from "react";
+import { Text } from "@/components/Text";
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type AccessibilityRole,
   type AccessibilityState,
@@ -33,7 +33,7 @@ import {
 
 export function GroupedList({
   children,
-  separatorInset = Spacing.base,
+  separatorInset = Spacing.lg,
   style,
 }: {
   children: ReactNode;
@@ -47,7 +47,7 @@ export function GroupedList({
       {rows.map((row, index) => (
         <Fragment key={index}>
           {index > 0 && (
-            <View style={[styles.separator, { marginLeft: separatorInset }]} />
+            <View style={[styles.separator, { marginLeft: separatorInset, marginRight: Spacing.lg }]} />
           )}
           {row}
         </Fragment>
@@ -97,6 +97,7 @@ const styles = StyleSheet.create({
   group: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
+    borderCurve: "continuous",
     overflow: "hidden",
   },
   separator: {
@@ -107,12 +108,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.base,
     minHeight: Control.rowHeight,
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
   },
   label: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     color: Colors.onSurface,
   },
 });

@@ -16,23 +16,23 @@
 import type { ReactionType } from "@/constants/domain";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
   Press,
-  Radius,
   SheetStyle,
   Spacing,
 } from "@/constants/theme";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import Slider from "@react-native-community/slider";
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
+import { Text } from "@/components/Text";
 import {
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import {
@@ -380,63 +380,22 @@ export function RecipeFilterSheet({
 
             {/* ── Apply row ── */}
             <View style={styles.applyRow}>
-              <Pressable
+              <Button
+                label="취소"
                 onPress={close}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.cancelBtn,
-                  pressed && Press.filled,
-                ]}
-              >
-                <Text style={styles.cancelText}>취소</Text>
-              </Pressable>
-              <Pressable
+                variant="gray"
+                style={styles.cancelBtn}
+              />
+              <Button
+                label="적용하기"
                 onPress={apply}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.applyBtn,
-                  pressed && Press.filled,
-                ]}
-              >
-                {/* 모든 호출처에서 동일한 라벨 — 매칭 개수는 위 hint 줄에서
-                    개수를 아는 화면만 분리 표시. */}
-                <Text style={styles.applyText}>적용하기</Text>
-              </Pressable>
+                style={styles.applyBtn}
+              />
             </View>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
     </Modal>
-  );
-}
-
-// ─── Chip ─────────────────────────────────────────────────────────────────────
-
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      // TalkBack/VoiceOver 가 "선택됨"을 읽어 무엇이 적용됐는지 알 수 있게.
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      style={({ pressed }) => [
-        styles.chip,
-        active && styles.chipActive,
-        pressed && Press.filled,
-      ]}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -476,12 +435,12 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.base,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   resetText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.primary,
   },
@@ -489,7 +448,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.sm,
@@ -502,26 +461,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
   },
-  chip: {
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
-    minHeight: 36,
-    justifyContent: "center",
-  },
-  chipActive: {
-    backgroundColor: Colors.primary,
-  },
-  chipText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-  },
-  chipTextActive: {
-    color: Colors.onPrimary,
-    fontWeight: FontWeight.semiBold,
-  },
   caloriesHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -529,7 +468,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   caloriesValue: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     marginTop: Spacing.lg,
@@ -538,7 +477,7 @@ const styles = StyleSheet.create({
   // 0건 변형은 톤만 살짝 죽여 "비활성/없음" 시그널을 주지만 버튼은 그대로
   // 활성(0건 결과도 유효한 적용 결과).
   matchHint: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
@@ -556,28 +495,8 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: Control.buttonHeight,
-  },
-  cancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
   },
   applyBtn: {
     flex: 2,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: Control.buttonHeight,
-  },
-  applyText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
   },
 });

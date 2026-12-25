@@ -39,6 +39,7 @@ import {
   Radius,
   Shadows,
   Spacing,
+  Control,
 } from "@/constants/theme";
 import {
   createTopBannerPressGuard,
@@ -61,12 +62,12 @@ import {
   useReducer,
   useRef,
 } from "react";
+import { Text } from "@/components/Text";
 import {
   Animated,
   AppState,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -482,17 +483,16 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xl,
   },
   feedbackIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: Control.iconCircleSmall,
+    height: Control.iconCircleSmall,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
   topFeedbackText: {
     flex: 1,
     flexShrink: 1,
-    fontSize: FontSize.bodyMd,
-    lineHeight: 20,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
   },
 
@@ -516,24 +516,24 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   notifIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: Control.iconCircle,
+    height: Control.iconCircle,
+    borderRadius: Radius.full,
     backgroundColor: Colors.secondaryContainer,
     alignItems: "center",
     justifyContent: "center",
   },
   notifTitle: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    marginBottom: 2,
+    marginBottom: Spacing.xxs,
   },
   notifTextWrap: {
     flex: 1,
   },
   notifBody: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },

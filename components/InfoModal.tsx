@@ -1,10 +1,11 @@
-import { Modal, View, Text, Pressable, StyleSheet } from "react-native";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import { Modal, View, StyleSheet } from "react-native";
 import {
+  AlertStyle,
   Colors,
   FontSize,
   FontWeight,
-  Press,
-  Radius,
   Spacing,
 } from "@/constants/theme";
 
@@ -35,15 +36,11 @@ export function InfoModal({
         <View style={styles.card}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{body}</Text>
-          <Pressable
+          <Button
+            label={closeLabel}
             onPress={onClose}
-            style={({ pressed }) => [
-              styles.closeButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.closeText}>{closeLabel}</Text>
-          </Pressable>
+            variant="gray"
+          />
         </View>
       </View>
     </Modal>
@@ -56,45 +53,23 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.scrim,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.xxl,
+    padding: Spacing.xl,
   },
   card: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.lg,
-    width: "100%",
-    maxWidth: 360,
+    ...AlertStyle.card,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    textAlign: "center",
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   body: {
-    fontSize: FontSize.bodyMd,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    textAlign: "center",
-    lineHeight: 22,
-    marginBottom: Spacing.xl,
-  },
-  closeButton: {
-    minHeight: 48,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  closeText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  pressed: {
-    ...Press.filled,
+    marginBottom: Spacing.lg,
   },
 });

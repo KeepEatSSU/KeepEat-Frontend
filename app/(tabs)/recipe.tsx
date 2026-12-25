@@ -15,14 +15,15 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { LargeTitleHeader } from "@/components/ScreenHeader";
+import { FilterButton, SearchField } from "@/components/SearchField";
+import { Text } from "@/components/Text";
 import {
   ActivityIndicator,
   BackHandler,
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -55,7 +56,6 @@ import {
   Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
   Radius,
   Spacing,
@@ -440,76 +440,22 @@ export default function RecipeScreen() {
           </Pressable>
         </View>
       ) : (
-        <View style={styles.header}>
-          <Text style={styles.headerTitle} accessibilityRole="header">
-            내 레시피
-          </Text>
-          <AppHeaderRight />
-        </View>
+        <LargeTitleHeader title="내 레시피" right={<AppHeaderRight />} />
       )}
 
       {!selectionMode && (
         <>
           {/* 검색 + 필터 */}
           <View style={styles.searchRow}>
-            <View style={styles.headerSearch}>
-              <Ionicons
-                name="search"
-                size={18}
-                color={Colors.outline}
-                style={{ marginRight: Spacing.sm }}
-              />
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="내 레시피 검색"
-                placeholderTextColor={Colors.outline}
-                style={styles.searchInput}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-              />
-              {searchQuery.length > 0 && (
-                <Pressable
-                  onPress={() => setSearchQuery("")}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="검색어 지우기"
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={18}
-                    color={Colors.outline}
-                  />
-                </Pressable>
-              )}
-            </View>
-            <Pressable
+            <SearchField
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="내 레시피 검색"
+            />
+            <FilterButton
+              activeCount={hasActiveFilters ? activeFilterCount : 0}
               onPress={() => setFilterSheetVisible(true)}
-              accessibilityRole="button"
-              accessibilityLabel={
-                hasActiveFilters ? `필터, ${activeFilterCount}개 적용됨` : "필터"
-              }
-              style={({ pressed }) => [
-                styles.filterBtn,
-                hasActiveFilters && styles.filterBtnActive,
-                pressed && Press.filled,
-              ]}
-            >
-              <Ionicons
-                name="options-outline"
-                size={16}
-                color={hasActiveFilters ? Colors.onPrimary : Colors.onSurface}
-              />
-              <Text
-                style={[
-                  styles.filterBtnText,
-                  hasActiveFilters && styles.filterBtnTextActive,
-                ]}
-              >
-                필터{hasActiveFilters ? ` ${activeFilterCount}` : ""}
-              </Text>
-            </Pressable>
+            />
           </View>
 
           {/* 정렬 + AI 추천. 목록 전체가 메모리에 있어 정렬은 로컬에서 한다.
@@ -743,32 +689,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: Spacing.sm,
-    minHeight: 56,
-    paddingLeft: Spacing.lg,
-    paddingRight: Spacing.md,
-    paddingTop: Spacing.sm,
+    minHeight: Control.navBarHeight,
+    marginBottom: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
   },
 
   // Selection-mode header slots
   selectionHeaderBtn: {
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xs,
-    minHeight: 44,
+    minHeight: Control.minTouch,
     alignItems: "center",
     justifyContent: "center",
   },
   selectionCancelText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   selectionCountText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   selectionDeleteText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
@@ -785,9 +730,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: Spacing.md,
     right: Spacing.md,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: Control.checkbox,
+    height: Control.checkbox,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outline,
     backgroundColor: "transparent",
@@ -798,13 +743,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: Colors.primary,
   },
-  headerTitle: {
-    flex: 1,
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -812,24 +750,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
-  },
-  headerSearch: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainer,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    minHeight: Control.searchHeight,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
   },
 
   controlsRow: {
@@ -851,38 +771,17 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerLowest,
-    minHeight: 40,
-  },
-  sortBtnText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  filterBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
     minHeight: Control.searchHeight,
   },
-  filterBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  filterBtnText: {
-    fontSize: FontSize.bodySm,
+  sortBtnText: {
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-  },
-  filterBtnTextActive: {
-    color: Colors.onPrimary,
   },
 
   infoBtn: {
-    width: 32,
-    height: 40,
+    width: Control.minTouch,
+    height: Control.minTouch,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -894,8 +793,8 @@ const styles = StyleSheet.create({
   recommendBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    minHeight: 40,
+    gap: Spacing.xs,
+    minHeight: Control.searchHeight,
     backgroundColor: Colors.primary,
     paddingHorizontal: Spacing.base,
     borderRadius: Radius.full,
@@ -907,16 +806,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerHigh,
   },
   recommendText: {
-    fontSize: FontSize.titleSm,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
-    letterSpacing: LetterSpacing.tight,
   },
   recommendTextLoading: {
-    fontSize: FontSize.titleSm,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
-    letterSpacing: LetterSpacing.tight,
   },
 
   // List
@@ -938,17 +835,16 @@ const styles = StyleSheet.create({
     paddingTop: 80,
   },
   emptyTitle: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
     marginTop: Spacing.sm,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 22,
   },
 });

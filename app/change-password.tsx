@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  HeaderButton,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { formStyles } from "@/components/formStyles";
+import { Text, TextInput } from "@/components/Text";
+import {
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -28,11 +31,8 @@ import {
 } from "@/services/api";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
-  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -211,17 +211,11 @@ export default function ChangePasswordScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <Pressable
+            <HeaderButton
+              icon="chevron-back"
               onPress={() => router.back()}
-              accessibilityRole="button"
               accessibilityLabel="뒤로 가기"
-              style={({ pressed }) => [
-                styles.backBtn,
-                pressed && Press.plain,
-              ]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-            </Pressable>
+            />
           </View>
 
           {/* Hero */}
@@ -447,29 +441,12 @@ export default function ChangePasswordScreen() {
             )}
 
             {/* Submit */}
-            <Pressable
+            <Button
+              label="변경하기"
               onPress={handleSubmit}
               disabled={!canSubmit}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                !canSubmit && styles.primaryBtnDisabled,
-                canSubmit &&
-                  pressed && Press.filled,
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={Colors.onPrimary} />
-              ) : (
-                <Text
-                  style={[
-                    styles.primaryBtnText,
-                    !canSubmit && styles.primaryBtnTextDisabled,
-                  ]}
-                >
-                  변경하기
-                </Text>
-              )}
-            </Pressable>
+              loading={submitting}
+            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -479,153 +456,24 @@ export default function ChangePasswordScreen() {
 
 // ─── Styles (login.tsx pattern, NOT signup.tsx — avoid the iOS input bug) ────
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: 40,
-  },
-
-  // Header
-  headerRow: {
-    height: 56,
-    justifyContent: "center",
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  // Hero
-  hero: {
-    marginBottom: Spacing.xl,
-    marginTop: Spacing.xs,
-  },
-  heroTitle: {
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.xs,
-  },
-  heroSubtitle: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-
-  // Form
-  formCard: {
-    gap: Spacing.lg,
-  },
-  inputWrap: {
-    gap: Spacing.sm,
-  },
-  inputLabel: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  // login.tsx pattern: paddingVertical (NOT height fix). The fixed-height
-  // approach is signup's signature and shipped with the iOS input bug.
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    minHeight: Control.fieldHeight,
-  },
-  input: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
-  fieldError: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.error,
-    marginTop: -2,
-  },
+const ownStyles = StyleSheet.create({
   noticeRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.xl,
     backgroundColor: Colors.surfaceContainer,
   },
   noticeText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
-  formErrorRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.errorContainer,
-  },
-  formErrorText: {
-    flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.error,
-  },
-
-  // Checklist
-  checkList: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  checkItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  checkText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  checkTextPass: {
-    color: Colors.primary,
-    fontWeight: FontWeight.semiBold,
-  },
 
   // Primary button
-  primaryBtn: {
-    minHeight: Control.buttonHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  primaryBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  primaryBtnTextDisabled: {
-    color: Colors.outline,
-  },
 });
+
+const styles = { ...formStyles, ...ownStyles };

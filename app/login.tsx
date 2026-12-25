@@ -5,7 +5,6 @@ import {
   Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
   Radius,
   Spacing,
@@ -20,14 +19,15 @@ import { Ionicons } from "@expo/vector-icons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/Button";
+import { formStyles } from "@/components/formStyles";
+import { Text, TextInput } from "@/components/Text";
 import {
   ActivityIndicator,
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -323,30 +323,13 @@ export default function LoginScreen() {
             )}
 
             {/* Login button */}
-            <Pressable
+            <Button
+              label="로그인"
               onPress={handleLogin}
               disabled={!canSubmit}
               testID="login.submit-button"
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                !canSubmit && styles.primaryBtnDisabled,
-                canSubmit &&
-                  pressed && Press.filled,
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={Colors.onPrimary} />
-              ) : (
-                <Text
-                  style={[
-                    styles.primaryBtnText,
-                    !canSubmit && styles.primaryBtnTextDisabled,
-                  ]}
-                >
-                  로그인
-                </Text>
-              )}
-            </Pressable>
+              loading={submitting}
+            />
           </View>
 
           {/* Sub actions */}
@@ -496,19 +479,11 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
+const ownStyles = StyleSheet.create({
   // KAV가 키보드 시 자기 영역을 줄일 때 ScrollView가 그 줄어든 공간을
   // flex:1로 정확히 채우도록 명시 — 콘텐츠 스크롤이 보장됨.
   scroll: {
     flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: 40,
   },
 
   // Hero
@@ -521,42 +496,10 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.base,
   },
   heroTitle: {
-    fontSize: FontSize.headlineSm + 2,
+    fontSize: FontSize.title2,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
-    lineHeight: 32,
-    letterSpacing: LetterSpacing.tight,
-  },
-
-  // Form
-  formCard: {
-    gap: Spacing.lg,
-  },
-  inputWrap: {
-    gap: Spacing.sm,
-  },
-  inputLabel: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    minHeight: Control.fieldHeight,
-  },
-  input: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
   },
 
   // Error
@@ -566,32 +509,12 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   errorText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },
 
   // Primary button
-  primaryBtn: {
-    minHeight: Control.buttonHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  primaryBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  primaryBtnTextDisabled: {
-    color: Colors.outline,
-  },
 
   // Sub actions
   subActions: {
@@ -605,12 +528,12 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   linkText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   linkDivider: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     color: Colors.outlineVariant,
   },
 
@@ -631,7 +554,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.outlineVariant,
   },
   dividerText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -666,7 +589,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   googleBtnText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
@@ -678,11 +601,10 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   legalNoticeText: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
-    lineHeight: 18,
   },
   legalLinkRow: {
     flexDirection: "row",
@@ -690,9 +612,10 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   legalLinkText: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
-    textDecorationLine: "underline",
   },
 });
+
+const styles = { ...formStyles, ...ownStyles };

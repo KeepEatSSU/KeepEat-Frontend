@@ -1,10 +1,16 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
+  HeaderButton,
+  HeaderTextButton,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { Text, TextInput } from "@/components/Text";
+import {
   View,
-  Text,
   ScrollView,
-  Pressable,
-  TextInput,
   ActivityIndicator,
   StyleSheet,
   BackHandler,
@@ -30,8 +36,6 @@ import {
   FontSize,
   FontWeight,
   Glass,
-  LetterSpacing,
-  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -73,49 +77,11 @@ function sameDay(a: Date, b: Date): boolean {
 
 /* ── Storage Chips ── */
 
-function StorageChips({
-  selected,
-  onSelect,
-}: {
-  selected: StorageType;
-  onSelect: (v: StorageType) => void;
-}) {
-  return (
-    <View style={styles.storageRow}>
-      {STORAGE_OPTIONS.map(({ key, label }) => {
-        const isActive = selected === key;
-        return (
-          <Pressable
-            key={key}
-            onPress={() => onSelect(key)}
-            // 등록 카드(IngredientEditCard)의 보관 칩과 같은 라벨/상태 — 없으면
-            // TalkBack 이 '냉장' 텍스트만 읽고 버튼·선택 여부를 알리지 않는다.
-            accessibilityRole="button"
-            accessibilityLabel={`${label} 보관 방법`}
-            accessibilityState={{ selected: isActive }}
-            style={({ pressed }) => [
-              styles.storageChip,
-              isActive && styles.storageChipActive,
-              pressed && Press.filled,
-            ]}
-          >
-            <Text
-              style={[
-                styles.storageChipText,
-                isActive && styles.storageChipTextActive,
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/* ── Tip Card ── */
-
+const STORAGE_SEGMENTS = STORAGE_OPTIONS.map(({ key, label }) => ({
+  value: key,
+  label,
+  accessibilityLabel: `${label} 보관 방법`,
+}));
 
 // ─── Detail Screen ────────────────────────────────────────────────────────────
 
@@ -578,46 +544,29 @@ function DetailEditor({
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="close"
           onPress={tryClose}
           disabled={submitting}
-          accessibilityRole="button"
           accessibilityLabel="닫기"
           accessibilityState={{ disabled: submitting }}
-          style={({ pressed }) => [
-            styles.headerBtn,
-            submitting && styles.headerActionDisabled,
-            pressed && Press.plain,
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.onSurface} />
-        </Pressable>
+        />
 
         {/* Name title — 읽기 전용. 수정 API 가 master ingredientId 변경을
             지원하지 않아 식재료 종류는 여기서 바꿀 수 없다(바꾸려면 삭제 후
             재등록). 지원되기 전까지 선택 UI(chevron/피커)를 두지 않는다. */}
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {name}
-          </Text>
-        </View>
+        <HeaderTitle>{name}</HeaderTitle>
 
-        <Pressable
+        <HeaderTextButton
+          label="삭제"
+          destructive
           onPress={() => setDeleteModalVisible(true)}
           disabled={submitting}
-          accessibilityRole="button"
           accessibilityLabel="식재료 삭제"
           accessibilityState={{ disabled: submitting }}
-          style={({ pressed }) => [
-            styles.deleteBtn,
-            submitting && styles.headerActionDisabled,
-            pressed && Press.plain,
-          ]}
-        >
-          <Text style={styles.deleteBtnText}>삭제</Text>
-        </Pressable>
-      </View>
+        />
+      </NavigationHeader>
 
       {/* ── Content ── */}
       <ScrollView
@@ -713,7 +662,11 @@ function DetailEditor({
             onPage
           />
 
-          <StorageChips selected={storage} onSelect={handleStorageChange} />
+          <SegmentedControl
+            options={STORAGE_SEGMENTS}
+            value={storage}
+            onChange={handleStorageChange}
+          />
 
           {/* Expiry group: chips + date picker wrapped in a single labeled
               container so the connection between them reads visually. Same
@@ -767,27 +720,13 @@ function DetailEditor({
         contentStyle={styles.saveBtnArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
+        <Button
+          label="수정 완료"
           onPress={handleSaveAndExit}
           disabled={!canSave}
-          accessibilityRole="button"
           accessibilityLabel="수정 완료"
           accessibilityState={{ disabled: !canSave }}
-          style={({ pressed }) => [
-            styles.saveBtn,
-            canSave ? styles.saveBtnActive : styles.saveBtnDisabled,
-            pressed && canSave && Press.filled,
-          ]}
-        >
-          <Text
-            style={[
-              styles.saveBtnText,
-              !canSave && styles.saveBtnTextDisabled,
-            ]}
-          >
-            수정 완료
-          </Text>
-        </Pressable>
+        />
       </GlassBottomBar>
 
       {/* ── Unsaved-changes Modal — surfaces on back when there are pending edits ── */}
@@ -834,47 +773,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.base,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerActionDisabled: {
-    opacity: 0.4,
-  },
-  // 긴 이름이 양옆 버튼을 밀어내지 않게 줄어들며 말줄임된다.
-  headerTitleWrap: {
-    flexShrink: 1,
-    marginHorizontal: Spacing.sm,
-  },
-  headerTitle: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
-  deleteBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xs,
-  },
-  deleteBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.error,
-  },
-
   // Scroll — bottom glass action overlays the content; leave breathing room
   // so the final controls can scroll above the button.
   scroll: {
@@ -882,34 +780,13 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: 112,
+    paddingBottom: Glass.bottomBarClearance,
   },
 
   // ── Bottom save action ──
   saveBtnArea: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
-  },
-  saveBtn: {
-    height: Glass.bottomBarActionHeight,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  saveBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  saveBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  saveBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-    letterSpacing: LetterSpacing.tight,
-  },
-  saveBtnTextDisabled: {
-    color: Colors.outline,
   },
 
   // Icon slot (sits between header and hero nickname)
@@ -935,10 +812,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryTint,
   },
   heroInput: {
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
     textAlign: "center",
     padding: 0,
     margin: 0,
@@ -964,36 +840,9 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   errorText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,
-  },
-
-  // ── Storage Chips ──
-  storageRow: {
-    flexDirection: "row",
-    gap: 2,
-    padding: 2,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainer,
-  },
-  storageChip: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: Radius.lg - 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  storageChipActive: {
-    backgroundColor: Colors.primary,
-  },
-  storageChipText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
-  },
-  storageChipTextActive: {
-    color: Colors.onPrimary,
   },
 
   // Expiry group — mirrors IngredientEditCard.expiryGroup/expiryGroupLabel.
@@ -1007,7 +856,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   expiryGroupLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },

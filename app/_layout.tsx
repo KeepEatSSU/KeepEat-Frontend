@@ -1,10 +1,10 @@
 import { useEffect } from "react";
+import { Text } from "@/components/Text";
 import {
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import {
@@ -32,7 +32,6 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
   Radius,
   Spacing,
@@ -392,7 +391,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
   bootErrorExitText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
@@ -408,19 +407,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   boundaryTitle: {
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
-    letterSpacing: LetterSpacing.tight,
   },
   boundaryMessage: {
     marginTop: Spacing.sm,
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 20,
   },
   boundaryDevBox: {
     marginTop: Spacing.lg,
@@ -428,7 +425,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   boundaryDevText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     color: Colors.onSurfaceVariant,
   },
   boundaryButton: {
@@ -439,7 +436,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   boundaryButtonText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  HeaderButton,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { formStyles } from "@/components/formStyles";
+import { Text, TextInput } from "@/components/Text";
+import {
   BackHandler,
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -28,13 +31,11 @@ import { LEGAL_URLS } from "@/constants/config";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
-  Radius,
   Spacing,
+  Control,
 } from "@/constants/theme";
 import {
   PW_ALLOWED_CHARSET_REGEX,
@@ -326,16 +327,11 @@ export default function SignupProfileScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <Pressable
+            <HeaderButton
+              icon="chevron-back"
               onPress={() => setLeaveModalVisible(true)}
               accessibilityLabel="가입 그만두기"
-              style={({ pressed }) => [
-                styles.backBtn,
-                pressed && Press.plain,
-              ]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-            </Pressable>
+            />
           </View>
 
           {/* Hero */}
@@ -703,31 +699,14 @@ export default function SignupProfileScreen() {
             )}
 
             {/* Signup button */}
-            <Pressable
-              onPress={handleSignup}
-              disabled={!canSubmit}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                !canSubmit && styles.primaryBtnDisabled,
-                canSubmit &&
-                  pressed && Press.filled,
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={Colors.onPrimary} />
-              ) : (
-                <Text
-                  style={[
-                    styles.primaryBtnText,
-                    !canSubmit && styles.primaryBtnTextDisabled,
-                  ]}
-                >
-                  {signupCooldownActive
+            <Button
+              label={signupCooldownActive
                     ? `가입하기 (${signupCooldownMinutes}분 후 가능)`
                     : "가입하기"}
-                </Text>
-              )}
-            </Pressable>
+              onPress={handleSignup}
+              disabled={!canSubmit}
+              loading={submitting}
+            />
           </View>
         </ScrollView>
         <ConfirmModal
@@ -748,118 +727,21 @@ export default function SignupProfileScreen() {
 
 // ─── Styles (login.tsx / change-password.tsx pattern) ────────────────────────
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
+const ownStyles = StyleSheet.create({
   // KAV가 키보드 시 자기 영역을 줄일 때 ScrollView가 그 줄어든 공간을
   // flex:1로 정확히 채우도록 명시 — 콘텐츠 스크롤이 보장됨.
   scroll: {
     flex: 1,
   },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: 40,
-  },
 
-  // Header
-  headerRow: {
-    height: 56,
-    justifyContent: "center",
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  // Hero
-  hero: {
-    marginBottom: Spacing.xl,
-    marginTop: Spacing.xs,
-  },
-  heroTitle: {
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.xs,
-  },
-  heroSubtitle: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-
-  // Form
-  formCard: {
-    gap: Spacing.lg,
-  },
-  inputWrap: {
-    gap: Spacing.sm,
-  },
-  inputLabel: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  // login.tsx pattern: paddingVertical (NOT height fix).
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    minHeight: Control.fieldHeight,
-  },
   inputRowReadonly: {
     backgroundColor: Colors.surfaceContainer,
   },
-  input: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
   readonlyText: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-  },
-
-  // Checklist
-  checkList: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  checkItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  checkText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  checkTextPass: {
-    color: Colors.primary,
-    fontWeight: FontWeight.semiBold,
-  },
-
-  // Inline field error (비밀번호 불일치 등) — submitErrorRow와 톤 분리
-  // (필드 단위 안내라 아이콘 없이 텍스트만, signup.tsx의 fieldError와 동일).
-  fieldError: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.error,
-    marginTop: Spacing.xs,
   },
 
   // 필수 동의 체크박스 — 행 높이 44로 터치 영역 확보
@@ -876,19 +758,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    minHeight: 44,
+    minHeight: Control.minTouch,
   },
   agreementText: {
     flex: 1,
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   agreementLink: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
-    textDecorationLine: "underline",
   },
 
   // Submit error
@@ -900,7 +781,7 @@ const styles = StyleSheet.create({
   submitErrorText: {
     // 두 줄 안내(인증 만료, 쿨다운)가 아이콘 옆에서 줄바꿈되도록 남은 폭을 차지.
     flex: 1,
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },
@@ -914,37 +795,18 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   reverifyText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
-    textDecorationLine: "underline",
   },
   // 로그인 유도 안내 — 오류가 아니라 보조 설명이므로 error 색을 쓰지 않는다.
   loginHintText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 
   // Primary button
-  primaryBtn: {
-    minHeight: Control.buttonHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  primaryBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  primaryBtnTextDisabled: {
-    color: Colors.outline,
-  },
 });
+
+const styles = { ...formStyles, ...ownStyles };

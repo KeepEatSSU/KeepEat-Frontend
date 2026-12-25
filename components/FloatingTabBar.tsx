@@ -1,15 +1,21 @@
 /**
- * 플로팅 유리 탭 바 — 화면 아래에 떠 있는 캡슐 하나에 아이콘 5개를 둔다.
- *
- * 재질: 블러 없이 반투명 흰색 + hairline + 그림자. 뒤 콘텐츠의 글자가 아이콘과
- * 겹쳐 읽히지 않도록 캡슐 뒤에 화면 배경색으로 옅어지는 층(edge fade)을 깐다.
- * 라벨은 없고 `accessibilityLabel` 로만 제공한다(e2e 도 이 라벨로 탭을 찾는다).
+ * 플로팅 유리 탭 바. UITabBar(iOS 26)와 같은 구성으로, 탭 4개는 캡슐 하나에 아이콘과
+ * 라벨로 두고 화면 이동이 아닌 "추가"는 옆의 원형 버튼으로 분리한다.
+ * 재질은 `GlassMaterial`, 수치는 `TabBar` 토큰.
  */
 
-import { useTabBarProgress } from "@/context/TabBarVisibilityContext";
+import {
+  useTabBarBottom,
+  useTabBarProgress,
+} from "@/context/TabBarVisibilityContext";
+import { GlassMaterial } from "@/components/GlassMaterial";
+import { Text } from "@/components/Text";
 import {
   Colors,
+  FontSize,
+  FontWeight,
   Glass,
+  Radius,
   TabBar,
 } from "@/constants/theme";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -22,9 +28,10 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const ICON_SIZE = 26;
+const ICON_SIZE = TabBar.iconSize;
+// 고정 높이 바 안의 라벨이라 큰 글꼴 설정에서도 이 배율까지만 커진다.
+const LABEL_MAX_FONT_SCALE = 1.2;
 const SELECTION_SPRING = { damping: 26, stiffness: 320 } as const;
 
 type TabIconProps = { focused: boolean; color: string };
@@ -65,7 +72,7 @@ const TAB_CONFIG: Record<
     Icon: ({ focused, color }) => (
       <Ionicons
         name={focused ? "book" : "book-outline"}
-        size={ICON_SIZE - 2}
+        size={ICON_SIZE}
         color={color}
       />
     ),
@@ -76,7 +83,7 @@ const TAB_CONFIG: Record<
     Icon: ({ focused, color }) => (
       <Ionicons
         name={focused ? "person-circle" : "person-circle-outline"}
-        size={ICON_SIZE + 1}
+        size={ICON_SIZE}
         color={color}
       />
     ),
@@ -88,24 +95,26 @@ export function FloatingTabBar({
   navigation,
   onAddPress,
 }: BottomTabBarProps & { onAddPress: () => void }) {
-  const insets = useSafeAreaInsets();
   const progress = useTabBarProgress();
-  const bottom =
-    Math.max(insets.bottom, TabBar.minBottomInset) + TabBar.bottomGap;
+  const bottom = useTabBarBottom();
   const hideDistance = TabBar.height + bottom + TabBar.shadowExtent;
+
+  const tabRoutes = state.routes.filter((route) => TAB_CONFIG[route.name]);
+  const focusedKey = state.routes[state.index]?.key;
+  const tabIndex = tabRoutes.findIndex((route) => route.key === focusedKey);
 
   const [itemWidth, setItemWidth] = useState(0);
   const selectionX = useSharedValue(0);
   const hasPositioned = useSharedValue(false);
 
   useEffect(() => {
-    if (itemWidth === 0) return;
-    const x = state.index * itemWidth;
+    if (itemWidth === 0 || tabIndex < 0) return;
+    const x = tabIndex * itemWidth;
     selectionX.value = hasPositioned.value
       ? withSpring(x, SELECTION_SPRING)
       : x;
     hasPositioned.value = true;
-  }, [state.index, itemWidth, selectionX, hasPositioned]);
+  }, [tabIndex, itemWidth, selectionX, hasPositioned]);
 
   const barStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: progress.value * hideDistance }],
@@ -120,88 +129,86 @@ export function FloatingTabBar({
       <Animated.View style={[styles.fade, fadeStyle]} pointerEvents="none">
         <LinearGradient
           colors={Glass.edgeFade}
-          locations={Glass.edgeFadeLocations}
           style={StyleSheet.absoluteFill}
         />
       </Animated.View>
 
-      <Animated.View
-        style={[styles.capsule, { marginBottom: bottom }, barStyle]}
-      >
-        <View
-          style={styles.items}
-          accessibilityRole="tablist"
-          onLayout={(event) =>
-            setItemWidth(event.nativeEvent.layout.width / state.routes.length)
-          }
-        >
-          {itemWidth > 0 && (
-            <Animated.View
-              style={[styles.selection, { width: itemWidth }, selectionStyle]}
-              pointerEvents="none"
-            />
-          )}
+      <Animated.View style={[styles.bar, { marginBottom: bottom }, barStyle]}>
+        <View style={styles.capsule}>
+          <GlassMaterial borderRadius={TabBar.height / 2} />
+          <View
+            style={styles.items}
+            accessibilityRole="tablist"
+            onLayout={(event) =>
+              setItemWidth(event.nativeEvent.layout.width / tabRoutes.length)
+            }
+          >
+            {itemWidth > 0 && (
+              <Animated.View
+                style={[styles.selection, { width: itemWidth }, selectionStyle]}
+                pointerEvents="none"
+              />
+            )}
 
-          {state.routes.map((route, index) => {
-            // "add" 라우트는 화면이 아니라 추가 메뉴 시트를 연다.
-            if (route.name === "add") {
+            {tabRoutes.map((route) => {
+              const tab = TAB_CONFIG[route.name];
+              const focused = route.key === focusedKey;
+              const color = focused ? Colors.primary : Colors.onSurface;
+
+              const onPress = () => {
+                const event = navigation.emit({
+                  type: "tabPress",
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!focused && !event.defaultPrevented) {
+                  navigation.navigate(route.name);
+                }
+              };
+
               return (
                 <Pressable
                   key={route.key}
-                  onPress={onAddPress}
-                  testID="tabbar.add-button"
-                  accessibilityRole="button"
-                  accessibilityLabel="식재료 추가"
+                  onPress={onPress}
+                  testID={tab.testID}
+                  accessibilityRole="tab"
+                  accessibilityLabel={tab.label}
+                  accessibilityState={{ selected: focused }}
                   style={({ pressed }) => [
                     styles.item,
                     pressed && styles.itemPressed,
                   ]}
                 >
-                  <Ionicons
-                    name="add-circle-outline"
-                    size={ICON_SIZE + 4}
-                    color={Colors.onSurface}
-                  />
+                  <View style={styles.iconBox}>
+                    <tab.Icon focused={focused} color={color} />
+                  </View>
+                  <Text
+                    style={[styles.label, { color }]}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={LABEL_MAX_FONT_SCALE}
+                  >
+                    {tab.label}
+                  </Text>
                 </Pressable>
               );
-            }
-
-            const tab = TAB_CONFIG[route.name];
-            if (!tab) return null;
-            const focused = state.index === index;
-
-            const onPress = () => {
-              const event = navigation.emit({
-                type: "tabPress",
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!focused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
-              }
-            };
-
-            return (
-              <Pressable
-                key={route.key}
-                onPress={onPress}
-                testID={tab.testID}
-                accessibilityRole="tab"
-                accessibilityLabel={tab.label}
-                accessibilityState={{ selected: focused }}
-                style={({ pressed }) => [
-                  styles.item,
-                  pressed && styles.itemPressed,
-                ]}
-              >
-                <tab.Icon
-                  focused={focused}
-                  color={focused ? Colors.primary : Colors.onSurface}
-                />
-              </Pressable>
-            );
-          })}
+            })}
+          </View>
         </View>
+
+        {/* "add" 라우트는 화면이 아니라 추가 메뉴 시트를 연다. */}
+        <Pressable
+          onPress={onAddPress}
+          testID="tabbar.add-button"
+          accessibilityRole="button"
+          accessibilityLabel="식재료 추가"
+          style={({ pressed }) => [
+            styles.addButton,
+            pressed && styles.itemPressed,
+          ]}
+        >
+          <GlassMaterial borderRadius={TabBar.height / 2} />
+          <Ionicons name="add" size={30} color={Colors.onSurface} />
+        </Pressable>
       </Animated.View>
     </View>
   );
@@ -213,20 +220,31 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    alignItems: "center",
     paddingHorizontal: TabBar.sideMargin,
-    paddingTop: TabBar.fadeHeight,
   },
   fade: {
     ...StyleSheet.absoluteFillObject,
   },
+  bar: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: TabBar.accessoryGap,
+  },
   capsule: {
-    width: "100%",
+    flex: 1,
     maxWidth: TabBar.maxWidth,
     height: TabBar.height,
     padding: TabBar.itemInset,
     borderRadius: TabBar.height / 2,
-    ...Glass.capsule,
+    ...Glass.shadow,
+  },
+  addButton: {
+    width: TabBar.height,
+    height: TabBar.height,
+    borderRadius: TabBar.height / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    ...Glass.shadow,
   },
   items: {
     flex: 1,
@@ -237,7 +255,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     left: 0,
-    borderRadius: TabBar.height / 2,
+    borderRadius: Radius.full,
     backgroundColor: Glass.selectionFill,
   },
   item: {
@@ -245,8 +263,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  iconBox: {
+    height: TabBar.iconBox,
+    justifyContent: "center",
+  },
+  label: {
+    fontSize: FontSize.tabLabel,
+    fontWeight: FontWeight.semiBold,
+  },
   itemPressed: {
     opacity: 0.6,
-    transform: [{ scale: 0.94 }],
   },
 });

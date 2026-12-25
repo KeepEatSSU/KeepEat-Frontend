@@ -1,17 +1,11 @@
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import { Modal, StyleSheet, View } from "react-native";
 import {
-  ActivityIndicator,
-  Modal,
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-} from "react-native";
-import {
+  AlertStyle,
   Colors,
   FontSize,
   FontWeight,
-  Press,
-  Radius,
   Spacing,
 } from "@/constants/theme";
 
@@ -96,45 +90,22 @@ export function ConfirmModal({
           )}
 
           <View style={styles.buttonRow}>
-            <Pressable
-              onPress={onConfirm}
-              disabled={confirmLoading}
-              testID={confirmTestID}
-              style={({ pressed }) => [
-                styles.button,
-                destructive ? styles.destructiveButton : styles.confirmButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              {confirmLoading ? (
-                <ActivityIndicator
-                  color={destructive ? Colors.onError : Colors.onPrimary}
-                />
-              ) : (
-                <Text
-                  style={[
-                    styles.confirmText,
-                    destructive && styles.destructiveText,
-                  ]}
-                >
-                  {confirmLabel}
-                </Text>
-              )}
-            </Pressable>
-
-            <Pressable
+            <Button
+              label={cancelLabel}
+              variant="gray"
               onPress={onCancel}
               disabled={confirmLoading}
               testID={cancelTestID}
-              style={({ pressed }) => [
-                styles.button,
-                styles.cancelButton,
-                confirmLoading && styles.buttonDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.cancelText}>{cancelLabel}</Text>
-            </Pressable>
+              style={styles.button}
+            />
+            <Button
+              label={confirmLabel}
+              variant={destructive ? "destructive" : "primary"}
+              onPress={onConfirm}
+              loading={confirmLoading}
+              testID={confirmTestID}
+              style={styles.button}
+            />
           </View>
         </View>
       </View>
@@ -148,78 +119,40 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.scrim,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.xxl,
+    padding: Spacing.xl,
   },
   card: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.lg,
-    width: "100%",
-    maxWidth: 320,
+    ...AlertStyle.card,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    textAlign: "center",
     marginBottom: Spacing.sm,
   },
   subtitle: {
-    fontSize: FontSize.bodyMd,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    textAlign: "center",
-    lineHeight: 22,
     marginBottom: Spacing.sm,
   },
   footnote: {
-    fontSize: FontSize.bodySm,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textAlign: "center",
     marginBottom: Spacing.sm,
   },
   buttonRow: {
     flexDirection: "row",
-    gap: Spacing.sm,
+    gap: AlertStyle.buttonGap,
     marginTop: Spacing.md,
   },
   button: {
     flex: 1,
-    minHeight: 48,
+    minHeight: AlertStyle.buttonHeight,
     paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: {
-    ...Press.filled,
-  },
-  buttonDisabled: {
-    opacity: 0.4,
-  },
-  confirmButton: {
-    backgroundColor: Colors.primary,
-  },
-  destructiveButton: {
-    backgroundColor: Colors.error,
-  },
-  cancelButton: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  confirmText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  destructiveText: {
-    color: Colors.onError,
-  },
-  cancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
   },
 });

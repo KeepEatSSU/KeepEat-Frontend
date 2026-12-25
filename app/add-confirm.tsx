@@ -35,13 +35,13 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
 import {
-  ActivityIndicator,
   BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -425,53 +425,32 @@ export default function AddConfirmScreen() {
         contentStyle={styles.bottomBar}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
+        <Button
+          label="취소"
           onPress={() => setIsCancelModalVisible(true)}
           disabled={submitting}
-          style={({ pressed }) => [
-            styles.cancelBtn,
-            submitting && styles.cancelBtnDisabled,
-            pressed && Press.filled,
-          ]}
-        >
-          <Text style={styles.cancelBtnText}>취소</Text>
-        </Pressable>
+          variant="gray"
+          style={styles.cancelBtn}
+        />
 
-        <Pressable
+        <Button
+          label="완료"
           onPress={handleConfirm}
           // cannotSubmit 이어도 탭은 받는다(제출은 handleConfirm 이 막고 카드의
           // 숨은 오류만 드러냄). 모양·보조기술 상태는 그대로 비활성.
           disabled={submitting}
-          accessibilityRole="button"
           accessibilityState={{ disabled: cannotSubmit || submitting }}
-          style={({ pressed }) => [
-            styles.confirmBtn,
-            (cannotSubmit || submitting) && styles.confirmBtnDisabled,
-            !cannotSubmit &&
-              !submitting &&
-              pressed && Press.filled,
-          ]}
-        >
-          {submitting ? (
-            <ActivityIndicator color={Colors.onPrimary} />
-          ) : (
-            <>
-              <Text
-                style={[
-                  styles.confirmBtnText,
-                  cannotSubmit && styles.confirmBtnTextDisabled,
-                ]}
-              >
-                완료
-              </Text>
-              {cannotSubmit && (
-                <Text style={styles.confirmHint}>
-                  {noItems ? "(식재료 추가 필요)" : "(입력 확인 필요)"}
-                </Text>
-              )}
-            </>
-          )}
-        </Pressable>
+          loading={submitting}
+          hint={
+            !cannotSubmit
+              ? undefined
+              : noItems
+                ? "(식재료 추가 필요)"
+                : "(입력 확인 필요)"
+          }
+          dimmed={cannotSubmit}
+          style={styles.confirmBtn}
+        />
       </GlassBottomBar>
 
       {/* ── Cancel Confirm Modal ── */}
@@ -527,7 +506,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
-    paddingBottom: 120,
+    paddingBottom: Glass.bottomBarClearance,
     gap: Spacing.lg,
   },
 
@@ -542,7 +521,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   addMoreText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -556,8 +535,7 @@ const styles = StyleSheet.create({
   },
   inlineValidationText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
@@ -571,47 +549,9 @@ const styles = StyleSheet.create({
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   cancelBtn: {
-    height: Glass.bottomBarActionHeight,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.secondaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelBtnDisabled: {
-    opacity: 0.4,
-  },
-  cancelBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSecondaryContainer,
+    alignSelf: "auto",
   },
   confirmBtn: {
     flex: 1,
-    height: Glass.bottomBarActionHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-  },
-  confirmBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  confirmBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  confirmBtnTextDisabled: {
-    color: Colors.onSurfaceVariant,
-    opacity: 0.4,
-  },
-  confirmHint: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurfaceVariant,
-    opacity: 0.5,
   },
 });

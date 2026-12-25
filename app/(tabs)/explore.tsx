@@ -29,13 +29,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LargeTitleHeader } from "@/components/ScreenHeader";
+import { FilterButton, SearchField } from "@/components/SearchField";
+import { Text } from "@/components/Text";
 import {
   ActivityIndicator,
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -58,12 +59,9 @@ import {
 } from "@/context/TabBarVisibilityContext";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
-  Radius,
   Spacing,
   TabBar,
 } from "@/constants/theme";
@@ -488,73 +486,19 @@ export default function ExploreScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          탐색
-        </Text>
-        <AppHeaderRight />
-      </View>
+      <LargeTitleHeader title="탐색" right={<AppHeaderRight />} />
 
       {/* 검색 + 필터. 정렬은 없다 — 서버가 항상 최신순으로 준다. */}
       <View style={styles.searchRow}>
-        <View style={styles.headerSearch}>
-          <Ionicons
-            name="search"
-            size={18}
-            color={Colors.outline}
-            style={{ marginRight: Spacing.sm }}
-          />
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="레시피를 검색해 보세요"
-            placeholderTextColor={Colors.outline}
-            style={styles.searchInput}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={() => setSearchQuery("")}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="검색어 지우기"
-            >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color={Colors.outline}
-              />
-            </Pressable>
-          )}
-        </View>
-        <Pressable
-          onPress={() => setFilterSheetVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={
-            hasActiveFilters ? `필터, ${activeFilterCount}개 적용됨` : "필터"
-          }
-          style={({ pressed }) => [
-            styles.filterBtn,
-            hasActiveFilters && styles.filterBtnActive,
-            pressed && Press.filled,
-          ]}
-        >
-          <Ionicons
-            name="options-outline"
-            size={16}
-            color={hasActiveFilters ? Colors.onPrimary : Colors.onSurface}
-          />
-          <Text
-            style={[
-              styles.filterBtnText,
-              hasActiveFilters && styles.filterBtnTextActive,
-            ]}
-          >
-            필터{hasActiveFilters ? ` ${activeFilterCount}` : ""}
-          </Text>
-        </Pressable>
+        <SearchField
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="레시피를 검색해 보세요"
+            />
+            <FilterButton
+              activeCount={hasActiveFilters ? activeFilterCount : 0}
+              onPress={() => setFilterSheetVisible(true)}
+            />
       </View>
 
       {loading && !hasLoadedOnce ? (
@@ -744,23 +688,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     paddingBottom: TabBar.occupiedHeight,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.sm,
-    minHeight: 56,
-    paddingLeft: Spacing.lg,
-    paddingRight: Spacing.md,
-    paddingTop: Spacing.sm,
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -768,46 +695,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
-  },
-  headerSearch: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainer,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    minHeight: Control.searchHeight,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
-
-  filterBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
-    minHeight: Control.searchHeight,
-  },
-  filterBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  filterBtnText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  filterBtnTextActive: {
-    color: Colors.onPrimary,
   },
 
   centered: {
@@ -829,7 +716,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -842,7 +729,7 @@ const styles = StyleSheet.create({
     paddingTop: 80,
   },
   emptyText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",

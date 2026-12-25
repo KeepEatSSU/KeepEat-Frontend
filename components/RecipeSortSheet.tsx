@@ -15,7 +15,8 @@
  * 닿지 않음.
  */
 
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Text } from "@/components/Text";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -151,7 +152,7 @@ const styles = StyleSheet.create({
     ...SheetStyle.handle,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     marginBottom: Spacing.base,

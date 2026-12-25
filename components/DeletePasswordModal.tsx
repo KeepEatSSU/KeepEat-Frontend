@@ -13,23 +13,22 @@
  */
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/Button";
+import { Text, TextInput } from "@/components/Text";
 import {
   Modal,
   View,
-  Text,
-  TextInput,
   Pressable,
-  ActivityIndicator,
   StyleSheet,
   KeyboardAvoidingView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
+  AlertStyle,
   Colors,
   Control,
   FontSize,
   FontWeight,
-  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -131,34 +130,21 @@ export function DeletePasswordModal({
           )}
 
           <View style={styles.buttonRow}>
-            <Pressable
-              onPress={() => onConfirm(password)}
-              disabled={!canSubmit}
-              style={({ pressed }) => [
-                styles.button,
-                styles.destructiveButton,
-                !canSubmit && styles.buttonDisabled,
-                pressed && canSubmit && styles.pressed,
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={Colors.onError} />
-              ) : (
-                <Text style={styles.destructiveText}>탈퇴하기</Text>
-              )}
-            </Pressable>
-
-            <Pressable
+            <Button
+              label="취소"
+              variant="gray"
               onPress={onCancel}
               disabled={submitting}
-              style={({ pressed }) => [
-                styles.button,
-                styles.cancelButton,
-                pressed && !submitting && styles.pressed,
-              ]}
-            >
-              <Text style={styles.cancelText}>취소</Text>
-            </Pressable>
+              style={styles.button}
+            />
+            <Button
+              label="탈퇴하기"
+              variant="destructive"
+              onPress={() => onConfirm(password)}
+              disabled={!canSubmit}
+              loading={submitting}
+              style={styles.button}
+            />
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -172,30 +158,23 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.scrim,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.xxl,
+    padding: Spacing.xl,
   },
   card: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.lg,
-    width: "100%",
-    maxWidth: 320,
+    ...AlertStyle.card,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    textAlign: "center",
     marginBottom: Spacing.sm,
   },
   subtitle: {
-    fontSize: FontSize.bodyMd,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    textAlign: "center",
-    lineHeight: 22,
     marginBottom: Spacing.lg,
   },
   // 컨테이너 — 기존 input 스타일의 시각 속성(background/border/padding)을
@@ -203,7 +182,7 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
@@ -215,50 +194,26 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   errorText: {
-    fontSize: FontSize.bodySm,
+    paddingHorizontal: AlertStyle.textInset,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,
     marginBottom: Spacing.base,
   },
   input: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     color: Colors.onSurface,
     padding: 0,
     margin: 0,
   },
   buttonRow: {
     flexDirection: "row",
-    gap: Spacing.sm,
+    gap: AlertStyle.buttonGap,
   },
   button: {
     flex: 1,
-    minHeight: 48,
+    minHeight: AlertStyle.buttonHeight,
     paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonDisabled: {
-    opacity: 0.4,
-  },
-  pressed: {
-    ...Press.filled,
-  },
-  destructiveButton: {
-    backgroundColor: Colors.error,
-  },
-  cancelButton: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  destructiveText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onError,
-  },
-  cancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
   },
 });

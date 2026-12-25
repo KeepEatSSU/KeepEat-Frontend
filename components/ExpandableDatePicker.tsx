@@ -3,9 +3,9 @@
 // Task 3 (preserved): today/selected hierarchy via dayComponent; quick-select pills unchanged
 
 import { useState, useEffect, useMemo } from "react";
+import { Text } from "@/components/Text";
 import {
   View,
-  Text,
   Pressable,
   Platform,
   StyleSheet,
@@ -24,10 +24,9 @@ import { Pill } from "@/components/Pill";
 import {
   Colors,
   Control,
-  Fonts,
+  FontFamily,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
   Radius,
   Spacing,
@@ -100,15 +99,15 @@ const calendarTheme = {
   textDisabledColor: Colors.outlineVariant,
   arrowColor: Colors.primary,
   monthTextColor: Colors.onSurface,
-  textDayFontFamily: Fonts.body,
-  textMonthFontFamily: Fonts.display,
-  textDayHeaderFontFamily: Fonts.body,
+  textDayFontFamily: FontFamily,
+  textMonthFontFamily: FontFamily,
+  textDayHeaderFontFamily: FontFamily,
   textDayFontWeight: FontWeight.regular,
   textMonthFontWeight: FontWeight.semiBold,
   textDayHeaderFontWeight: FontWeight.semiBold,
-  textDayFontSize: FontSize.bodyMd,
-  textMonthFontSize: FontSize.titleLg,
-  textDayHeaderFontSize: FontSize.labelMd,
+  textDayFontSize: FontSize.subheadline,
+  textMonthFontSize: FontSize.headline,
+  textDayHeaderFontSize: FontSize.caption1,
 };
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -263,7 +262,9 @@ export function ExpandableDatePicker({
     <View style={styles.container}>
       {/* Default mode keeps the label outside (above) the boxed header.
           Compact mode tucks it inside, stacked over the date. */}
-      {label && !isCompact && <Text style={styles.label}>{label}</Text>}
+      {label && !isCompact && (
+        <Text style={[styles.label, onPage && styles.labelOnPage]}>{label}</Text>
+      )}
 
       <Pressable
         onPress={toggle}
@@ -366,33 +367,37 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   label: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.xs,
-  },
-  headerOnPage: {
-    backgroundColor: Colors.surfaceContainerLowest,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
     minHeight: Control.fieldHeight,
   },
+  labelOnPage: {
+    paddingHorizontal: Spacing.lg,
+  },
+  headerOnPage: {
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.xl,
+  },
   headerExpanded: {
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
   },
   headerDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
     opacity: 0.6,
   },
   headerText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
@@ -414,16 +419,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   compactLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    marginBottom: 2,
+    marginBottom: Spacing.xxs,
   },
   compactDate: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
   },
   expandWrap: {
     marginTop: Spacing.sm,
@@ -463,7 +467,7 @@ const dayStyles = StyleSheet.create({
   pill: {
     width: CELL_SIZE - 4,
     height: CELL_SIZE - 4,
-    borderRadius: 999,
+    borderRadius: Radius.full,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
@@ -478,9 +482,8 @@ const dayStyles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   text: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
-    fontFamily: Fonts.body,
     color: Colors.onSurface,
   },
   textToday: {

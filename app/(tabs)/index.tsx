@@ -16,10 +16,10 @@ import {
 } from "@/constants/domain";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   Glass,
-  LetterSpacing,
   Press,
   Radius,
   Spacing,
@@ -43,14 +43,14 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HeaderButton, LargeTitleHeader } from "@/components/ScreenHeader";
+import { Text, TextInput } from "@/components/Text";
 import {
   ActivityIndicator,
   BackHandler,
   Keyboard,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -239,7 +239,8 @@ const gridStyles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    padding: Spacing.md,
+    borderCurve: "continuous",
+    padding: Spacing.base,
     // `stretch` so children fill the card width — lets textAlign:"center"
     // actually center within the full row instead of around the text's
     // intrinsic box. cardTop already overrode this; explicit is cleaner.
@@ -261,38 +262,36 @@ const gridStyles = StyleSheet.create({
   },
   storageChip: {
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
+    paddingVertical: Spacing.xxs,
     borderRadius: Radius.full,
   },
   storageChipText: {
-    fontSize: FontSize.labelSm,
+    fontSize: FontSize.caption2,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   badge: {
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
+    paddingVertical: Spacing.xxs,
     borderRadius: Radius.full,
   },
   badgeText: {
-    fontSize: FontSize.labelSm,
+    fontSize: FontSize.caption2,
     fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   heroName: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
     textAlign: "center",
-    marginBottom: 2,
+    marginBottom: Spacing.xxs,
   },
   nickname: {
-    fontSize: FontSize.labelSm,
+    fontSize: FontSize.caption2,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
-    lineHeight: 14,
   },
   // Reserves a fixed 16pt row so cards without a nickname keep the same
   // height as cards with one. Slightly taller than the 14pt lineHeight so
@@ -312,9 +311,9 @@ const gridStyles = StyleSheet.create({
     position: "absolute",
     bottom: Spacing.md,
     right: Spacing.md,
-    width: 24,
-    height: 24,
-    borderRadius: 999,
+    width: Control.checkbox,
+    height: Control.checkbox,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outline,
     backgroundColor: "transparent",
@@ -765,27 +764,20 @@ export default function FridgeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Header — 로고(좌) / 알림 + 검색 아이콘(우) 한 줄 */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <AppHeaderLogo />
-        </View>
-        <View style={styles.headerRight}>
-          <AppHeaderRight />
-          <Pressable
-            onPress={handleOpenSearch}
-            accessibilityRole="button"
-            accessibilityLabel="검색 열기"
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.headerIconBtn,
-              pressed && Press.plain,
-            ]}
-          >
-            <Ionicons name="search" size={24} color={Colors.onSurface} />
-          </Pressable>
-        </View>
-      </View>
+      {/* Header — 로고(좌) / 검색 + 알림(우) 한 줄 */}
+      <LargeTitleHeader
+        title={<AppHeaderLogo />}
+        right={
+          <>
+            <HeaderButton
+              icon="search-outline"
+              onPress={handleOpenSearch}
+              accessibilityLabel="검색 열기"
+            />
+            <AppHeaderRight />
+          </>
+        }
+      />
 
       {isLoading ? (
         /* ── Loading state ── */
@@ -1024,30 +1016,6 @@ const styles = StyleSheet.create({
   },
 
   // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.base,
-    paddingBottom: Spacing.sm,
-  },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-  },
-  headerIconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 
   // Content area (below header, when loaded)
   contentArea: {
@@ -1066,7 +1034,7 @@ const styles = StyleSheet.create({
   searchCloseBtn: {
     marginLeft: Spacing.xs,
     paddingHorizontal: Spacing.xs,
-    minHeight: 44,
+    minHeight: Control.minTouch,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1081,17 +1049,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 56,
+    minHeight: TabBar.height,
     borderRadius: Radius.full,
     paddingLeft: Spacing.lg,
     paddingRight: Spacing.sm,
     paddingVertical: Spacing.sm,
-    ...Glass.capsule,
+    ...Glass.shadow,
     // 아래 카드의 글자가 비치지 않도록 불투명으로 둔다.
     backgroundColor: Colors.surfaceContainerLowest,
   },
   actionCount: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
@@ -1102,7 +1070,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
     backgroundColor: Colors.primary,
-    minHeight: 40,
+    minHeight: Control.minTouch,
   },
   actionBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
@@ -1112,13 +1080,13 @@ const styles = StyleSheet.create({
   actionBtnSpinner: {
     width: 16,
     height: 16,
-    marginRight: 6,
+    marginRight: Spacing.xs,
     alignItems: "center",
     justifyContent: "center",
     transform: [{ scale: 0.8 }],
   },
   actionBtnText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
@@ -1134,12 +1102,12 @@ const styles = StyleSheet.create({
     gap: Spacing.base,
   },
   emptyText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   emptySubText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
@@ -1152,7 +1120,7 @@ const styles = StyleSheet.create({
     marginTop: -Spacing.xs,
   },
   emptyResetText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -1165,7 +1133,7 @@ const styles = StyleSheet.create({
     gap: Spacing.base,
   },
   loadingText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },

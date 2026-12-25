@@ -11,13 +11,13 @@
  * 낙관적 업데이트가 동일 로직이라 분리할 이유가 없다.
  */
 
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Text } from "@/components/Text";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
   Radius,
   Spacing,
@@ -211,17 +211,18 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    padding: Spacing.base,
-    gap: Spacing.md,
+    borderCurve: "continuous",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.base,
+    gap: Spacing.sm,
   },
   cardPressed: {
     ...Press.filled,
   },
   cardTitle: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
   },
   metaRow: {
     flexDirection: "row",
@@ -231,10 +232,10 @@ const styles = StyleSheet.create({
   metaItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: Spacing.xs,
   },
   metaText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -250,13 +251,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   methodPill: {
-    paddingHorizontal: 10,
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerLow,
   },
   methodPillText: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -268,11 +269,11 @@ const styles = StyleSheet.create({
   reactionBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingVertical: 4,
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
   },
   reactionCount: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     minWidth: 14,

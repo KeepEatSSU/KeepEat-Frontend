@@ -1,12 +1,9 @@
 import { useToast } from "@/components/Toast";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
-  Radius,
   Spacing,
 } from "@/constants/theme";
 import {
@@ -21,13 +18,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  HeaderButton,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { formStyles } from "@/components/formStyles";
+import { Text, TextInput } from "@/components/Text";
+import {
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -212,17 +212,11 @@ export default function SignupScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <Pressable
+            <HeaderButton
+              icon="chevron-back"
               onPress={() => router.back()}
-              accessibilityRole="button"
               accessibilityLabel="뒤로 가기"
-              style={({ pressed }) => [
-                styles.backBtn,
-                pressed && Press.plain,
-              ]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-            </Pressable>
+            />
           </View>
 
           {/* Hero */}
@@ -299,31 +293,14 @@ export default function SignupScreen() {
             {/* Send code button — visible until first send, then replaced
                 by the code input + resend link below. */}
             {!codeSent && (
-              <Pressable
-                onPress={handleSendCode}
-                disabled={!canSendCode}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  !canSendCode && styles.primaryBtnDisabled,
-                  canSendCode &&
-                    pressed && Press.filled,
-                ]}
-              >
-                {sending ? (
-                  <ActivityIndicator color={Colors.onPrimary} />
-                ) : (
-                  <Text
-                    style={[
-                      styles.primaryBtnText,
-                      !canSendCode && styles.primaryBtnTextDisabled,
-                    ]}
-                  >
-                    {sendCooldownActive
+              <Button
+                label={sendCooldownActive
                       ? `인증번호 전송 (${sendCooldown}초 후 가능)`
                       : "인증번호 전송"}
-                  </Text>
-                )}
-              </Pressable>
+                onPress={handleSendCode}
+                disabled={!canSendCode}
+                loading={sending}
+              />
             )}
 
             {codeSent && (
@@ -417,106 +394,12 @@ export default function SignupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: 40,
-  },
-
-  // Header
-  headerRow: {
-    height: 56,
-    justifyContent: "center",
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  // Hero
-  hero: {
-    marginBottom: Spacing.xl,
-    marginTop: Spacing.xs,
-  },
-  heroTitle: {
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.xs,
-  },
-  heroSubtitle: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-
-  // Form
-  formCard: {
-    gap: Spacing.lg,
-  },
-  inputWrap: {
-    gap: Spacing.sm,
-  },
-  inputLabel: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    minHeight: Control.fieldHeight,
-  },
+const ownStyles = StyleSheet.create({
   inputRowError: {
     backgroundColor: Colors.errorTint,
   },
-  input: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
-  fieldError: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.regular,
-    color: Colors.error,
-    marginTop: -2,
-  },
 
   // Primary button
-  primaryBtn: {
-    minHeight: Control.buttonHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  primaryBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  primaryBtnTextDisabled: {
-    color: Colors.outline,
-  },
 
   // Resend link
   resendBtn: {
@@ -525,7 +408,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   resendText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -539,13 +422,15 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xxl,
   },
   footerText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   footerLink: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
 });
+
+const styles = { ...formStyles, ...ownStyles };

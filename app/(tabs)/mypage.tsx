@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState } from "react";
+import { LargeTitleHeader } from "@/components/ScreenHeader";
+import { Toggle } from "@/components/Toggle";
+import { Text } from "@/components/Text";
 import {
   ActivityIndicator,
   Linking,
   View,
-  Text,
   Pressable,
   StyleSheet,
-  Switch,
 } from "react-native";
 import Animated from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -47,7 +48,6 @@ import {
   Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
   Radius,
   Separator,
@@ -351,6 +351,7 @@ export default function MyPageScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={styles.container}>
+      <LargeTitleHeader title="마이페이지" />
       <Animated.ScrollView
         {...scrollProps}
         contentContainerStyle={[
@@ -359,8 +360,6 @@ export default function MyPageScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.headerTitle}>마이페이지</Text>
-
         {/* 프로필 카드 */}
         <View style={[styles.card, styles.profileCard]}>
           <View style={styles.avatarCircle}>
@@ -438,7 +437,7 @@ export default function MyPageScreen() {
               OS 권한과 별개로, 서버가 이 계정으로 푸시를 보낼지 여부. */}
           <View style={styles.menuRow}>
             <Text style={styles.menuLabel}>푸시 알림 수신</Text>
-            <Switch
+            <Toggle
               value={notifDisplayValue}
               onValueChange={handleNotificationSettingToggle}
               disabled={notifSubmitting}
@@ -446,11 +445,6 @@ export default function MyPageScreen() {
               accessibilityLabel={
                 notifDisplayValue ? "푸시 알림 수신 켜짐" : "푸시 알림 수신 꺼짐"
               }
-              trackColor={{
-                true: Colors.primary,
-                false: Colors.surfaceContainerHighest,
-              }}
-              thumbColor={Colors.surfaceContainerLowest}
             />
           </View>
 
@@ -553,7 +547,7 @@ export default function MyPageScreen() {
             )}
           </Pressable>
 
-          <View style={[styles.divider, styles.dividerFull]} />
+          <View style={styles.divider} />
 
           <Pressable
             onPress={() => setLogoutAllConfirmVisible(true)}
@@ -640,30 +634,24 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-  },
-  headerTitle: {
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    marginBottom: Spacing.base,
-    letterSpacing: LetterSpacing.tight,
   },
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
     overflow: "hidden",
-    marginBottom: Spacing.lg,
+    borderCurve: "continuous",
+    marginBottom: Spacing.section,
   },
   profileCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.base,
-    padding: Spacing.base,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.base,
   },
   profileText: {
     flex: 1,
-    gap: 2,
+    gap: Spacing.xxs,
   },
   avatarCircle: {
     width: 60,
@@ -674,12 +662,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   userName: {
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   accountInfo: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -687,19 +675,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    marginTop: 2,
+    marginTop: Spacing.xxs,
   },
   providerText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   divider: {
     ...Separator,
-    marginLeft: Spacing.base,
-  },
-  dividerFull: {
-    marginLeft: 0,
+    marginHorizontal: Spacing.lg,
   },
   // 알림 행 우측 — 상태 텍스트(켜짐/꺼짐) + chevron 묶음.
   menuRight: {
@@ -708,7 +693,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   menuValue: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -717,11 +702,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     minHeight: Control.rowHeight,
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
   },
   menuLabel: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
@@ -729,7 +714,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     marginLeft: Spacing.md,
     textAlign: "right",
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.subheadline,
     color: Colors.outline,
   },
   logoutBtn: {
@@ -739,12 +724,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   logoutText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   logoutAllText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },
@@ -756,9 +741,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   deleteText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textDecorationLine: "underline",
   },
 });

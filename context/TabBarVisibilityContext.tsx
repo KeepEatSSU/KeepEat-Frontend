@@ -24,7 +24,11 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { AccessibilityInfo, type LayoutChangeEvent } from "react-native";
+import {
+  AccessibilityInfo,
+  Platform,
+  type LayoutChangeEvent,
+} from "react-native";
 import {
   Easing,
   useAnimatedScrollHandler,
@@ -95,9 +99,20 @@ export function useTabBarProgress(): SharedValue<number> {
   return useTabBarVisibility().progress;
 }
 
+/**
+ * 화면 아래 끝에서 캡슐까지의 거리. iOS 는 UITabBar 와 같이 홈 인디케이터 영역에
+ * 걸치고, Android 는 시스템 내비게이션 버튼과 겹치지 않게 inset 위에 둔다.
+ */
+export function useTabBarBottom(): number {
+  const { bottom } = useSafeAreaInsets();
+  if (Platform.OS === "ios") {
+    return bottom > 0 ? TabBar.bottomIOS : TabBar.bottomIOSNoInset;
+  }
+  return Math.max(bottom, TabBar.minBottomInset) + TabBar.bottomGap;
+}
+
 export function useTabBarClearance(): number {
-  const insets = useSafeAreaInsets();
-  return Math.max(insets.bottom, TabBar.minBottomInset) + TabBar.occupiedHeight;
+  return useTabBarBottom() + TabBar.height + TabBar.contentGap;
 }
 
 export function useTabBarScroll() {

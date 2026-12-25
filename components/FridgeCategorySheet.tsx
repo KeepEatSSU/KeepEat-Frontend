@@ -12,10 +12,12 @@
  */
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
+import { Text } from "@/components/Text";
 import {
   Modal,
   View,
-  Text,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,11 +32,9 @@ import { CATEGORIES } from "@/constants/ingredients-master";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
   Press,
-  Radius,
   SheetStyle,
   Spacing,
 } from "@/constants/theme";
@@ -155,78 +155,22 @@ export function FridgeCategorySheet({
             </ScrollView>
 
             <View style={styles.applyRow}>
-              <Pressable
+              <Button
+                label="취소"
                 onPress={close}
-                style={({ pressed }) => [
-                  styles.cancelBtn,
-                  pressed && Press.filled,
-                ]}
-              >
-                <Text style={styles.cancelText}>취소</Text>
-              </Pressable>
-              <Pressable
+                variant="gray"
+                style={styles.cancelBtn}
+              />
+              <Button
+                label="적용하기"
                 onPress={apply}
-                style={({ pressed }) => [
-                  styles.applyBtn,
-                  pressed && Press.filled,
-                ]}
-              >
-                <Text style={styles.applyText}>적용하기</Text>
-              </Pressable>
+                style={styles.applyBtn}
+              />
             </View>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
     </Modal>
-  );
-}
-
-function Chip({
-  label,
-  count,
-  active,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  count?: number;
-  active: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      accessibilityState={{ selected: active, disabled }}
-      style={({ pressed }) => [
-        styles.chip,
-        active && styles.chipActive,
-        disabled && styles.chipDisabled,
-        pressed && !disabled && Press.filled,
-      ]}
-    >
-      <Text
-        style={[
-          styles.chipText,
-          active && styles.chipTextActive,
-          disabled && styles.chipTextDisabled,
-        ]}
-      >
-        {label}
-      </Text>
-      {count !== undefined && (
-        <Text
-          style={[
-            styles.chipCount,
-            active && styles.chipCountActive,
-            disabled && styles.chipCountDisabled,
-          ]}
-        >
-          {count}
-        </Text>
-      )}
-    </Pressable>
   );
 }
 
@@ -266,12 +210,12 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.base,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   resetText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.primary,
   },
@@ -279,7 +223,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.sm,
@@ -289,48 +233,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
   },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
-    minHeight: 36,
-  },
-  chipActive: {
-    backgroundColor: Colors.primary,
-  },
-  // 0건 카테고리 — 시각적으로 분명히 죽이되 라벨/카운트는 보이게 (왜 못
-  // 누르는지 사용자가 즉시 이해 가능).
-  chipDisabled: {
-    backgroundColor: Colors.surfaceContainer,
-    opacity: 0.5,
-  },
-  chipText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-  },
-  chipTextActive: {
-    color: Colors.onPrimary,
-    fontWeight: FontWeight.semiBold,
-  },
-  chipTextDisabled: {
-    color: Colors.outline,
-  },
-  chipCount: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
-  },
-  chipCountActive: {
-    color: "rgba(255, 255, 255, 0.85)",
-  },
-  chipCountDisabled: {
-    color: Colors.outline,
-  },
   applyRow: {
     flexDirection: "row",
     gap: Spacing.sm,
@@ -339,28 +241,8 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: Control.buttonHeight,
-  },
-  cancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
   },
   applyBtn: {
     flex: 2,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: Control.buttonHeight,
-  },
-  applyText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
   },
 });

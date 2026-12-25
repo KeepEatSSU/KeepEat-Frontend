@@ -1,14 +1,13 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import { View, Pressable, StyleSheet } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
-  Radius,
   Spacing,
 } from "@/constants/theme";
 
@@ -94,15 +93,10 @@ export function ErrorScreen({
             <Text style={styles.retryText}>다시 시도하기</Text>
           </Pressable>
         )}
-        <Pressable
+        <Button
+          label={buttonLabel}
           onPress={handleHome}
-          style={({ pressed }) => [
-            styles.ctaButton,
-            pressed && Press.filled,
-          ]}
-        >
-          <Text style={styles.ctaText}>{buttonLabel}</Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
@@ -122,28 +116,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   code: {
-    fontSize: 72,
-    lineHeight: 80,
+    fontSize: FontSize.display,
     fontWeight: FontWeight.bold,
     color: Colors.outlineVariant,
-    letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.md,
     textAlign: "center",
   },
   message: {
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
-    letterSpacing: LetterSpacing.tight,
   },
   subMessage: {
     marginTop: Spacing.sm,
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 20,
   },
   bottomArea: {
     paddingHorizontal: Spacing.lg,
@@ -156,20 +146,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
-  },
-  ctaButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: Control.buttonHeight,
-  },
-  ctaText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
   },
 });

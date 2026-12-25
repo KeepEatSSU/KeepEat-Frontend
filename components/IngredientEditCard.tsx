@@ -1,11 +1,7 @@
 import { useMemo, useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-} from "react-native";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { Text, TextInput } from "@/components/Text";
+import { View, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ExpandableDatePicker } from "@/components/ExpandableDatePicker";
 import { CapacityInput } from "@/components/CapacityInput";
@@ -380,9 +376,8 @@ export function IngredientEditCard({
             필수
           </Text>
         </View>
-        <View style={styles.storageRow}>
-          {STORAGE_OPTIONS.map(({ key, label }) => {
-            const isActive = item.storage === key;
+        <SegmentedControl
+          options={STORAGE_OPTIONS.map(({ key, label }) => {
             const supported = storageHasOption(key);
             let accessibilityHint: string | undefined;
             if (!supported) {
@@ -391,39 +386,18 @@ export function IngredientEditCard({
             } else if (storageNeedsAction) {
               accessibilityHint = "꼭 선택해야 해요";
             }
-            return (
-              <Pressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={`${label} 보관 방법`}
-                accessibilityHint={accessibilityHint}
-                accessibilityState={{
-                  selected: isActive,
-                  disabled: !supported,
-                }}
-                onPress={() => supported && handleStorageChange(key)}
-                disabled={!supported}
-                style={[
-                  styles.storageChip,
-                  storageNeedsAction && styles.storageChipNeedsAction,
-                  isActive && styles.storageChipActive,
-                  !supported && styles.storageChipDisabled,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.storageChipText,
-                    storageNeedsAction && styles.storageChipTextNeedsAction,
-                    isActive && styles.storageChipTextActive,
-                    !supported && styles.storageChipTextDisabled,
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
+            return {
+              value: key,
+              label,
+              disabled: !supported,
+              accessibilityLabel: `${label} 보관 방법`,
+              accessibilityHint,
+            };
           })}
-        </View>
+          value={item.storage}
+          onChange={handleStorageChange}
+          error={storageNeedsAction}
+        />
       </View>
 
       {storageNeedsAction && (
@@ -495,7 +469,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    padding: Spacing.base,
+    borderCurve: "continuous",
+    padding: Spacing.lg,
     gap: Spacing.base,
   },
   cardError: {
@@ -518,9 +493,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   customCheckbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
+    width: Control.rowIcon,
+    height: Control.rowIcon,
+    borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerHigh,
     alignItems: "center",
     justifyContent: "center",
@@ -529,7 +504,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   customToggleText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -537,7 +512,7 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   infoButton: {
-    padding: 2,
+    padding: Spacing.xxs,
   },
   iconSlot: {
     alignItems: "center",
@@ -556,18 +531,18 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
   },
   cardName: {
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
     flexShrink: 1,
   },
   cardNameChevron: {
-    marginLeft: 4,
+    marginLeft: Spacing.xs,
   },
   cardNameChevronSpacer: {
     width: 16,
-    marginRight: 4,
+    marginRight: Spacing.xs,
   },
   cardNameBtnNeedsAction: {
     backgroundColor: Colors.errorTint,
@@ -579,27 +554,27 @@ const styles = StyleSheet.create({
   },
   // 대비: error 를 흐리게(0.6) 깔면 흰 카드 위 3.1:1 로 AA 미달 — 불투명하게.
   deleteText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },
   nicknameInput: {
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     minHeight: Control.fieldHeight,
   },
   customNameInput: {
     width: "100%",
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
@@ -616,7 +591,7 @@ const styles = StyleSheet.create({
     marginTop: -Spacing.sm,
   },
   errorText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },
@@ -629,7 +604,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   storageLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -638,55 +613,13 @@ const styles = StyleSheet.create({
   },
   // '필수' 라벨 — onSurfaceVariant 를 0.55 로 흐리면 2.8:1 로 AA 미달.
   storageRequiredText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   storageRequiredTextError: {
     color: Colors.error,
     opacity: 1,
-  },
-  storageRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-  },
-  storageChip: {
-    flex: 1,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.lg,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceContainer,
-    minHeight: 44,
-  },
-  storageChipNeedsAction: {
-    backgroundColor: Colors.errorTint,
-  },
-  storageChipActive: {
-    backgroundColor: Colors.primary,
-  },
-  storageChipDisabled: {
-    backgroundColor: Colors.surfaceContainerLow,
-    opacity: 0.5,
-  },
-  // 미선택(선택 가능) 칩 글자. 예전 opacity 0.5 는 surfaceContainerHigh 위에서
-  // 2.4:1 로 AA 미달이었고 미지원 칩(storageChipDisabled)과 같은 '흐린 회색'
-  // 으로 보였다 — 불투명(7.6:1)으로 두고, 선택 칩은 primary 채움으로 구분한다.
-  storageChipText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
-  },
-  storageChipTextNeedsAction: {
-    color: Colors.error,
-    opacity: 0.85,
-  },
-  storageChipTextActive: {
-    color: Colors.onPrimary,
-    opacity: 1,
-  },
-  storageChipTextDisabled: {
-    color: Colors.outline,
   },
   expiryGroup: {
     backgroundColor: Colors.surface,
@@ -695,7 +628,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   expiryGroupLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },

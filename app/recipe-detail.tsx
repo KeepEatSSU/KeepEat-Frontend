@@ -1,7 +1,13 @@
 import { Fragment, useState, useRef, useCallback, useEffect } from "react";
 import {
+  HeaderButton,
+  HeaderSpacer,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import {
   View,
-  Text,
   ScrollView,
   Pressable,
   Linking,
@@ -21,7 +27,6 @@ import {
   FontSize,
   FontWeight,
   Glass,
-  LetterSpacing,
   Press,
   Radius,
   Separator,
@@ -228,7 +233,11 @@ function MissingRow({
   return (
     <View style={styles.ingredientRow}>
       <View style={styles.ingredientLeft}>
-        <View style={styles.missingDot} />
+        <Ionicons
+          name="ellipse-outline"
+          size={Control.rowIcon}
+          color={Colors.outlineVariant}
+        />
         <Text style={[styles.ingredientName, styles.missingName]}>
           {item.name}
         </Text>
@@ -723,42 +732,26 @@ export default function RecipeDetailScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="chevron-back"
           onPress={handleBack}
-          accessibilityRole="button"
           accessibilityLabel="뒤로 가기"
-          style={({ pressed }) => [
-            styles.headerBtn,
-            pressed && Press.plain,
-          ]}
-        >
-          <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-        </Pressable>
+        />
         {/* Right slot — when this recipe is already in 내 레시피, surface
             a trash affordance so the user can remove it without going to
             the recipe tab. Otherwise an empty same-size spacer keeps the
             back button visually centered against the screen. */}
         {recipe.isRegisteredMyRecipe ? (
-          <Pressable
+          <HeaderButton
+            icon="trash-outline"
             onPress={() => setUnregisterModalVisible(true)}
-            accessibilityRole="button"
             accessibilityLabel="내 레시피에서 제거"
-            style={({ pressed }) => [
-              styles.headerBtn,
-              pressed && Press.plain,
-            ]}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={22}
-              color={Colors.onSurfaceVariant}
-            />
-          </Pressable>
+          />
         ) : (
-          <View style={styles.headerBtn} />
+          <HeaderSpacer />
         )}
-      </View>
+      </NavigationHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -969,25 +962,16 @@ export default function RecipeDetailScreen() {
         }
       >
         {!recipe.isRegisteredMyRecipe ? (
-          <Pressable
+          <Button
+            label="내 레시피에 추가"
             onPress={handleAddToMyRecipes}
             disabled={isAddingToMyRecipes}
-            style={({ pressed }) => [
-              styles.ctaButton,
-              isAddingToMyRecipes && styles.ctaButtonDisabled,
-              pressed &&
-                !isAddingToMyRecipes && Press.filled,
-            ]}
-          >
-            {isAddingToMyRecipes ? (
-              <ActivityIndicator color={Colors.onPrimary} />
-            ) : (
-              <Text style={styles.ctaText}>내 레시피에 추가</Text>
-            )}
-          </Pressable>
+            loading={isAddingToMyRecipes}
+          />
         ) : (
           <>
-            <Pressable
+            <Button
+              label="요리 시작하기"
               onPress={() =>
                 router.push({
                   pathname: "/cooking-ready",
@@ -999,13 +983,7 @@ export default function RecipeDetailScreen() {
                   },
                 } as never)
               }
-              style={({ pressed }) => [
-                styles.ctaButton,
-                pressed && Press.filled,
-              ]}
-            >
-              <Text style={styles.ctaText}>요리 시작하기</Text>
-            </Pressable>
+            />
           </>
         )}
       </BottomGlassActions>
@@ -1167,21 +1145,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.base,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
   // Scroll — paddingBottom 은 inset 에 따라 JSX 에서 준다
   // (SCROLL_BOTTOM_PADDING_BASE).
   scrollContent: {
@@ -1190,14 +1153,13 @@ const styles = StyleSheet.create({
 
   // Hero
   hero: {
-    marginBottom: Spacing.lg,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.base,
   },
   heroTitle: {
-    fontSize: FontSize.headlineMd,
+    fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    lineHeight: 36,
   },
 
   // Meta chips
@@ -1210,24 +1172,24 @@ const styles = StyleSheet.create({
   metaChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: Spacing.xs,
     backgroundColor: Colors.surfaceContainerLowest,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
   },
   metaChipHighlight: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   metaChipLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   metaChipText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -1245,12 +1207,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
-    minHeight: 48,
-    borderRadius: Radius.xl,
+    minHeight: Control.buttonHeight,
+    borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainerLowest,
   },
   reactionCount: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -1271,13 +1233,13 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.xl,
+    paddingVertical: Spacing.xs,
+    marginBottom: Spacing.section,
   },
   stepperBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: Control.minTouch,
+    height: Control.minTouch,
+    borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainer,
     alignItems: "center",
     justifyContent: "center",
@@ -1287,7 +1249,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   stepperValue: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     minWidth: 60,
@@ -1299,18 +1261,17 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   sectionTitle: {
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.md,
   },
   sectionLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.sm,
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
   },
 
   // Ingredient rows
@@ -1320,17 +1281,19 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: Spacing.sm,
     minHeight: Control.rowHeight,
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
   },
   ingredientGroup: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
+    borderCurve: "continuous",
     overflow: "hidden",
   },
   // 아이콘 폭(22)과 간격만큼 들여 재료 이름 시작 위치에 맞춘다.
   ingredientSeparator: {
     ...Separator,
-    marginLeft: Spacing.base + 22 + Spacing.md,
+    marginLeft: Spacing.lg + Control.rowIcon + Spacing.md,
+    marginRight: Spacing.lg,
   },
   ingredientLeft: {
     flexDirection: "row",
@@ -1339,7 +1302,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   ingredientName: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     flexShrink: 1,
@@ -1348,23 +1311,15 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
   },
   ingredientAmount: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   ingredientAmountMissing: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginRight: Spacing.sm,
-  },
-  missingDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: Colors.errorContainer,
-    alignItems: "center",
-    justifyContent: "center",
   },
   actionBtns: {
     flexDirection: "row",
@@ -1373,16 +1328,16 @@ const styles = StyleSheet.create({
   },
   actionChip: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.full,
-    minHeight: 32,
+    minHeight: Control.chipHeight,
     justifyContent: "center",
   },
   buyChip: {
     backgroundColor: Colors.surfaceContainerHigh,
   },
   buyChipText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
@@ -1390,7 +1345,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.secondaryContainer,
   },
   addChipText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSecondaryContainer,
   },
@@ -1398,7 +1353,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
   },
   addedChipText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
   },
@@ -1413,15 +1368,15 @@ const styles = StyleSheet.create({
     width: 32,
   },
   stepCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: Control.iconCircleSmall,
+    height: Control.iconCircleSmall,
+    borderRadius: Radius.full,
     backgroundColor: Colors.secondaryContainer,
     alignItems: "center",
     justifyContent: "center",
   },
   stepNumber: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -1436,15 +1391,14 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
   stepText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
-    lineHeight: 24,
   },
   timerBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: Spacing.xs,
     marginTop: Spacing.sm,
     backgroundColor: Colors.surfaceContainerLowest,
     paddingHorizontal: Spacing.md,
@@ -1453,7 +1407,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   timerText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -1464,33 +1418,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "center",
     gap: Spacing.xs,
-    minHeight: 44,
+    minHeight: Control.minTouch,
     paddingHorizontal: Spacing.md,
   },
   reportLinkText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textDecorationLine: "underline",
   },
 
   // Bottom CTA
-  ctaButton: {
-    width: "100%",
-    height: Glass.bottomBarActionHeight,
-    backgroundColor: Colors.primary,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ctaButtonDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  ctaText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
   shortcutBtn: {
     minHeight: Glass.bottomBarSecondaryActionMinHeight,
     alignItems: "center",
@@ -1498,10 +1435,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   shortcutText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textDecorationLine: "underline",
   },
 
   // Add-to-fridge modal
@@ -1545,8 +1481,7 @@ const styles = StyleSheet.create({
   },
   modalInlineNoticeText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -1561,8 +1496,7 @@ const styles = StyleSheet.create({
   },
   modalInlineValidationText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
@@ -1581,7 +1515,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   modalCancelText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
@@ -1597,7 +1531,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerHighest,
   },
   modalConfirmText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },

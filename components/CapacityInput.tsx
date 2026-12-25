@@ -4,12 +4,11 @@
 // acceleration); step size is driven by unit via CAPACITY_STEP.
 
 import { useEffect, useRef, useState } from "react";
+import { Text, TextInput } from "@/components/Text";
 import {
   Keyboard,
   Platform,
   View,
-  Text,
-  TextInput,
   Pressable,
   StyleSheet,
 } from "react-native";
@@ -153,7 +152,7 @@ export function CapacityInput({
 
   return (
     <View style={styles.container}>
-      {label && <Text style={styles.label}>{label}</Text>}
+      {label && <Text style={[styles.label, onPage && styles.labelOnPage]}>{label}</Text>}
       <View
         style={[
           styles.field,
@@ -295,22 +294,27 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   label: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.xs,
-  },
-  fieldOnPage: {
-    backgroundColor: Colors.surfaceContainerLowest,
   },
   field: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.sm,
     minHeight: Control.fieldHeight,
+  },
+  labelOnPage: {
+    paddingHorizontal: Spacing.lg,
+  },
+  // 카드 밖(화면 배경 위)에 놓일 때는 묶음 목록의 한 행과 같은 모양.
+  fieldOnPage: {
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.xl,
   },
   fieldError: {
     backgroundColor: Colors.errorTint,
@@ -320,8 +324,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: Control.minTouch,
+    minHeight: Control.minTouch,
     paddingHorizontal: Spacing.xs,
     borderRadius: Radius.lg,
   },
@@ -334,7 +338,7 @@ const styles = StyleSheet.create({
   },
   // Icon is primary; step number is secondary (smaller, muted)
   stepText: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     marginHorizontal: Spacing.xs,
@@ -347,7 +351,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   valueText: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     // Value is information, not an interaction target — use neutral dark text
     // (matches 구매일자/소비기한 value color). Primary green stays on label + unit chip.
@@ -358,7 +362,7 @@ const styles = StyleSheet.create({
     margin: 0,
   },
   valuePlaceholder: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
   },
@@ -366,10 +370,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: Spacing.xs,
-    paddingVertical: 2,
+    paddingVertical: Spacing.xxs,
   },
   unitText: {
-    fontSize: FontSize.titleSm,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -381,7 +385,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   hintText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },

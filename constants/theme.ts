@@ -1,9 +1,11 @@
 /**
- * KeepEat 디자인 토큰. iOS HIG 의 색·글자·반경 체계를 기준으로 하고 브랜드 녹색을
- * 강조색으로 쓴다. 라이트 모드 전용. 사용 규칙: docs/frontend/design-system.md
+ * KeepEat 디자인 토큰. 값은 Apple HIG 와 UIKit 26 측정값을 따르고 브랜드 녹색을
+ * 강조색으로 쓴다. 라이트 모드 전용.
+ * 토큰별 출처와 iOS 이름은 docs/frontend/design-system.md 의 수치 표에 있다. 값을
+ * 바꾸면 표도 같이 바꾼다.
  */
 
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 
 // ─── Colors ───────────────────────────────────────────────────────────────────
 
@@ -14,11 +16,10 @@ export const Colors = {
 
   // 채움(fill). 흰 카드와 회색 화면 배경 어느 쪽에 올려도 구분되도록 반투명이다.
   // 뒤가 비치면 안 되는 자리(사진·지도 위 버튼 등)에는 쓰지 않는다.
-  surfaceContainerLow: "rgba(118, 118, 128, 0.10)",
+  surfaceContainerLow: "rgba(116, 116, 128, 0.08)",
   surfaceContainer: "rgba(118, 118, 128, 0.12)",
-  surfaceContainerHigh: "rgba(118, 118, 128, 0.16)",
-  surfaceContainerHighest: "rgba(118, 118, 128, 0.24)",
-  fieldBackground: "rgba(118, 118, 128, 0.12)",
+  surfaceContainerHigh: "rgba(120, 120, 128, 0.16)",
+  surfaceContainerHighest: "rgba(120, 120, 128, 0.20)",
 
   // Primary
   primary: "#006D37",
@@ -45,52 +46,82 @@ export const Colors = {
   errorTint: "rgba(201, 0, 15, 0.07)",
 
   // Text
-  onSurface: "#1C1C1E",
+  onSurface: "#000000",
   onSurfaceVariant: "#3C3C43",
   // 보조 텍스트·placeholder·비활성 아이콘. 흰색 5.99:1, surface 5.37:1, 회색 채움
   // 위 4.68:1 로 AA(4.5:1)를 만족한다. iOS secondaryLabel(#8A8A8E)은 미달이다.
   outline: "#636366",
 
-  // 구분선·빈 상태 아이콘
+  // 빈 상태 아이콘·비활성 표시
   outlineVariant: "#C6C6C8",
+  separator: "rgba(60, 60, 67, 0.29)",
+
+  /** 알림 배지. */
+  badge: "#FF383C",
 
   /** 모달·시트 뒤 어두운 층. */
   scrim: "rgba(0, 0, 0, 0.32)",
+
+  // 사진 위에 얹는 요소(크롭 화면)
+  photoDim: "rgba(0, 0, 0, 0.50)",
+  onPhoto: "#FFFFFF",
+  onPhotoVariant: "rgba(255, 255, 255, 0.70)",
+  photoLine: "rgba(255, 255, 255, 0.45)",
+  photoFill: "rgba(255, 255, 255, 0.20)",
 } as const;
 
 // ─── Typography ───────────────────────────────────────────────────────────────
 
-export const Fonts = {
-  display: "PlusJakartaSans",
-  body: "Manrope",
-} as const;
+/** iOS 는 시스템 글꼴(undefined), Android 는 app.json 의 expo-font 로 넣은 Pretendard. */
+export const FontFamily = Platform.select({ android: "Pretendard" });
 
-// iOS Dynamic Type 기본 크기(Large) 기준.
+// HIG Typography, Dynamic Type 기본 크기(Large). 이름은 iOS 텍스트 스타일과 같다.
 export const FontSize = {
   largeTitle: 34,
-  headlineMd: 28, // Title 1
-  headlineSm: 20, // Title 3
-  titleLg: 17, // Headline(semiBold)
-  titleSm: 15,
-  bodyLg: 17, // Body
-  bodyMd: 15, // Subheadline
-  bodySm: 13, // Footnote
-  labelMd: 12, // Caption 1
-  labelSm: 11, // Caption 2
-  labelXs: 10,
+  title1: 28,
+  title2: 22,
+  title3: 20,
+  headline: 17, // semiBold 로 쓴다
+  body: 17,
+  callout: 16,
+  subheadline: 15,
+  footnote: 13,
+  caption1: 12,
+  caption2: 11, // HIG 최소 크기
+  tabLabel: 10, // 탭 바 라벨 전용
+  /** 타이머·오류 코드 같은 큰 숫자. 텍스트 스타일 표에 없는 앱 전용 값. */
+  display: 56,
 } as const;
+
+/**
+ * 글자 크기별 행간(HIG)과 자간(SF Pro tracking). `components/Text.tsx` 가 적용한다.
+ * 28·34pt 의 SF 자간은 +0.38·+0.40 이지만 한글은 글자 폭이 고정폭에 가까워 더 벌어져
+ * 보이므로 0 으로 둔다.
+ */
+export const TypeScale: Record<
+  number,
+  { lineHeight: number; letterSpacing: number }
+> = {
+  56: { lineHeight: 64, letterSpacing: 0 },
+  34: { lineHeight: 41, letterSpacing: 0 },
+  28: { lineHeight: 34, letterSpacing: 0 },
+  22: { lineHeight: 28, letterSpacing: -0.26 },
+  20: { lineHeight: 25, letterSpacing: -0.45 },
+  17: { lineHeight: 22, letterSpacing: -0.43 },
+  16: { lineHeight: 21, letterSpacing: -0.31 },
+  15: { lineHeight: 20, letterSpacing: -0.23 },
+  13: { lineHeight: 18, letterSpacing: -0.08 },
+  12: { lineHeight: 16, letterSpacing: 0 },
+  11: { lineHeight: 13, letterSpacing: 0.06 },
+  10: { lineHeight: 13, letterSpacing: 0 },
+};
 
 // 본문 regular, 강조·버튼·행 제목 semiBold, 큰 제목 bold.
 export const FontWeight = {
   bold: "700" as const,
   semiBold: "600" as const,
-  medium: "500" as const,
   regular: "400" as const,
 };
-
-export const LetterSpacing = {
-  tight: -0.32,
-} as const;
 
 // ─── Border Radius ────────────────────────────────────────────────────────────
 
@@ -98,22 +129,25 @@ export const Radius = {
   xs: 4,
   sm: 8,
   md: 10,
-  lg: 14, // 입력 필드, 작은 카드
-  xl: 20, // 카드, 그룹 목록
-  xxl: 28, // 시트, 모달
-  full: 9999, // 버튼, 칩
+  lg: 16, // 카드 안쪽 요소(카드 반경 26 - 안쪽 여백 10)
+  xl: 26, // 묶음 목록, 카드, 입력 필드
+  alert: 34, // 가운데 뜨는 알림창
+  xxl: 38, // 시트
+  full: 9999, // 버튼, 칩, 검색 필드, 탭 바
 } as const;
 
 // ─── Spacing ──────────────────────────────────────────────────────────────────
 
 export const Spacing = {
+  xxs: 2, // 두 줄 라벨 사이, 배지 위아래
   xs: 4,
   sm: 8,
   md: 12,
   base: 16,
-  lg: 20, // 화면 좌우 여백
+  lg: 20, // 화면 좌우 여백, 목록 행 안쪽 여백
   xl: 24,
   xxl: 32,
+  section: 35, // 묶음 목록 사이
 } as const;
 
 // ─── Elevation ────────────────────────────────────────────────────────────────
@@ -131,7 +165,7 @@ export const Shadows = {
 /** 목록 행 사이 구분선. */
 export const Separator = {
   height: StyleSheet.hairlineWidth,
-  backgroundColor: Colors.outlineVariant,
+  backgroundColor: Colors.separator,
 } as const;
 
 // ─── Press feedback ───────────────────────────────────────────────────────────
@@ -148,14 +182,46 @@ export const Press = {
 // ─── Controls ─────────────────────────────────────────────────────────────────
 
 export const Control = {
-  /** 화면·시트의 주 버튼 높이. */
-  buttonHeight: 52,
-  /** 입력 필드 최소 높이. */
-  fieldHeight: 50,
-  /** 검색 입력 최소 높이. */
+  /** 최소 터치 영역. */
+  minTouch: 44,
+  /** 화면·시트의 주 버튼 높이(UIButton large). */
+  buttonHeight: 50,
+  /** 보조 버튼·칩 높이(UIButton medium). 터치 영역은 hitSlop 으로 44 를 채운다. */
+  chipHeight: 34,
+  chipHitSlop: 5,
+  /** 묶음 목록 행 최소 높이. */
+  rowHeight: 53,
+  /** 입력 필드. 묶음 목록의 한 행과 같은 모양이다. */
+  fieldHeight: 53,
+  /** 검색 필드. 필드 자체는 36 이지만 터치 영역 44 를 그대로 필드 높이로 쓴다. */
   searchHeight: 44,
-  /** 그룹 목록 행 최소 높이. */
-  rowHeight: 52,
+  segmentedHeight: 32,
+  segmentedInset: 2,
+  /** 내비게이션 바 한 줄 높이와 원형 버튼 지름. */
+  navBarHeight: 54,
+  navButton: 44,
+  /** 아이콘 크기: 내비게이션 바 버튼, 행 앞 아이콘, 글자 옆 작은 아이콘. */
+  navIcon: 22,
+  rowIcon: 22,
+  inlineIcon: 14,
+  /** 목록 선택 원. */
+  checkbox: 24,
+  /** 아이콘을 담는 원형 배경: 단계 번호·상태, 알림 종류. */
+  iconCircleSmall: 28,
+  iconCircle: 36,
+  /** 화면의 주 동작을 맡는 큰 원형 버튼. */
+  largeCircle: 64,
+} as const;
+
+/** 원형 내비게이션 바 버튼. */
+export const NavButton = {
+  width: Control.navButton,
+  height: Control.navButton,
+  borderRadius: Radius.full,
+  alignItems: "center",
+  justifyContent: "center",
+  backgroundColor: Colors.surfaceContainerLowest,
+  boxShadow: "0px 2px 12px rgba(0, 0, 0, 0.06)",
 } as const;
 
 // ─── Sheets ───────────────────────────────────────────────────────────────────
@@ -174,24 +240,41 @@ export const SheetStyle = {
   },
 } as const;
 
+/** 가운데 뜨는 알림창. */
+export const AlertStyle = {
+  card: {
+    width: "100%",
+    maxWidth: 320,
+    borderRadius: Radius.alert,
+    backgroundColor: Colors.surfaceContainerLowest,
+    paddingTop: 26,
+    paddingHorizontal: Spacing.base,
+    paddingBottom: Spacing.base,
+    ...Shadows.floating,
+  },
+  /** 글자는 버튼보다 14 더 들여 시작한다. */
+  textInset: 14,
+  buttonHeight: 48,
+  buttonGap: Spacing.sm,
+} as const;
+
 // ─── Glass ────────────────────────────────────────────────────────────────────
 
 export const Glass = {
-  // 플로팅 캡슐 재질. 실시간 블러 없이 반투명 흰색 + hairline + 그림자.
-  capsule: {
-    backgroundColor: "rgba(255, 255, 255, 0.86)",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(60, 60, 67, 0.18)",
-    ...Shadows.floating,
+  /** 유리 면의 모양. 재질은 `components/GlassMaterial.tsx` 가 깐다. */
+  shadow: {
+    boxShadow:
+      "0px 8px 32px rgba(0, 0, 0, 0.14), 0px 0px 1px rgba(0, 0, 0, 0.16)",
   },
-  selectionFill: "rgba(118, 118, 128, 0.16)",
-  // 하단 플로팅 요소 뒤 콘텐츠를 화면 배경색(Colors.surface)으로 옅게 만드는 층.
-  edgeFade: [
-    "rgba(242, 242, 247, 0)",
-    "rgba(242, 242, 247, 0.80)",
-    "rgba(242, 242, 247, 0.96)",
-  ] as const,
-  edgeFadeLocations: [0, 0.45, 1] as const,
+  /** 블러 위에 얹는 흰색. 뒤 색이 비치되 아이콘 대비는 유지하는 값. */
+  tint: "rgba(255, 255, 255, 0.62)",
+  /** 블러를 쓸 수 없는 기기의 대체 재질. */
+  fallback: "rgba(250, 250, 252, 0.94)",
+  highlight: "rgba(255, 255, 255, 0.70)",
+  blurIntensity: 40,
+  selectionFill: "rgba(120, 120, 128, 0.16)",
+  // 탭 바 아래쪽 화면 끝을 화면 배경색으로 옅게 만드는 층(scroll edge effect).
+  edgeFade: ["rgba(242, 242, 247, 0)", "rgba(242, 242, 247, 0.85)"] as const,
 
   // 하단 액션 바(BottomGlassSurface). 버튼 아래 보조 글자가 뒤 콘텐츠와 겹쳐
   // 보이지 않게 탭 바 뒤(edgeFade)보다 빨리 불투명해진다.
@@ -203,6 +286,8 @@ export const Glass = {
   bottomBarFadeLocations: [0, 0.3, 0.65] as const,
   bottomBarFadeHeight: 20,
   bottomBarPaddingBottomMin: 12,
+  /** 하단 바 뒤로 지나가는 스크롤 콘텐츠의 아래 여백. */
+  bottomBarClearance: 112,
   bottomBarContentPaddingTop: 8,
   bottomBarActionHeight: Control.buttonHeight,
   bottomBarSecondaryActionMinHeight: 36,
@@ -212,23 +297,32 @@ export const Glass = {
 
 // ─── Floating tab bar ─────────────────────────────────────────────────────────
 
-const TAB_BAR_HEIGHT = 60;
+const TAB_BAR_HEIGHT = 62;
 const TAB_BAR_BOTTOM_GAP = 4;
 const TAB_BAR_CONTENT_GAP = 16;
 
 export const TabBar = {
   height: TAB_BAR_HEIGHT,
-  maxWidth: 420,
-  sideMargin: 24,
-  itemInset: 5,
-  /** 캡슐과 시스템 내비게이션 영역 사이. */
+  /** 화면 옆에서 띄우는 간격. */
+  sideMargin: 21,
+  /** 탭 캡슐과 추가 버튼 사이. */
+  accessoryGap: 8,
+  /** 탭 4개 캡슐의 최대 폭. */
+  maxWidth: 336,
+  itemInset: 4,
+  iconSize: 24,
+  iconBox: 28,
+  /** iOS: 화면 아래 끝에서 캡슐까지. 홈 버튼 기기는 bottomIOSNoInset. */
+  bottomIOS: 21,
+  bottomIOSNoInset: 10,
+  /** 마지막 콘텐츠와 캡슐 사이. */
+  contentGap: TAB_BAR_CONTENT_GAP,
+  /** Android: 캡슐과 시스템 내비게이션 영역 사이. */
   bottomGap: TAB_BAR_BOTTOM_GAP,
-  /** 하단 inset 이 없는 기기의 최소 여백. */
+  /** Android: 하단 inset 이 없는 기기의 최소 여백. */
   minBottomInset: 16,
-  /** 캡슐 위쪽 edge fade 높이. */
-  fadeHeight: 24,
   /** 숨길 때 그림자까지 화면 밖으로 내보내는 여유. */
-  shadowExtent: 32,
+  shadowExtent: 40,
   /**
    * 하단 inset 을 뺀 탭 바 점유 높이 + 콘텐츠 간격. 목록 여백은
    * `useTabBarClearance()` 로 inset 까지 더해 쓰고, inset 을 스스로 더하는

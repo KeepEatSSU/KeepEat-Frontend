@@ -2,7 +2,13 @@
 // - Full radius (999), grey fill background, action-trigger (not toggle)
 // - Light haptic feedback on press for tactile feedback
 
-import { Pressable, Text, StyleSheet, type ViewStyle, type StyleProp } from "react-native";
+import { Text } from "@/components/Text";
+import {
+  Pressable,
+  StyleSheet,
+  type ViewStyle,
+  type StyleProp,
+} from "react-native";
 import * as Haptics from "expo-haptics";
 import {
   Colors,
@@ -11,6 +17,7 @@ import {
   Press,
   Radius,
   Spacing,
+  Control,
 } from "@/constants/theme";
 
 interface PillProps {
@@ -59,8 +66,8 @@ export function Pill({
 
 const styles = StyleSheet.create({
   pill: {
-    minHeight: 32,
-    paddingVertical: 6,
+    minHeight: Control.chipHeight,
+    paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainer,
@@ -74,7 +81,7 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   pillText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },

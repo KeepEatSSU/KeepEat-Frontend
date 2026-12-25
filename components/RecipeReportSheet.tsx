@@ -15,16 +15,15 @@
  */
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/Button";
+import { Text, TextInput } from "@/components/Text";
 import {
-  ActivityIndicator,
   Keyboard,
   Linking,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -374,47 +373,25 @@ export function RecipeReportSheet({
             </ScrollView>
 
             <View style={styles.actions}>
-              <Pressable
+              <Button
+                label="취소"
                 testID="recipe-report.cancel-button"
                 onPress={requestClose}
                 disabled={submitting}
-                accessibilityRole="button"
                 accessibilityState={{ disabled: submitting }}
-                style={({ pressed }) => [
-                  styles.cancelBtn,
-                  submitting && styles.btnDisabled,
-                  pressed && !submitting && Press.filled,
-                ]}
-              >
-                <Text style={styles.cancelText}>취소</Text>
-              </Pressable>
-              <Pressable
+                variant="gray"
+                style={styles.cancelBtn}
+              />
+              <Button
+                label="신고하기"
                 testID="recipe-report.submit-button"
                 onPress={handleSubmit}
                 disabled={!canSubmit}
-                accessibilityRole="button"
                 accessibilityLabel="신고하기"
                 accessibilityState={{ disabled: !canSubmit, busy: submitting }}
-                style={({ pressed }) => [
-                  styles.submitBtn,
-                  !canSubmit && !submitting && styles.submitBtnDisabled,
-                  pressed &&
-                    canSubmit && Press.filled,
-                ]}
-              >
-                {submitting ? (
-                  <ActivityIndicator color={Colors.onPrimary} />
-                ) : (
-                  <Text
-                    style={[
-                      styles.submitText,
-                      !canSubmit && styles.submitTextDisabled,
-                    ]}
-                  >
-                    신고하기
-                  </Text>
-                )}
-              </Pressable>
+                loading={submitting}
+                style={styles.submitBtn}
+              />
             </View>
           </Animated.View>
         </KeyboardAvoidingView>
@@ -458,21 +435,22 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   recipeName: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     marginTop: Spacing.xs,
     marginBottom: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
+    paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.sm,
   },
   reasonList: {
@@ -486,16 +464,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.md,
     minHeight: Control.rowHeight,
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
   },
   reasonSeparator: {
     ...Separator,
     // 라디오 아이콘 폭만큼 들여 라벨 시작 위치에 맞춘다.
-    marginLeft: Spacing.base + 22 + Spacing.md,
+    marginLeft: Spacing.lg + Control.rowIcon + Spacing.md,
+    marginRight: Spacing.lg,
   },
   reasonLabel: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
@@ -503,12 +482,11 @@ const styles = StyleSheet.create({
     minHeight: 96,
     maxHeight: 160,
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
+    borderRadius: Radius.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.md,
-    fontSize: FontSize.bodyLg,
-    lineHeight: 22,
+    fontSize: FontSize.body,
     color: Colors.onSurface,
   },
   detailLabelRow: {
@@ -523,7 +501,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   counter: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -538,8 +516,7 @@ const styles = StyleSheet.create({
   },
   inlineErrorText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
@@ -551,8 +528,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   supportText: {
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -563,16 +539,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "flex-start",
     gap: Spacing.xs,
-    minHeight: 48,
+    minHeight: Control.minTouch,
     paddingRight: Spacing.md,
   },
   supportBtnText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   supportNote: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -583,39 +559,9 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
   },
   cancelBtn: {
-    height: Control.buttonHeight,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  btnDisabled: {
-    opacity: 0.4,
+    alignSelf: "auto",
   },
   submitBtn: {
     flex: 1,
-    height: Control.buttonHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  submitBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  submitText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  submitTextDisabled: {
-    color: Colors.onSurfaceVariant,
-    opacity: 0.45,
   },
 });

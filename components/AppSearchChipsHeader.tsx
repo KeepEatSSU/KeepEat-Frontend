@@ -10,11 +10,11 @@
  * the expanded-categories area felt over-wide.
  *
  * Layout stability rules baked in here
- *   1. Every chip is `minHeight: 36` (36 exactly at 1x font scale; the label
+ *   1. Every chip is `minHeight: 34` (34 exactly at 1x font scale; the label
  *      is capped at 1.3x so it grows a little, never past the chip). Selected
  *      vs. unselected differs only in `backgroundColor` (and text color) — no
  *      padding/border swap, so flipping selection cannot reflow the row.
- *   2. The chip ScrollView has no fixed `height`; it adopts the chip's 36px
+ *   2. The chip ScrollView has no fixed `height`; it adopts the chip's 34px
  *      intrinsic height. Removing the cross-axis container height eliminates
  *      any centering ambiguity that could shift chips between states.
  *   3. `chipsScroll.marginBottom` is `Spacing.xs` when something docks under
@@ -35,16 +35,10 @@ import {
   Radius,
   Spacing,
 } from "@/constants/theme";
-import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode, Ref } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { SearchField } from "@/components/SearchField";
+import { Text, type TextInput } from "@/components/Text";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
   LinearTransition,
   ReduceMotion,
@@ -156,6 +150,7 @@ export function AppSearchChipsHeader({
       <Pressable
         key={chip.key}
         onPress={chip.onPress}
+        hitSlop={{ top: Control.chipHitSlop, bottom: Control.chipHitSlop }}
         accessibilityRole="button"
         accessibilityState={{ selected: chip.isSelected }}
         style={[
@@ -218,40 +213,15 @@ export function AppSearchChipsHeader({
           exiting={EXIT_SEARCH_ROW}
           style={styles.searchRow}
         >
-          <View style={styles.searchBar}>
-            <Ionicons
-              name="search"
-              size={18}
-              color={Colors.onSurfaceVariant}
-              style={styles.searchIcon}
-            />
-            <TextInput
-              ref={searchInputRef}
-              value={searchValue}
-              onChangeText={onSearchChange}
-              onFocus={onSearchFocus}
-              onBlur={onSearchBlur}
-              editable={searchEditable}
-              placeholder={searchPlaceholder}
-              placeholderTextColor={Colors.outline}
-              style={styles.searchInput}
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            {searchValue.length > 0 && (
-              <Pressable
-                onPress={() => onSearchChange("")}
-                accessibilityLabel="검색어 지우기"
-                hitSlop={8}
-              >
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={Colors.onSurfaceVariant}
-                />
-              </Pressable>
-            )}
-          </View>
+          <SearchField
+            ref={searchInputRef}
+            value={searchValue}
+            onChangeText={onSearchChange}
+            onFocus={onSearchFocus}
+            onBlur={onSearchBlur}
+            editable={searchEditable}
+            placeholder={searchPlaceholder}
+          />
           {searchRightSlot}
         </Animated.View>
       )}
@@ -295,30 +265,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.md,
   },
-  searchBar: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainer,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    minHeight: Control.searchHeight,
-  },
-  searchIcon: {
-    marginRight: Spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
 
   // ── Chips ──
-  // No `height` here on purpose — the chip's `height: 36` is the source of
+  // No `height` here on purpose — the chip's `minHeight: 34` is the source of
   // truth; an outer wrapper height would only re-introduce the cross-axis
   // centering ambiguity we're trying to remove.
   chipsScroll: {
@@ -334,9 +283,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   chip: {
-    // minHeight(고정 height 아님) — 1x 에서는 36 그대로, 큰 글꼴에서는 라벨
+    // minHeight(고정 height 아님) — 1x 에서는 34 그대로, 큰 글꼴에서는 라벨
     // (lineHeight 20 × ≤1.3)이 칩 밖으로 삐져나오지 않게 칩이 따라 자란다.
-    minHeight: 36,
+    minHeight: Control.chipHeight,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -359,14 +308,13 @@ const styles = StyleSheet.create({
     // 넘침은 라벨 배율 상한(CHIP_MAX_FONT_SCALE)으로 막고, 그래도 남는 몇 dp
     // 는 row 의 paddingHorizontal 20 안으로 흘려보낸다(화면 밖 아님).
     paddingHorizontal: Spacing.xs,
-    gap: 2,
+    gap: Spacing.xxs,
   },
   chipSelected: {
     backgroundColor: Colors.primary,
   },
   chipText: {
-    fontSize: FontSize.bodySm,
-    lineHeight: 20,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
@@ -401,7 +349,7 @@ const styles = StyleSheet.create({
   // selected so contrast stays on the chip's primary color.
   countBadge: {
     backgroundColor: Colors.secondaryContainer,
-    paddingHorizontal: 5,
+    paddingHorizontal: Spacing.xs,
     paddingVertical: 1,
     borderRadius: Radius.full,
     minWidth: 18,
@@ -411,7 +359,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.25)",
   },
   countBadgeText: {
-    fontSize: FontSize.labelSm,
+    fontSize: FontSize.caption2,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSecondaryContainer,
   },

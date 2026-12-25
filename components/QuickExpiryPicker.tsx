@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { Text } from "@/components/Text";
+import { View, Pressable, StyleSheet } from "react-native";
 import {
   Colors,
   FontSize,
@@ -175,7 +176,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   label: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -188,10 +189,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
+    gap: Spacing.xxs,
   },
   btnInGroup: {
     backgroundColor: Colors.surfaceContainerLowest,
@@ -206,7 +207,7 @@ const styles = StyleSheet.create({
     ...Press.filled,
   },
   btnPrefix: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   btnValue: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },

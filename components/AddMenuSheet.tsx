@@ -21,7 +21,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -48,12 +48,12 @@ interface AddMenuSheetProps {
 const MENU_ITEMS: {
   key: string;
   label: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: keyof typeof Ionicons.glyphMap;
   action: keyof Pick<AddMenuSheetProps, "onGallery" | "onCamera" | "onManual">;
 }[] = [
-  { key: "gallery", label: "갤러리에서 선택", icon: "photo-library", action: "onGallery" },
-  { key: "camera", label: "사진 찍기", icon: "photo-camera", action: "onCamera" },
-  { key: "manual", label: "수동 입력", icon: "edit-note", action: "onManual" },
+  { key: "gallery", label: "갤러리에서 선택", icon: "images", action: "onGallery" },
+  { key: "camera", label: "사진 찍기", icon: "camera", action: "onCamera" },
+  { key: "manual", label: "수동 입력", icon: "create", action: "onManual" },
 ];
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -129,7 +129,7 @@ export function AddMenuSheet({
             </GestureDetector>
 
             {/* Menu buttons */}
-            <GroupedList separatorInset={Spacing.base + 24 + Spacing.base}>
+            <GroupedList separatorInset={Spacing.lg + 24 + Spacing.base}>
               {MENU_ITEMS.map((item) => (
                 <GroupedRow
                   key={item.key}
@@ -137,7 +137,7 @@ export function AddMenuSheet({
                   label={item.label}
                   onPress={() => handleMenuPress(actions[item.action])}
                   leading={
-                    <MaterialIcons
+                    <Ionicons
                       name={item.icon}
                       size={24}
                       color={Colors.primary}

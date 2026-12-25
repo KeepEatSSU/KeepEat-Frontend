@@ -19,7 +19,21 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  HeaderButton,
+  HeaderSpacer,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Text } from "@/components/Text";
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,10 +41,10 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Press,
   Radius,
   Spacing,
+  Control,
 } from "@/constants/theme";
 import type {
   AppNotification,
@@ -247,23 +261,16 @@ export function NotificationPopup({
         {/* Header row 1: close (left) + title (center) + spacer (right,
             visual balance). Mirrors the [close][title][44 spacer] pattern
             used by detail/cooking-* screens so all left-X headers line up. */}
-        <View style={styles.headerRow}>
-          <Pressable
+        <NavigationHeader>
+          <HeaderButton
+            icon="close"
             onPress={onClose}
             testID="notification-popup.close-button"
-            accessibilityRole="button"
             accessibilityLabel="알림 닫기"
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.closeBtn,
-              pressed && Press.plain,
-            ]}
-          >
-            <Ionicons name="close" size={24} color={Colors.onSurface} />
-          </Pressable>
-          <Text style={styles.headerTitle}>알림</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+          />
+          <HeaderTitle>알림</HeaderTitle>
+          <HeaderSpacer />
+        </NavigationHeader>
 
         {/* Header row 2: 모드별 액션. 일반 모드는 [모두 읽음] [삭제],
             선택 모드는 [취소][전체 선택] [선택 N개 삭제]. */}
@@ -580,38 +587,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
 
-  // Header — title + close in one row, mark-all in a second compact row
-  // so it has dedicated visual weight without overlapping the title.
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.xs,
-  },
-  headerTitle: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Mirrors the closeBtn width so the centered title sits at true mid-screen.
-  headerSpacer: {
-    width: 44,
-  },
-
   actionsRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.sm,
   },
   actionsLeftCluster: {
@@ -629,17 +609,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
   actionBtnText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.primary,
   },
   actionBtnTextNeutral: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   actionBtnTextDestructive: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },
@@ -671,8 +651,8 @@ const styles = StyleSheet.create({
   },
   // 일반 모드 우측 X 버튼 — 별도 Pressable이라 카드 본문 탭과 분리.
   removeBtn: {
-    width: 28,
-    height: 28,
+    width: Control.iconCircleSmall,
+    height: Control.iconCircleSmall,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -680,9 +660,9 @@ const styles = StyleSheet.create({
   },
   // 다중선택 모드 체크박스 — pointerEvents none, 카드 자체 Pressable이 탭 받음.
   selectCheckbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 999,
+    width: Control.checkbox,
+    height: Control.checkbox,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outline,
     backgroundColor: "transparent",
@@ -695,8 +675,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   iconBubble: {
-    width: 36,
-    height: 36,
+    width: Control.iconCircle,
+    height: Control.iconCircle,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -706,23 +686,22 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   cardTitle: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    marginBottom: 2,
+    marginBottom: Spacing.xxs,
   },
   cardSubtitle: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    lineHeight: 18,
   },
   cardRight: {
     alignItems: "flex-end",
-    gap: 6,
+    gap: Spacing.xs,
   },
   cardTime: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -739,7 +718,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   footerEnd: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -752,7 +731,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   emptyText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -764,7 +743,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },

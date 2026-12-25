@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  HeaderButton,
+  HeaderSpacer,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import {
   ActivityIndicator,
   BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -16,11 +23,11 @@ import {
   FontSize,
   FontWeight,
   Glass,
-  LetterSpacing,
   Press,
   Radius,
   Separator,
   Spacing,
+  Control,
 } from "@/constants/theme";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
@@ -178,21 +185,15 @@ export default function CookingReadyScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="close"
           onPress={() => setExitModalVisible(true)}
-          accessibilityRole="button"
           accessibilityLabel="닫기"
-          style={({ pressed }) => [
-            styles.closeBtn,
-            pressed && Press.plain,
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.onSurface} />
-        </Pressable>
-        <Text style={styles.logo}>KeepEat</Text>
-        <View style={{ width: 44 }} />
-      </View>
+        />
+        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderSpacer />
+      </NavigationHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -277,25 +278,17 @@ export default function CookingReadyScreen() {
         contentStyle={styles.bottomArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
+        <Button
+          label="바로 요리하러 가기"
           onPress={() =>
             router.push({
               pathname: "/cooking-step",
               params: { id: String(recipeId) },
             } as never)
           }
-          accessibilityRole="button"
           accessibilityLabel="바로 요리하러 가기"
-          style={({ pressed }) => [
-            styles.ctaButton,
-            pressed && Press.filled,
-          ]}
-        >
-          <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
-            바로 요리하러 가기
-          </Text>
-          <Ionicons name="play" size={18} color={Colors.onPrimary} />
-        </Pressable>
+          trailingIcon="play"
+        />
       </GlassBottomBar>
 
       {/* ── Exit Confirm Modal ── */}
@@ -319,7 +312,6 @@ export default function CookingReadyScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -330,33 +322,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
-    height: 56,
-    zIndex: 10,
-  },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.full,
-  },
-  logo: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
-
   // Scroll
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: 120,
+    paddingBottom: Glass.bottomBarClearance,
     alignItems: "center",
   },
 
@@ -367,11 +336,9 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   heroTitle: {
-    fontSize: FontSize.largeTitle,
+    fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    lineHeight: 42,
   },
 
   // Glass card
@@ -391,22 +358,22 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   cardTitle: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   portionChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
+    gap: Spacing.xxs,
     backgroundColor: Colors.surfaceContainer,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 1,
     borderRadius: Radius.full,
-    minHeight: 32,
+    minHeight: Control.chipHeight,
   },
   portionChipText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -420,12 +387,12 @@ const styles = StyleSheet.create({
   },
   checkName: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   checkQty: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -438,31 +405,30 @@ const styles = StyleSheet.create({
 
   // Missing section
   missingLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.sm,
   },
   missingName: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textDecorationLine: "line-through",
   },
   missingQty: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
   // Confirmation
   confirmMessage: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
-    lineHeight: 24,
   },
 
   // Bottom CTA
@@ -476,18 +442,4 @@ const styles = StyleSheet.create({
   // 고정 height 는 큰 글꼴에서 문구가 2줄이 되면 버튼 밖으로 삐져나갔다.
   // minHeight 로 늘어나게 하고, 텍스트는 maxFontSizeMultiplier 1.3 으로 묶어
   // 하단 바가 scrollContent paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
-  ctaButton: {
-    minHeight: Glass.bottomBarActionHeight,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-  },
-  ctaText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
 });

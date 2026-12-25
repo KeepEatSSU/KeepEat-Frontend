@@ -1,11 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import {
+  HeaderButton,
+  HeaderSpacer,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import {
   ActivityIndicator,
   Dimensions,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -18,10 +25,9 @@ import {
   FontSize,
   FontWeight,
   Glass,
-  LetterSpacing,
-  Press,
   Radius,
   Spacing,
+  Control,
 } from "@/constants/theme";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
@@ -309,22 +315,16 @@ export default function CookingCompleteScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="close"
           onPress={handleBack}
           disabled={submitting}
-          accessibilityRole="button"
           accessibilityLabel="닫기"
-          style={({ pressed }) => [
-            styles.headerBtn,
-            (pressed || submitting) && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.onSurface} />
-        </Pressable>
-        <Text style={styles.logo}>KeepEat</Text>
-        <View style={{ width: 44 }} />
-      </View>
+        />
+        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderSpacer />
+      </NavigationHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -480,27 +480,14 @@ export default function CookingCompleteScreen() {
         contentStyle={styles.bottomArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
-          onPress={handleComplete}
-          disabled={submitting}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.ctaButton,
-            submitting && styles.ctaButtonDisabled,
-            pressed &&
-              !submitting && Press.filled,
-          ]}
-        >
-          {submitting ? (
-            <ActivityIndicator color={Colors.onPrimary} />
-          ) : (
-            <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
-              {selectedIds.size > 0
+        <Button
+          label={selectedIds.size > 0
                 ? `선택한 ${selectedIds.size}개 비우고 식사하러 가기`
                 : `비울 재료 없이 식사하러 가기`}
-            </Text>
-          )}
-        </Pressable>
+          onPress={handleComplete}
+          disabled={submitting}
+          loading={submitting}
+        />
       </GlassBottomBar>
 
       {/* ── Confetti ── */}
@@ -531,7 +518,6 @@ export default function CookingCompleteScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -542,31 +528,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
-
   // Scroll
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: 112,
+    paddingBottom: Glass.bottomBarClearance,
   },
 
   // Hero
@@ -576,15 +541,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xxl,
   },
   heroTitle: {
-    fontSize: FontSize.largeTitle,
+    fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
-    letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.sm,
   },
   heroSubtitle: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
@@ -592,13 +556,13 @@ const styles = StyleSheet.create({
 
   // Section
   sectionLabel: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     marginBottom: Spacing.xs,
   },
   sectionHint: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.lg,
@@ -611,7 +575,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.lg,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
@@ -622,7 +586,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -638,7 +602,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "transparent",
     backgroundColor: Colors.surfaceContainerLowest,
-    gap: 6,
+    gap: Spacing.xs,
   },
   toggleCardSelected: {
     borderColor: Colors.primary,
@@ -650,9 +614,9 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   checkCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: Control.rowIcon,
+    height: Control.rowIcon,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outlineVariant,
     alignItems: "center",
@@ -667,11 +631,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "baseline",
-    gap: 6,
+    gap: Spacing.xs,
     flexWrap: "wrap",
   },
   toggleName: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
@@ -679,22 +643,22 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
   },
   toggleNickname: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     flexShrink: 1,
   },
   storageChip: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: Spacing.xs,
+    paddingVertical: Spacing.xxs,
     borderRadius: 10,
   },
   storageChipText: {
-    fontSize: 11,
+    fontSize: FontSize.caption2,
     fontWeight: FontWeight.semiBold,
   },
   toggleMeta: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginLeft: 22 + Spacing.md, // align under name (checkCircle + gap)
@@ -713,21 +677,4 @@ const styles = StyleSheet.create({
   // 버튼 밖으로 삐져나갔다. minHeight 로 늘어나게 하고, 텍스트는
   // maxFontSizeMultiplier 1.3 으로 묶어 하단 바가 scrollContent
   // paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
-  ctaButton: {
-    minHeight: Glass.bottomBarActionHeight,
-    backgroundColor: Colors.primary,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ctaButtonDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  ctaText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-    // 큰 글꼴에서 2줄이 되면 줄이 왼쪽으로 붙는다 — 1줄일 때는 영향 없음.
-    textAlign: "center",
-  },
 });
