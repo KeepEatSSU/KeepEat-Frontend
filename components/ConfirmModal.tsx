@@ -91,19 +91,19 @@ export function ConfirmModal({
 
           <View style={styles.buttonRow}>
             <Button
-              label={cancelLabel}
-              variant="gray"
-              onPress={onCancel}
-              disabled={confirmLoading}
-              testID={cancelTestID}
-              style={styles.button}
-            />
-            <Button
               label={confirmLabel}
               variant={destructive ? "destructive" : "primary"}
               onPress={onConfirm}
               loading={confirmLoading}
               testID={confirmTestID}
+              style={styles.button}
+            />
+            <Button
+              label={cancelLabel}
+              variant="gray"
+              onPress={onCancel}
+              disabled={confirmLoading}
+              testID={cancelTestID}
               style={styles.button}
             />
           </View>
@@ -125,30 +125,29 @@ const styles = StyleSheet.create({
     ...AlertStyle.card,
   },
   title: {
-    paddingHorizontal: AlertStyle.textInset,
-    fontSize: FontSize.headline,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    marginBottom: Spacing.xs,
+    textAlign: "center",
+    marginBottom: Spacing.md,
   },
   subtitle: {
-    paddingHorizontal: AlertStyle.textInset,
     fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
+    textAlign: "center",
     marginBottom: Spacing.sm,
   },
   footnote: {
-    paddingHorizontal: AlertStyle.textInset,
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    marginBottom: Spacing.sm,
+    textAlign: "center",
   },
   buttonRow: {
     flexDirection: "row",
     gap: AlertStyle.buttonGap,
-    marginTop: Spacing.md,
+    marginTop: Spacing.base,
   },
   button: {
     flex: 1,

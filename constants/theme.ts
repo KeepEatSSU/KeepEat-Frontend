@@ -317,15 +317,13 @@ export const AlertStyle = {
     maxWidth: 320,
     borderRadius: Radius.alert,
     backgroundColor: Colors.surfaceContainerLowest,
-    paddingTop: Spacing.xl,
-    paddingHorizontal: 14,
-    paddingBottom: 14,
+    paddingTop: 40,
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.xl,
     ...Shadows.floating,
   },
-  /** 글자는 버튼보다 10 더 들여, 위 여백과 같은 24 에서 시작한다. */
-  textInset: 10,
   buttonHeight: 48,
-  buttonGap: Spacing.sm,
+  buttonGap: Spacing.md,
 } as const;
 
 // ─── Glass ────────────────────────────────────────────────────────────────────

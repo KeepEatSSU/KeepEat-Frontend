@@ -131,18 +131,18 @@ export function DeletePasswordModal({
 
           <View style={styles.buttonRow}>
             <Button
-              label="취소"
-              variant="gray"
-              onPress={onCancel}
-              disabled={submitting}
-              style={styles.button}
-            />
-            <Button
               label="탈퇴하기"
               variant="destructive"
               onPress={() => onConfirm(password)}
               disabled={!canSubmit}
               loading={submitting}
+              style={styles.button}
+            />
+            <Button
+              label="취소"
+              variant="gray"
+              onPress={onCancel}
+              disabled={submitting}
               style={styles.button}
             />
           </View>
@@ -164,17 +164,17 @@ const styles = StyleSheet.create({
     ...AlertStyle.card,
   },
   title: {
-    paddingHorizontal: AlertStyle.textInset,
-    fontSize: FontSize.headline,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    marginBottom: Spacing.xs,
+    textAlign: "center",
+    marginBottom: Spacing.md,
   },
   subtitle: {
-    paddingHorizontal: AlertStyle.textInset,
     fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
+    textAlign: "center",
     marginBottom: Spacing.lg,
   },
   // 컨테이너 — 기존 input 스타일의 시각 속성(background/border/padding)을
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.xl,
     minHeight: Control.fieldHeight,
   },
   // 에러 문구가 inputRow의 하단 여백 안으로 들어오도록 간격을 나눈다.
@@ -194,7 +194,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   errorText: {
-    paddingHorizontal: AlertStyle.textInset,
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,

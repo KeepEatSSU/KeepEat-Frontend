@@ -57,19 +57,21 @@ const styles = StyleSheet.create({
   },
   card: {
     ...AlertStyle.card,
+    // 여러 문장을 담는 안내라 확인 창보다 넓다.
+    maxWidth: 360,
   },
   title: {
-    paddingHorizontal: AlertStyle.textInset,
-    fontSize: FontSize.headline,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    marginBottom: Spacing.xs,
+    textAlign: "center",
+    marginBottom: Spacing.lg,
   },
   body: {
-    paddingHorizontal: AlertStyle.textInset,
     fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    marginBottom: Spacing.lg,
+    textAlign: "center",
+    marginBottom: Spacing.xl,
   },
 });
