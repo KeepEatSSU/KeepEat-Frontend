@@ -20,7 +20,6 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
-import { GroupedList } from "@/components/GroupedList";
 import { formStyles } from "@/components/formStyles";
 import { Text, TextInput } from "@/components/Text";
 import {
@@ -235,17 +234,26 @@ export default function LoginScreen() {
 
             {/* Form */}
             <View style={styles.formCard}>
-              <GroupedList>
-                <View style={styles.fieldRow}>
-                  <Text style={styles.fieldLabel}>이메일</Text>
+              {/* Email */}
+              <View style={styles.inputWrap}>
+                <Text style={styles.inputLabel}>이메일</Text>
+                <View style={styles.inputRow}>
+                  <Ionicons
+                    name="person-outline"
+                    size={18}
+                    color={Colors.outline}
+                    style={{ marginRight: Spacing.sm }}
+                  />
                   <TextInput
                     value={email}
                     onChangeText={(v) => {
                       setEmail(v);
                       setError("");
                     }}
+                    placeholder="이메일"
+                    placeholderTextColor={Colors.outline}
+                    style={styles.input}
                     accessibilityLabel="이메일"
-                    style={styles.fieldInput}
                     testID="login.email.input"
                     keyboardType="email-address"
                     autoComplete="email"
@@ -256,8 +264,18 @@ export default function LoginScreen() {
                     onSubmitEditing={() => passwordRef.current?.focus()}
                   />
                 </View>
-                <View style={styles.fieldRow}>
-                  <Text style={styles.fieldLabel}>비밀번호</Text>
+              </View>
+
+              {/* Password */}
+              <View style={styles.inputWrap}>
+                <Text style={styles.inputLabel}>비밀번호</Text>
+                <View style={styles.inputRow}>
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={18}
+                    color={Colors.outline}
+                    style={{ marginRight: Spacing.sm }}
+                  />
                   <TextInput
                     ref={passwordRef}
                     value={password}
@@ -265,8 +283,10 @@ export default function LoginScreen() {
                       setPassword(v);
                       setError("");
                     }}
+                    placeholder="비밀번호"
+                    placeholderTextColor={Colors.outline}
+                    style={styles.input}
                     accessibilityLabel="비밀번호"
-                    style={styles.fieldInput}
                     testID="login.password.input"
                     secureTextEntry={!showPassword}
                     autoComplete="current-password"
@@ -289,7 +309,7 @@ export default function LoginScreen() {
                     />
                   </Pressable>
                 </View>
-              </GroupedList>
+              </View>
 
               {/* Error */}
               {error !== "" && (
@@ -484,29 +504,6 @@ const ownStyles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // 이메일·비밀번호는 묶음 목록 한 장의 두 행이다.
-  fieldRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    minHeight: Control.fieldHeight,
-    paddingHorizontal: Spacing.lg,
-  },
-  fieldLabel: {
-    minWidth: 64,
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-  },
-  fieldInput: {
-    flex: 1,
-    minHeight: Control.minTouch,
-    padding: 0,
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-  },
-
   // Error
   errorRow: {
     flexDirection: "row",
@@ -533,7 +530,7 @@ const ownStyles = StyleSheet.create({
     gap: Spacing.md,
   },
   linkText: {
-    fontSize: FontSize.subheadline,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -620,6 +617,7 @@ const ownStyles = StyleSheet.create({
     fontSize: FontSize.caption1,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
+    textDecorationLine: "underline",
   },
 });
 

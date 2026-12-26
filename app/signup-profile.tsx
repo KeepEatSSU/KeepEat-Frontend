@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
 import { formStyles } from "@/components/formStyles";
@@ -327,8 +327,8 @@ export default function SignupProfileScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <HeaderButton
-              icon="chevron-back"
+            <HeaderIcon
+              icon="arrow-back"
               onPress={() => setLeaveModalVisible(true)}
               accessibilityLabel="가입 그만두기"
             />
@@ -735,7 +735,7 @@ const ownStyles = StyleSheet.create({
   },
 
   inputRowReadonly: {
-    backgroundColor: Colors.surfaceContainer,
+    backgroundColor: Colors.surfaceContainerHigh,
   },
   readonlyText: {
     flex: 1,
@@ -770,6 +770,7 @@ const ownStyles = StyleSheet.create({
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
+    textDecorationLine: "underline",
   },
 
   // Submit error
@@ -798,6 +799,7 @@ const ownStyles = StyleSheet.create({
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
+    textDecorationLine: "underline",
   },
   // 로그인 유도 안내 — 오류가 아니라 보조 설명이므로 error 색을 쓰지 않는다.
   loginHintText: {

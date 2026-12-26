@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
 import { formStyles } from "@/components/formStyles";
@@ -387,8 +387,8 @@ export default function FindPasswordScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <HeaderButton
-              icon="chevron-back"
+            <HeaderIcon
+              icon="arrow-back"
               onPress={handleBack}
               accessibilityLabel="뒤로 가기"
               testID="find-password.back-button"

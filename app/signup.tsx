@@ -18,7 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
 import { formStyles } from "@/components/formStyles";
@@ -212,8 +212,8 @@ export default function SignupScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <HeaderButton
-              icon="chevron-back"
+            <HeaderIcon
+              icon="arrow-back"
               onPress={() => router.back()}
               accessibilityLabel="뒤로 가기"
             />
@@ -428,7 +428,7 @@ const ownStyles = StyleSheet.create({
   },
   footerLink: {
     fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
   },
 });

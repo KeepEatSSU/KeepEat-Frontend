@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
 import { formStyles } from "@/components/formStyles";
@@ -211,8 +211,8 @@ export default function ChangePasswordScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <HeaderButton
-              icon="chevron-back"
+            <HeaderIcon
+              icon="arrow-back"
               onPress={() => router.back()}
               accessibilityLabel="뒤로 가기"
             />
@@ -463,7 +463,7 @@ const ownStyles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     backgroundColor: Colors.surfaceContainer,
   },
   noticeText: {

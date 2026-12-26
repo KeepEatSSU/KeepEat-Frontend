@@ -22,11 +22,12 @@ export const formStyles = StyleSheet.create({
   headerRow: {
     minHeight: Control.navBarHeight,
     justifyContent: "center",
+    // 아이콘의 빈 폭만큼 당겨 화살표 끝을 제목과 맞춘다.
+    marginLeft: -(Control.minTouch - Control.navIcon) / 2,
   },
 
   hero: {
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.xxl,
   },
   heroTitle: {
     fontSize: FontSize.title1,
@@ -40,29 +41,32 @@ export const formStyles = StyleSheet.create({
     color: Colors.outline,
   },
 
+  // 라벨, 입력칸, 버튼을 흰 카드 하나에 담는다.
   formCard: {
     gap: Spacing.lg,
+    padding: Spacing.xl,
+    borderRadius: Radius.xxl,
+    borderCurve: "continuous",
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   inputWrap: {
     gap: Spacing.sm,
   },
-  // 라벨과 오류 문구는 필드 안 글자와 같은 위치에서 시작한다(묶음 목록 머리글).
   inputLabel: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-    paddingHorizontal: Spacing.lg,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurfaceVariant,
   },
   // 높이를 고정하지 않는다. iOS 에서 입력 글자가 잘린 적이 있다.
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
     minHeight: Control.fieldHeight,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     borderCurve: "continuous",
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surfaceContainer,
   },
   input: {
     flex: 1,
@@ -76,15 +80,14 @@ export const formStyles = StyleSheet.create({
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.error,
-    paddingHorizontal: Spacing.lg,
   },
   formErrorRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.md,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     backgroundColor: Colors.errorContainer,
   },
   formErrorText: {
@@ -96,7 +99,7 @@ export const formStyles = StyleSheet.create({
 
   checkList: {
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    marginTop: Spacing.xs,
   },
   checkItem: {
     flexDirection: "row",
@@ -104,6 +107,7 @@ export const formStyles = StyleSheet.create({
     gap: Spacing.sm,
   },
   checkText: {
+    flexShrink: 1,
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
