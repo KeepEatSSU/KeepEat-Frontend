@@ -4,14 +4,9 @@
 // acceleration); step size is driven by unit via CAPACITY_STEP.
 
 import { useEffect, useRef, useState } from "react";
+import { FormRow } from "@/components/FormRow";
 import { Text, TextInput } from "@/components/Text";
-import {
-  Keyboard,
-  Platform,
-  View,
-  Pressable,
-  StyleSheet,
-} from "react-native";
+import { Keyboard, Platform, View, Pressable, StyleSheet } from "react-native";
 import { KeyboardEvents } from "react-native-keyboard-controller";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -32,11 +27,9 @@ interface CapacityInputProps {
   onValueChange: (v: number) => void;
   onUnitPress?: () => void;
   min?: number;
-  hasError?: boolean;
-  /** Optional label rendered above the field (matches ExpandableDatePicker label style). */
-  label?: string;
-  /** 흰 카드가 아니라 회색 화면 배경 위에 바로 놓일 때 — 필드를 흰색으로 칠한다. */
-  onPage?: boolean;
+  /** 행 이름. */
+  label: string;
+  errorText?: string;
 }
 
 const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
@@ -54,10 +47,10 @@ export function CapacityInput({
   onValueChange,
   onUnitPress,
   min = 0,
-  hasError = false,
   label,
-  onPage = false,
+  errorText = "",
 }: CapacityInputProps) {
+  const hasError = errorText !== "";
   const step = CAPACITY_STEP[unit];
 
   const inputRef = useRef<TextInput>(null);
@@ -151,15 +144,9 @@ export function CapacityInput({
   const isMax = current >= MAX_QUANTITY;
 
   return (
-    <View style={styles.container}>
-      {label && <Text style={[styles.label, onPage && styles.labelOnPage]}>{label}</Text>}
-      <View
-        style={[
-          styles.field,
-          onPage && styles.fieldOnPage,
-          hasError && styles.fieldError,
-        ]}
-      >
+    // 상한 초과 안내가 있으면 호출부 오류보다 먼저 보여준다 — 방금 막은 입력의 이유다.
+    <FormRow label={label} errorText={limitHit ? LIMIT_HINT : errorText}>
+      <View style={styles.controls}>
         <Pressable
           onPress={() => !isMin && tapAdjust(-1)}
           hitSlop={HIT_SLOP}
@@ -173,19 +160,8 @@ export function CapacityInput({
             pressed && !isMin && styles.sideBtnPressed,
           ]}
         >
-          <Ionicons
-            name="remove"
-            size={22}
-            color={hasError ? Colors.error : Colors.onSurface}
-          />
-          <Text
-            style={[
-              styles.stepText,
-              hasError && { color: Colors.error },
-            ]}
-          >
-            {step}
-          </Text>
+          <Ionicons name="remove" size={18} color={Colors.onSurface} />
+          {step !== 1 && <Text style={styles.stepText}>{step}</Text>}
         </Pressable>
 
         <View style={styles.center}>
@@ -229,10 +205,7 @@ export function CapacityInput({
             ]}
           >
             <Text
-              style={[
-                styles.unitText,
-                hasError && { color: Colors.error },
-              ]}
+              style={[styles.unitText, hasError && { color: Colors.error }]}
             >
               {unit}
             </Text>
@@ -260,76 +233,30 @@ export function CapacityInput({
             pressed && !isMax && styles.sideBtnPressed,
           ]}
         >
-          <Text
-            style={[
-              styles.stepText,
-              hasError && { color: Colors.error },
-            ]}
-          >
-            {step}
-          </Text>
-          <Ionicons
-            name="add"
-            size={22}
-            color={hasError ? Colors.error : Colors.onSurface}
-          />
+          {step !== 1 && <Text style={styles.stepText}>{step}</Text>}
+          <Ionicons name="add" size={18} color={Colors.onSurface} />
         </Pressable>
       </View>
-      {/* 상한 초과 입력을 막았을 때의 inline 안내 — 호출부의 오류 행
-          (IngredientEditCard.errorRow)과 같은 모양 */}
-      {limitHit && (
-        <View style={styles.hintRow}>
-          <Ionicons name="information-circle" size={14} color={Colors.error} />
-          <Text style={styles.hintText} accessibilityLiveRegion="polite">
-            {LIMIT_HINT}
-          </Text>
-        </View>
-      )}
-    </View>
+    </FormRow>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: "100%",
-  },
-  label: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-    marginBottom: Spacing.xs,
-  },
-  field: {
+  controls: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: Colors.surfaceContainer,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.sm,
-    minHeight: Control.fieldHeight,
+    gap: Spacing.sm,
   },
-  labelOnPage: {
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.sm,
-  },
-  // 카드 밖(화면 배경 위)에 놓일 때는 묶음 목록의 한 행과 같은 모양.
-  fieldOnPage: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    paddingHorizontal: Spacing.md,
-  },
-  fieldError: {
-    backgroundColor: Colors.errorTint,
-  },
-  // Side button: icon + step number, ≥44×44 tap area
+  // 보이는 원은 36, 터치 영역은 hitSlop 으로 44 를 채운다.
   sideBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minWidth: Control.minTouch,
-    minHeight: Control.minTouch,
-    paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.lg,
+    minWidth: Control.iconCircle,
+    minHeight: Control.iconCircle,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceContainer,
   },
   sideBtnPressed: {
     opacity: 0.6,
@@ -338,57 +265,40 @@ const styles = StyleSheet.create({
   sideBtnDisabled: {
     opacity: 0.4,
   },
-  // Icon is primary; step number is secondary (smaller, muted)
   stepText: {
     fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    marginHorizontal: Spacing.xs,
+    marginHorizontal: Spacing.xxs,
   },
   center: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.sm,
   },
   valueText: {
-    fontSize: FontSize.headline,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    // Value is information, not an interaction target — use neutral dark text
-    // (matches 구매일자/소비기한 value color). Primary green stays on label + unit chip.
     color: Colors.onSurface,
     textAlign: "right",
-    minWidth: 40,
+    minWidth: 24,
+    minHeight: Control.minTouch,
     padding: 0,
     margin: 0,
   },
   valuePlaceholder: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   unitChip: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: Spacing.xs,
-    paddingVertical: Spacing.xxs,
+    minHeight: Control.minTouch,
+    paddingLeft: Spacing.xs,
   },
   unitText: {
-    fontSize: FontSize.subheadline,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.primary,
-  },
-  hintRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    marginTop: Spacing.xs,
-  },
-  hintText: {
-    fontSize: FontSize.footnote,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
-    color: Colors.error,
+    color: Colors.primary,
   },
 });

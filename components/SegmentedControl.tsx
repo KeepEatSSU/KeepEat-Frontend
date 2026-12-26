@@ -8,13 +8,20 @@ import {
   FontWeight,
   Radius,
 } from "@/constants/theme";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
   error = false,
+  style,
 }: {
   options: readonly {
     value: T;
@@ -28,9 +35,10 @@ export function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
   /** 필수인데 고르지 않은 상태. */
   error?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[styles.track, error && styles.trackError]}>
+    <View style={[styles.track, error && styles.trackError, style]}>
       {options.map((option) => {
         const selected = option.value === value;
         return (

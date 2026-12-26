@@ -2,6 +2,7 @@ import { IngredientPickerSheet } from "@/components/IngredientPickerSheet";
 import { IngredientEditCard } from "@/components/IngredientEditCard";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
+import { GroupedList } from "@/components/GroupedList";
 import { ExpandableDatePicker } from "@/components/ExpandableDatePicker";
 import { useToast } from "@/components/Toast";
 import { Ionicons } from "@expo/vector-icons";
@@ -291,10 +292,7 @@ export default function AddConfirmScreen() {
     setValidationError("");
 
     const options = snapshot?.optionsByIngredientId.get(entry.id) ?? [];
-    const initial = resolveInitialStorageAndExpiry(
-      options,
-      purchaseDate,
-    );
+    const initial = resolveInitialStorageAndExpiry(options, purchaseDate);
 
     // Picking a new master is treated as a fresh context — reset the
     // manually-edited flag so storage changes can auto-update the expiry
@@ -356,29 +354,30 @@ export default function AddConfirmScreen() {
           // 스크롤. KAV가 영역 제어, 이건 자동 스크롤 — 이중 보강.
           automaticallyAdjustKeyboardInsets
         >
-          {/* Purchase date — compact variant since it's the page anchor. */}
-          <ExpandableDatePicker
-            label="구매일자"
-            value={purchaseDate}
-            // 달력은 maximumDate 로 막히지만 빠른 이동(+1일/+7일)은 상한을 보지
-            // 않는다 — 미래 구매일이 등록되지 않게 여기서 한 번 더 자른다 (detail 과 동일).
-            onChange={(next) => {
-              const now = new Date();
-              const clamped = next.getTime() > now.getTime() ? now : next;
-              setPurchaseDate(clamped);
-              // 카드의 자동 소비기한은 식재료/보관을 고른 시점의 구매일 기준
-              // (OCR 카드는 오늘 기준)이라 구매일을 옮기면 '구매일+평균' 이 깨진
-              // 채 등록됐다 — 직접 고른 값(expirationManuallySet, 빠른 칩 포함)은
-              // 두고 자동값만 새 구매일로 다시 맞춘다.
-              setItems((prev) =>
-                prev.map((it) =>
-                  reanchorAutoExpiryToPurchaseDate(it, snapshot, clamped),
-                ),
-              );
-            }}
-            maximumDate={new Date()}
-            variant="compact"
-          />
+          {/* 구매일자는 아래 모든 카드에 함께 쓰인다. */}
+          <GroupedList>
+            <ExpandableDatePicker
+              label="구매일자"
+              value={purchaseDate}
+              // 달력은 maximumDate 로 막히지만 빠른 이동(+1일/+7일)은 상한을 보지
+              // 않는다 — 미래 구매일이 등록되지 않게 여기서 한 번 더 자른다 (detail 과 동일).
+              onChange={(next) => {
+                const now = new Date();
+                const clamped = next.getTime() > now.getTime() ? now : next;
+                setPurchaseDate(clamped);
+                // 카드의 자동 소비기한은 식재료/보관을 고른 시점의 구매일 기준
+                // (OCR 카드는 오늘 기준)이라 구매일을 옮기면 '구매일+평균' 이 깨진
+                // 채 등록됐다 — 직접 고른 값(expirationManuallySet, 빠른 칩 포함)은
+                // 두고 자동값만 새 구매일로 다시 맞춘다.
+                setItems((prev) =>
+                  prev.map((it) =>
+                    reanchorAutoExpiryToPurchaseDate(it, snapshot, clamped),
+                  ),
+                );
+              }}
+              maximumDate={new Date()}
+            />
+          </GroupedList>
 
           {/* Ingredient cards */}
           {items.map((item) => (
@@ -395,14 +394,8 @@ export default function AddConfirmScreen() {
 
           {validationError !== "" && (
             <View style={styles.inlineValidation}>
-              <Ionicons
-                name="alert-circle"
-                size={17}
-                color={Colors.error}
-              />
-              <Text style={styles.inlineValidationText}>
-                {validationError}
-              </Text>
+              <Ionicons name="alert-circle" size={17} color={Colors.error} />
+              <Text style={styles.inlineValidationText}>{validationError}</Text>
             </View>
           )}
 

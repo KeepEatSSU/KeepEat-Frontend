@@ -18,7 +18,7 @@ import {
   Separator,
   Spacing,
 } from "@/constants/theme";
-import { Children, Fragment, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import { Text } from "@/components/Text";
 import {
   Pressable,
@@ -45,9 +45,9 @@ export function GroupedList({
   return (
     <View style={[styles.group, style]}>
       {rows.map((row, index) => (
-        <Fragment key={index}>
+        <Fragment key={isValidElement(row) ? row.key : index}>
           {index > 0 && (
-            <View style={[styles.separator, { marginLeft: separatorInset, marginRight: Spacing.lg }]} />
+            <View style={[styles.separator, { marginLeft: separatorInset }]} />
           )}
           {row}
         </Fragment>
@@ -102,6 +102,7 @@ const styles = StyleSheet.create({
   },
   separator: {
     ...Separator,
+    marginRight: Spacing.lg,
   },
   row: {
     flexDirection: "row",

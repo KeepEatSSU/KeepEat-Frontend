@@ -39,13 +39,6 @@ interface QuickExpiryPickerProps {
    */
   expirationDate: Date | null;
   onPick: (date: Date) => void;
-  /** "소비기한 빠른 선택" 라벨 표시 여부. 그룹 wrapping 안에서는 false. */
-  showLabel?: boolean;
-  /**
-   * 그룹 wrapping 안에 있을 때 true. 칩 배경을 wrapping과 대비되는 흰색으로
-   * 바꿔서 wrapping 안에 떠 있는 느낌을 살림.
-   */
-  inGroup?: boolean;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -58,8 +51,6 @@ export function QuickExpiryPicker({
   purchaseDate,
   expirationDate,
   onPick,
-  showLabel = true,
-  inGroup = false,
 }: QuickExpiryPickerProps) {
   const { snapshot } = useIngredientMaster();
 
@@ -80,8 +71,11 @@ export function QuickExpiryPicker({
   // — same source so the chip's label and its onPick result can never drift.
   // For API-sourced data `metric` is always "Days" (multiplier 1); for seed
   // fallback the multiplier converts to days.
-  const { min: minDays, avg: avgDays, max: maxDays } =
-    getStorageWindowDays(match);
+  const {
+    min: minDays,
+    avg: avgDays,
+    max: maxDays,
+  } = getStorageWindowDays(match);
 
   // Derive the active chip from the current expirationDate. Uses the *same*
   // formula as `apply` so clicking a chip and then comparing back hits 1-1.
@@ -96,31 +90,25 @@ export function QuickExpiryPicker({
   })();
 
   return (
-    <View style={styles.row}>
-      {showLabel && <Text style={styles.label}>소비기한 빠른 선택</Text>}
-      <View style={styles.buttons}>
-        <Btn
-          prefix="최소"
-          days={minDays}
-          active={activeMetric === "min"}
-          inGroup={inGroup}
-          onPress={() => apply(minDays)}
-        />
-        <Btn
-          prefix="평균"
-          days={avgDays}
-          active={activeMetric === "avg"}
-          inGroup={inGroup}
-          onPress={() => apply(avgDays)}
-        />
-        <Btn
-          prefix="최대"
-          days={maxDays}
-          active={activeMetric === "max"}
-          inGroup={inGroup}
-          onPress={() => apply(maxDays)}
-        />
-      </View>
+    <View style={styles.buttons}>
+      <Btn
+        prefix="최소"
+        days={minDays}
+        active={activeMetric === "min"}
+        onPress={() => apply(minDays)}
+      />
+      <Btn
+        prefix="평균"
+        days={avgDays}
+        active={activeMetric === "avg"}
+        onPress={() => apply(avgDays)}
+      />
+      <Btn
+        prefix="최대"
+        days={maxDays}
+        active={activeMetric === "max"}
+        onPress={() => apply(maxDays)}
+      />
     </View>
   );
 }
@@ -131,14 +119,12 @@ function Btn({
   prefix,
   days,
   active,
-  inGroup,
   onPress,
 }: {
   prefix: string;
   /** Raw day count — used only for the approximate-unit label. */
   days: number;
   active: boolean;
-  inGroup: boolean;
   onPress: () => void;
 }) {
   return (
@@ -146,7 +132,6 @@ function Btn({
       onPress={onPress}
       style={({ pressed }) => [
         styles.btn,
-        inGroup && styles.btnInGroup,
         active && styles.btnActive,
         pressed && (active ? styles.btnActivePressed : styles.btnPressed),
       ]}
@@ -172,17 +157,11 @@ function Btn({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  row: {
-    gap: Spacing.sm,
-  },
-  label: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
   buttons: {
     flexDirection: "row",
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.base,
   },
   btn: {
     flex: 1,
@@ -193,9 +172,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.xxs,
-  },
-  btnInGroup: {
-    backgroundColor: Colors.surfaceContainerLowest,
   },
   btnPressed: {
     ...Press.filled,
