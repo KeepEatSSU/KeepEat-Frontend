@@ -18,7 +18,6 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  Press,
   SheetStyle,
   Spacing,
 } from "@/constants/theme";
@@ -27,18 +26,10 @@ import Slider from "@react-native-community/slider";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
+import { SheetHeader } from "@/components/SheetHeader";
 import { Text } from "@/components/Text";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -216,17 +207,12 @@ export function RecipeFilterSheet({
   const matchCount = useMemo<number | null>(() => {
     if (!items) return null;
     const methodSet =
-      draft.cookingMethods.length > 0
-        ? new Set(draft.cookingMethods)
-        : null;
+      draft.cookingMethods.length > 0 ? new Set(draft.cookingMethods) : null;
     return items.reduce((n, r) => {
       if (methodSet && !methodSet.has(r.cookingMethod ?? "")) return n;
       if (draft.difficulty && r.difficulty !== draft.difficulty) return n;
       if (draft.myReaction && r.myReaction !== draft.myReaction) return n;
-      if (
-        draft.maxCalories < CAL_MAX &&
-        (r.calories ?? 0) > draft.maxCalories
-      )
+      if (draft.maxCalories < CAL_MAX && (r.calories ?? 0) > draft.maxCalories)
         return n;
       return n + 1;
     }, 0);
@@ -257,24 +243,16 @@ export function RecipeFilterSheet({
               sheetStyle,
             ]}
           >
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleZone}>
-                <View style={styles.handleBar} />
-              </View>
-            </GestureDetector>
-
-            <View style={styles.titleRow}>
-              <Text style={styles.title}>필터</Text>
-              <Pressable
-                onPress={reset}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="필터 초기화"
-                style={({ pressed }) => pressed && Press.plain}
-              >
-                <Text style={styles.resetText}>초기화</Text>
-              </Pressable>
-            </View>
+            <SheetHeader
+              title="필터"
+              onClose={close}
+              action={{
+                label: "초기화",
+                accessibilityLabel: "필터 초기화",
+                onPress: reset,
+              }}
+              pan={pan}
+            />
 
             <ScrollView
               style={styles.body}
@@ -380,17 +358,7 @@ export function RecipeFilterSheet({
 
             {/* ── Apply row ── */}
             <View style={styles.applyRow}>
-              <Button
-                label="취소"
-                onPress={close}
-                variant="gray"
-                style={styles.cancelBtn}
-              />
-              <Button
-                label="적용하기"
-                onPress={apply}
-                style={styles.applyBtn}
-              />
+              <Button label="적용하기" onPress={apply} />
             </View>
           </Animated.View>
         </View>
@@ -413,36 +381,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     ...SheetStyle.container,
-    paddingTop: Spacing.xs,
     maxHeight: "85%",
-  },
-  // 드래그 hit zone — 작은 4px 바만으론 잡기 어려우니 시트 최상단 전체
-  // 폭에 두툼한 padding으로 영역을 키운다. 시각은 동일(센터의 작은 바만 보임).
-  handleZone: {
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.base,
-    paddingHorizontal: Spacing.lg,
-  },
-  handleBar: {
-    ...SheetStyle.handle,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.base,
-  },
-  title: {
-    fontSize: FontSize.headline,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  resetText: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
-    color: Colors.primary,
   },
   body: {
     paddingHorizontal: Spacing.lg,
@@ -488,15 +427,7 @@ const styles = StyleSheet.create({
     color: Colors.outline,
   },
   applyRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
-  },
-  cancelBtn: {
-    flex: 1,
-  },
-  applyBtn: {
-    flex: 2,
   },
 });

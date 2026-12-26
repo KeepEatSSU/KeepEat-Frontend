@@ -14,26 +14,15 @@
  */
 
 import { useCallback, useRef } from "react";
-import {
-  Modal,
-  View,
-  Pressable,
-  StyleSheet,
-} from "react-native";
+import { Modal, View, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { GroupedList, GroupedRow } from "@/components/GroupedList";
+import { SheetHeader } from "@/components/SheetHeader";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
-import {
-  Colors,
-  SheetStyle,
-  Spacing,
-} from "@/constants/theme";
+import { Colors, SheetStyle, Spacing } from "@/constants/theme";
 
 // ─── Types & Data ─────────────────────────────────────────────────────────────
 
@@ -51,7 +40,12 @@ const MENU_ITEMS: {
   icon: keyof typeof Ionicons.glyphMap;
   action: keyof Pick<AddMenuSheetProps, "onGallery" | "onCamera" | "onManual">;
 }[] = [
-  { key: "gallery", label: "갤러리에서 선택", icon: "images", action: "onGallery" },
+  {
+    key: "gallery",
+    label: "갤러리에서 선택",
+    icon: "images",
+    action: "onGallery",
+  },
   { key: "camera", label: "사진 찍기", icon: "camera", action: "onCamera" },
   { key: "manual", label: "수동 입력", icon: "create", action: "onManual" },
 ];
@@ -121,15 +115,13 @@ export function AddMenuSheet({
               sheetStyle,
             ]}
           >
-            {/* Drag handle — handleRow가 hit zone 역할도 겸함 */}
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleRow}>
-                <View style={styles.handle} />
-              </View>
-            </GestureDetector>
+            <SheetHeader title="식재료 추가" onClose={close} pan={pan} />
 
             {/* Menu buttons */}
-            <GroupedList separatorInset={Spacing.lg + 24 + Spacing.base}>
+            <GroupedList
+              separatorInset={Spacing.lg + 24 + Spacing.base}
+              style={styles.list}
+            >
               {MENU_ITEMS.map((item) => (
                 <GroupedRow
                   key={item.key}
@@ -169,16 +161,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     ...SheetStyle.container,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xs,
   },
-  handleRow: {
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-  },
-  handle: {
-    ...SheetStyle.handle,
+  list: {
+    marginHorizontal: Spacing.lg,
   },
 });

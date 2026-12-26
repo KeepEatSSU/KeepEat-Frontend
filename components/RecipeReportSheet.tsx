@@ -29,11 +29,9 @@ import {
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
+import { SheetHeader } from "@/components/SheetHeader";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import { useToast } from "@/components/Toast";
 import { SUPPORT_EMAIL } from "@/constants/config";
@@ -231,11 +229,13 @@ export function RecipeReportSheet({
               sheetStyle,
             ]}
           >
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleZone}>
-                <View style={styles.handleBar} />
-              </View>
-            </GestureDetector>
+            <SheetHeader
+              title="레시피 신고하기"
+              onClose={requestClose}
+              closeDisabled={submitting}
+              closeTestID="recipe-report.cancel-button"
+              pan={pan}
+            />
 
             <ScrollView
               ref={scrollRef}
@@ -244,9 +244,6 @@ export function RecipeReportSheet({
               keyboardShouldPersistTaps="handled"
               onContentSizeChange={handleContentSizeChange}
             >
-              <Text style={styles.title} accessibilityRole="header">
-                레시피 신고하기
-              </Text>
               <Text style={styles.recipeName} numberOfLines={2}>
                 {recipeName}
               </Text>
@@ -283,9 +280,7 @@ export function RecipeReportSheet({
                           size={22}
                           color={selected ? Colors.primary : Colors.outline}
                         />
-                        <Text style={styles.reasonLabel}>
-                          {item.label}
-                        </Text>
+                        <Text style={styles.reasonLabel}>{item.label}</Text>
                       </Pressable>
                     </Fragment>
                   );
@@ -329,7 +324,11 @@ export function RecipeReportSheet({
                   style={styles.inlineError}
                   accessibilityLiveRegion="polite"
                 >
-                  <Ionicons name="alert-circle" size={17} color={Colors.error} />
+                  <Ionicons
+                    name="alert-circle"
+                    size={17}
+                    color={Colors.error}
+                  />
                   <Text style={styles.inlineErrorText}>{inlineError}</Text>
                 </View>
               )}
@@ -374,15 +373,6 @@ export function RecipeReportSheet({
 
             <View style={styles.actions}>
               <Button
-                label="취소"
-                testID="recipe-report.cancel-button"
-                onPress={requestClose}
-                disabled={submitting}
-                accessibilityState={{ disabled: submitting }}
-                variant="gray"
-                style={styles.cancelBtn}
-              />
-              <Button
                 label="신고하기"
                 testID="recipe-report.submit-button"
                 onPress={handleSubmit}
@@ -390,7 +380,6 @@ export function RecipeReportSheet({
                 accessibilityLabel="신고하기"
                 accessibilityState={{ disabled: !canSubmit, busy: submitting }}
                 loading={submitting}
-                style={styles.submitBtn}
               />
             </View>
           </Animated.View>
@@ -414,36 +403,21 @@ const styles = StyleSheet.create({
   },
   sheet: {
     ...SheetStyle.container,
-    paddingHorizontal: Spacing.lg,
     maxHeight: "88%",
     // 키보드가 KAV padding 으로 공간을 줄이면 시트가 위로 넘치지 않고 줄어든다.
     flexShrink: 1,
   },
-  // 드래그 hit zone — RecipeSortSheet 와 같은 크기.
-  handleZone: {
-    alignItems: "center",
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.base,
-    paddingHorizontal: Spacing.lg,
-  },
-  handleBar: {
-    ...SheetStyle.handle,
-  },
   scroll: {
+    paddingHorizontal: Spacing.lg,
     flexGrow: 0,
     // 시트가 줄면 스크롤 영역이 줄고 하단 actions 는 남는다.
     flexShrink: 1,
-  },
-  title: {
-    fontSize: FontSize.headline,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
   },
   recipeName: {
     fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    marginTop: Spacing.xs,
+    textAlign: "center",
     marginBottom: Spacing.lg,
   },
   sectionLabel: {
@@ -553,15 +527,8 @@ const styles = StyleSheet.create({
     color: Colors.outline,
   },
   actions: {
-    flexDirection: "row",
-    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.sm,
-  },
-  cancelBtn: {
-    alignSelf: "auto",
-  },
-  submitBtn: {
-    flex: 1,
   },
 });

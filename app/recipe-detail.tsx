@@ -55,6 +55,7 @@ import {
   mapIngredientToCreateRequest,
 } from "@/services/userIngredients";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
+import { SheetHeader } from "@/components/SheetHeader";
 import { IngredientEditCard } from "@/components/IngredientEditCard";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { RecipeReportSheet } from "@/components/RecipeReportSheet";
@@ -1026,9 +1027,11 @@ export default function RecipeDetailScreen() {
               { transform: [{ translateY: sheetTranslateY }] },
             ]}
           >
-            <View style={styles.modalHandle}>
-              <View style={styles.modalHandleBar} />
-            </View>
+            <SheetHeader
+              title="식재료 추가"
+              onClose={dismissAddModal}
+              closeDisabled={addSubmitting}
+            />
 
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -1073,41 +1076,13 @@ export default function RecipeDetailScreen() {
             </ScrollView>
 
             <View style={styles.modalActions}>
-              <Pressable
-                onPress={dismissAddModal}
-                disabled={addSubmitting}
-                style={({ pressed }) => [
-                  styles.modalCancelBtn,
-                  pressed && Press.filled,
-                ]}
-              >
-                <Text style={styles.modalCancelText}>취소</Text>
-              </Pressable>
-              <Pressable
+              <Button
+                label="내 냉장고에 추가하기"
                 onPress={handleAddToFridge}
                 disabled={isAddToFridgeDisabled}
-                accessibilityRole="button"
                 accessibilityState={{ disabled: isAddToFridgeDisabled }}
-                style={({ pressed }) => [
-                  styles.modalConfirmBtn,
-                  isAddToFridgeDisabled && styles.modalConfirmBtnDisabled,
-                  pressed &&
-                    !isAddToFridgeDisabled && Press.filled,
-                ]}
-              >
-                {addSubmitting ? (
-                  <ActivityIndicator color={Colors.onPrimary} />
-                ) : (
-                  <Text
-                    style={[
-                      styles.modalConfirmText,
-                      isAddToFridgeDisabled && styles.modalConfirmTextDisabled,
-                    ]}
-                  >
-                    내 냉장고에 추가하기
-                  </Text>
-                )}
-              </Pressable>
+                loading={addSubmitting}
+              />
             </View>
           </Animated.View>
         </KeyboardAvoidingView>
@@ -1392,21 +1367,13 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     ...SheetStyle.container,
-    paddingHorizontal: Spacing.lg,
     maxHeight: "80%",
     // 키보드가 KAV padding 으로 공간을 줄이면 시트가 위로 넘치지 않고 줄어든다
     // (RN 기본 flexShrink 0). 키보드가 없을 때는 영향 없다.
     flexShrink: 1,
   },
-  modalHandle: {
-    alignItems: "center",
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.sm,
-  },
-  modalHandleBar: {
-    ...SheetStyle.handle,
-  },
   modalScroll: {
+    paddingHorizontal: Spacing.lg,
     flexGrow: 0,
     // 시트가 줄면 스크롤 영역이 줄고 하단 modalActions(CTA)는 남는다.
     flexShrink: 1,
@@ -1442,42 +1409,8 @@ const styles = StyleSheet.create({
     color: Colors.error,
   },
   modalActions: {
-    flexDirection: "row",
-    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.sm,
-  },
-  modalCancelBtn: {
-    height: Control.buttonHeight,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalCancelText: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  modalConfirmBtn: {
-    flex: 1,
-    height: Control.buttonHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalConfirmBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  modalConfirmText: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onPrimary,
-  },
-  modalConfirmTextDisabled: {
-    color: Colors.onSurfaceVariant,
-    opacity: 0.45,
   },
 });
