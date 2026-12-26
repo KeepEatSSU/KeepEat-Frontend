@@ -1,6 +1,5 @@
 /**
- * 화면 맨 위 한 줄. 탭 화면은 왼쪽 큰 제목, 그 밖의 화면은 가운데 작은 제목을 쓴다.
- * 버튼은 모두 `HeaderButton`(원형 44) 이다.
+ * 화면 맨 위 한 줄. 버튼은 배경 없는 `HeaderIcon`, 식재료 상세만 원형 `HeaderButton` 이다.
  */
 
 import { Text } from "@/components/Text";
@@ -16,33 +15,6 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-
-export function LargeTitleHeader({
-  title,
-  right,
-}: {
-  /** 문자열이면 큰 제목, 노드(로고 등)면 그대로 그린다. */
-  title: ReactNode;
-  right?: ReactNode;
-}) {
-  return (
-    <View style={styles.large}>
-      {typeof title === "string" ? (
-        <Text
-          style={styles.largeTitle}
-          accessibilityRole="header"
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-        >
-          {title}
-        </Text>
-      ) : (
-        <View style={styles.titleSlot}>{title}</View>
-      )}
-      <View style={styles.actions}>{right}</View>
-    </View>
-  );
-}
 
 /** 배경 없는 아이콘 버튼만 두는 한 줄. 왼쪽에 뒤로·닫기, 오른쪽에 보조 동작을 둔다. */
 export function PlainHeader({ children }: { children: ReactNode }) {
@@ -125,7 +97,7 @@ export function HeaderTextButton({
   );
 }
 
-/** 탭 화면 헤더의 아이콘 버튼. 배경 없이 검색창이나 로고 옆에 둔다. */
+/** 배경 없는 헤더 아이콘 버튼. */
 export function HeaderIcon({
   icon,
   iconColor = Colors.onSurface,
@@ -203,30 +175,6 @@ const styles = StyleSheet.create({
     // 아이콘의 빈 폭만큼 당겨 오른쪽 끝을 카드와 맞춘다.
     paddingRight: Spacing.lg - (Control.minTouch - Control.navIcon) / 2,
     paddingBottom: Spacing.sm,
-  },
-  large: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.sm,
-    minHeight: Control.navBarHeight,
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.sm,
-  },
-  largeTitle: {
-    flex: 1,
-    fontSize: FontSize.title1,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-  },
-  titleSlot: {
-    flex: 1,
-    alignItems: "flex-start",
-  },
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
   },
   inline: {
     flexDirection: "row",

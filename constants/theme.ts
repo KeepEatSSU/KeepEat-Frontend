@@ -259,8 +259,6 @@ export const Control = {
   fieldHeight: 53,
   /** 검색 필드. 필드 자체는 36 이지만 터치 영역 44 를 그대로 필드 높이로 쓴다. */
   searchHeight: 44,
-  segmentedHeight: 32,
-  segmentedInset: 2,
   /** 내비게이션 바 한 줄 높이와 원형 버튼 지름. */
   navBarHeight: 54,
   navButton: 44,
