@@ -12,19 +12,13 @@
  */
 
 import { useEffect, useState } from "react";
-import {
-  Modal,
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-} from "react-native";
+import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
+import { SheetHeader } from "@/components/SheetHeader";
+import { Text } from "@/components/Text";
+import { Modal, View, Pressable, ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { CATEGORIES } from "@/constants/ingredients-master";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
@@ -32,9 +26,7 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
-  Radius,
-  Shadows,
+  SheetStyle,
   Spacing,
 } from "@/constants/theme";
 
@@ -101,22 +93,16 @@ export function FridgeCategorySheet({
               sheetStyle,
             ]}
           >
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleZone}>
-                <View style={styles.handleBar} />
-              </View>
-            </GestureDetector>
-
-            <View style={styles.titleRow}>
-              <Text style={styles.title}>카테고리 필터</Text>
-              <Pressable
-                onPress={reset}
-                hitSlop={8}
-                style={({ pressed }) => pressed && { opacity: 0.6 }}
-              >
-                <Text style={styles.resetText}>초기화</Text>
-              </Pressable>
-            </View>
+            <SheetHeader
+              title="카테고리 필터"
+              onClose={close}
+              action={{
+                label: "초기화",
+                accessibilityLabel: "필터 초기화",
+                onPress: reset,
+              }}
+              pan={pan}
+            />
 
             <ScrollView
               style={styles.body}
@@ -154,78 +140,12 @@ export function FridgeCategorySheet({
             </ScrollView>
 
             <View style={styles.applyRow}>
-              <Pressable
-                onPress={close}
-                style={({ pressed }) => [
-                  styles.cancelBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Text style={styles.cancelText}>취소</Text>
-              </Pressable>
-              <Pressable
-                onPress={apply}
-                style={({ pressed }) => [
-                  styles.applyBtn,
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-                ]}
-              >
-                <Text style={styles.applyText}>적용하기</Text>
-              </Pressable>
+              <Button label="적용하기" onPress={apply} />
             </View>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
     </Modal>
-  );
-}
-
-function Chip({
-  label,
-  count,
-  active,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  count?: number;
-  active: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      accessibilityState={{ selected: active, disabled }}
-      style={({ pressed }) => [
-        styles.chip,
-        active && styles.chipActive,
-        disabled && styles.chipDisabled,
-        pressed && !disabled && { opacity: 0.7 },
-      ]}
-    >
-      <Text
-        style={[
-          styles.chipText,
-          active && styles.chipTextActive,
-          disabled && styles.chipTextDisabled,
-        ]}
-      >
-        {label}
-      </Text>
-      {count !== undefined && (
-        <Text
-          style={[
-            styles.chipCount,
-            active && styles.chipCountActive,
-            disabled && styles.chipCountDisabled,
-          ]}
-        >
-          {count}
-        </Text>
-      )}
-    </Pressable>
   );
 }
 
@@ -239,135 +159,28 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingTop: Spacing.md,
+    ...SheetStyle.container,
     maxHeight: "85%",
-    ...Shadows.ambient,
-  },
-  // 드래그 hit zone — 작은 4px 바만으론 잡기 어려우니 시트 최상단 전체
-  // 폭에 두툼한 padding으로 영역을 키운다. 시각은 동일(센터의 작은 바만 보임).
-  handleZone: {
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.base,
-    paddingHorizontal: Spacing.xl,
-  },
-  handleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.base,
-  },
-  title: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-  },
-  resetText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
   },
   body: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: Spacing.md,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+    marginBottom: Spacing.sm,
   },
   chipsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: Spacing.sm,
   },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  chipActive: {
-    backgroundColor: Colors.primary,
-  },
-  // 0건 카테고리 — 시각적으로 분명히 죽이되 라벨/카운트는 보이게 (왜 못
-  // 누르는지 사용자가 즉시 이해 가능).
-  chipDisabled: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    opacity: 0.5,
-  },
-  chipText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-  },
-  chipTextActive: {
-    color: Colors.onPrimary,
-    fontWeight: FontWeight.bold,
-  },
-  chipTextDisabled: {
-    color: Colors.outline,
-  },
-  chipCount: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-  },
-  chipCountActive: {
-    color: "rgba(255, 255, 255, 0.85)",
-  },
-  chipCountDisabled: {
-    color: Colors.outline,
-  },
   applyRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
-  },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-  },
-  applyBtn: {
-    flex: 2,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Shadows.fab,
-  },
-  applyText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
   },
 });

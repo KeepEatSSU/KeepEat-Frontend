@@ -1,12 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import {
+  HeaderButton,
+  HeaderSpacer,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import {
   ActivityIndicator,
   Dimensions,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
@@ -16,13 +22,12 @@ import { CommonActions, useNavigation } from "@react-navigation/native";
 import ConfettiCannon from "react-native-confetti-cannon";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
   Radius,
-  LetterSpacing,
+  Spacing,
+  Control,
 } from "@/constants/theme";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
@@ -37,20 +42,11 @@ import {
 import {
   formatDDay,
   formatKoreanShortDate,
-  getDDayBadgeColor,
+  getDDayColor,
 } from "@/utils/dateUtils";
 import { createSubmitGuard } from "@/utils/submitGuard";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const STORAGE_CHIP: Record<
-  NonNullable<OwnedRecipeIngredientDto["storageType"]>,
-  { bg: string; text: string; label: string }
-> = {
-  냉장: { bg: "#E8F5E9", text: "#166534", label: "냉장" },
-  냉동: { bg: "#E0F2FE", text: "#0369A1", label: "냉동" },
-  실온: { bg: "#F5F5F4", text: "#44403C", label: "실온" },
-};
 
 // 실측(BE-RCP-5): 일괄 삭제는 all-or-nothing. 이미 지워진 id 가 하나라도 섞이면
 // 404 + code USER_INGREDIENT_NOT_FOUND 로 전체가 실패하고 나머지도 지워지지
@@ -310,22 +306,16 @@ export default function CookingCompleteScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="close"
           onPress={handleBack}
           disabled={submitting}
-          accessibilityRole="button"
           accessibilityLabel="닫기"
-          style={({ pressed }) => [
-            styles.headerBtn,
-            (pressed || submitting) && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.primary} />
-        </Pressable>
-        <Text style={styles.logo}>KeepEat</Text>
-        <View style={{ width: 44 }} />
-      </View>
+        />
+        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderSpacer />
+      </NavigationHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -377,18 +367,16 @@ export default function CookingCompleteScreen() {
         <View style={styles.cardList}>
           {ingredients.map((item) => {
             const isSelected = selectedIds.has(item.id);
-            const storageStyle = item.storageType
-              ? STORAGE_CHIP[item.storageType]
-              : null;
+            const storageText = item.storageType ?? "";
             const hasNickname =
               !!item.customName && item.customName !== item.name;
             const showDaysLeft = typeof item.daysLeft === "number";
             // 냉장고 탭과 동일한 D-N/D-Day/D+N 텍스트 + 4단계 status 색상.
-            // formatDDay/getDDayBadgeColor는 utils/dateUtils.ts에서 공유.
+            // formatDDay/getDDayColor는 utils/dateUtils.ts에서 공유.
             const dday = showDaysLeft
               ? formatDDay(item.daysLeft as number)
               : null;
-            const ddayColor = dday ? getDDayBadgeColor(dday.status) : undefined;
+            const ddayColor = dday ? getDDayColor(dday.status) : undefined;
             const purchaseText = item.purchaseDate
               ? `${formatKoreanShortDate(item.purchaseDate)} 구매`
               : "";
@@ -439,30 +427,12 @@ export default function CookingCompleteScreen() {
                       </Text>
                     )}
                   </View>
-
-                  {storageStyle && (
-                    <View
-                      style={[
-                        styles.storageChip,
-                        { backgroundColor: storageStyle.bg },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.storageChipText,
-                          { color: storageStyle.text },
-                        ]}
-                      >
-                        {storageStyle.label}
-                      </Text>
-                    </View>
-                  )}
                 </View>
 
-                {(purchaseText || dday) && (
+                {(storageText || purchaseText || dday) && (
                   <Text style={styles.toggleMeta}>
-                    {purchaseText}
-                    {purchaseText && dday ? " · " : ""}
+                    {[storageText, purchaseText].filter(Boolean).join(" · ")}
+                    {(storageText || purchaseText) && dday ? " · " : ""}
                     {dday && (
                       <Text style={[styles.toggleMeta, { color: ddayColor }]}>
                         {dday.text}
@@ -481,30 +451,14 @@ export default function CookingCompleteScreen() {
         contentStyle={styles.bottomArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
-          onPress={handleComplete}
-          disabled={submitting}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.ctaButton,
-            submitting && styles.ctaButtonDisabled,
-            pressed &&
-              !submitting && {
-                opacity: 0.85,
-                transform: [{ scale: 0.98 }],
-              },
-          ]}
-        >
-          {submitting ? (
-            <ActivityIndicator color={Colors.onPrimary} />
-          ) : (
-            <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
-              {selectedIds.size > 0
+        <Button
+          label={selectedIds.size > 0
                 ? `선택한 ${selectedIds.size}개 비우고 식사하러 가기`
                 : `비울 재료 없이 식사하러 가기`}
-            </Text>
-          )}
-        </Pressable>
+          onPress={handleComplete}
+          disabled={submitting}
+          loading={submitting}
+        />
       </GlassBottomBar>
 
       {/* ── Confetti ── */}
@@ -535,76 +489,52 @@ export default function CookingCompleteScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const COOKING_BG = "#F0FDF4";
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COOKING_BG,
+    backgroundColor: Colors.surface,
   },
   centered: {
     alignItems: "center",
     justifyContent: "center",
   },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: "#166534",
-    letterSpacing: LetterSpacing.tight,
-  },
-
   // Scroll
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 112,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Glass.bottomBarClearance,
   },
 
   // Hero
   hero: {
     alignItems: "center",
-    marginTop: Spacing.xxl + 8,
+    marginTop: Spacing.xl,
     marginBottom: Spacing.xxl,
   },
   heroTitle: {
-    fontSize: 30,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.title1,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
-    letterSpacing: LetterSpacing.tight,
     marginBottom: Spacing.sm,
   },
   heroSubtitle: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSecondaryContainer,
+    fontSize: FontSize.headline,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     textAlign: "center",
   },
 
   // Section
   sectionLabel: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.headline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     marginBottom: Spacing.xs,
   },
   sectionHint: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.lg,
   },
@@ -616,8 +546,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.lg,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
   },
@@ -627,7 +557,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -638,28 +568,16 @@ const styles = StyleSheet.create({
   },
   toggleCard: {
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.base,
     borderRadius: Radius.xl,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: "transparent",
-    gap: 6,
-    ...Platform.select({
-      ios: {
-        backgroundColor: "#FFFFFF",
-        shadowColor: "#191C1D",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-      },
-      android: {
-        backgroundColor: "#FFFFFF",
-        elevation: 1,
-      },
-    }),
+    backgroundColor: Colors.surfaceContainerLowest,
+    gap: Spacing.xs,
   },
   toggleCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: "#E8F5E9",
+    backgroundColor: Colors.secondaryContainer,
   },
   toggleTopRow: {
     flexDirection: "row",
@@ -667,9 +585,9 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   checkCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: Control.rowIcon,
+    height: Control.rowIcon,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outlineVariant,
     alignItems: "center",
@@ -684,11 +602,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "baseline",
-    gap: 6,
+    gap: Spacing.xs,
     flexWrap: "wrap",
   },
   toggleName: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
@@ -696,57 +614,29 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
   },
   toggleNickname: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     flexShrink: 1,
   },
-  storageChip: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  storageChipText: {
-    fontSize: 11,
-    fontWeight: FontWeight.semiBold,
-  },
   toggleMeta: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginLeft: 22 + Spacing.md, // align under name (checkCircle + gap)
   },
   toggleMetaUrgent: {
     color: Colors.error,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
 
   // Bottom CTA
   bottomArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   // 고정 height 는 큰 글꼴에서 "선택한 N개 비우고 식사하러 가기"가 2줄이 되면
   // 버튼 밖으로 삐져나갔다. minHeight 로 늘어나게 하고, 텍스트는
   // maxFontSizeMultiplier 1.3 으로 묶어 하단 바가 scrollContent
   // paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
-  ctaButton: {
-    minHeight: Glass.bottomBarActionHeight,
-    backgroundColor: GlassAction.primaryBackground,
-    borderRadius: Radius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
-  },
-  ctaButtonDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  ctaText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-    // 큰 글꼴에서 2줄이 되면 줄이 왼쪽으로 붙는다 — 1줄일 때는 영향 없음.
-    textAlign: "center",
-  },
 });

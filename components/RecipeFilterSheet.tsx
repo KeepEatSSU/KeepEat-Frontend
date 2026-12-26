@@ -18,26 +18,18 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
-  Radius,
-  Shadows,
+  SheetStyle,
   Spacing,
 } from "@/constants/theme";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import Slider from "@react-native-community/slider";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
+import { SheetHeader } from "@/components/SheetHeader";
+import { Text } from "@/components/Text";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -215,17 +207,12 @@ export function RecipeFilterSheet({
   const matchCount = useMemo<number | null>(() => {
     if (!items) return null;
     const methodSet =
-      draft.cookingMethods.length > 0
-        ? new Set(draft.cookingMethods)
-        : null;
+      draft.cookingMethods.length > 0 ? new Set(draft.cookingMethods) : null;
     return items.reduce((n, r) => {
       if (methodSet && !methodSet.has(r.cookingMethod ?? "")) return n;
       if (draft.difficulty && r.difficulty !== draft.difficulty) return n;
       if (draft.myReaction && r.myReaction !== draft.myReaction) return n;
-      if (
-        draft.maxCalories < CAL_MAX &&
-        (r.calories ?? 0) > draft.maxCalories
-      )
+      if (draft.maxCalories < CAL_MAX && (r.calories ?? 0) > draft.maxCalories)
         return n;
       return n + 1;
     }, 0);
@@ -256,24 +243,16 @@ export function RecipeFilterSheet({
               sheetStyle,
             ]}
           >
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleZone}>
-                <View style={styles.handleBar} />
-              </View>
-            </GestureDetector>
-
-            <View style={styles.titleRow}>
-              <Text style={styles.title}>필터</Text>
-              <Pressable
-                onPress={reset}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="필터 초기화"
-                style={({ pressed }) => pressed && { opacity: 0.6 }}
-              >
-                <Text style={styles.resetText}>초기화</Text>
-              </Pressable>
-            </View>
+            <SheetHeader
+              title="필터"
+              onClose={close}
+              action={{
+                label: "초기화",
+                accessibilityLabel: "필터 초기화",
+                onPress: reset,
+              }}
+              pan={pan}
+            />
 
             <ScrollView
               style={styles.body}
@@ -379,63 +358,12 @@ export function RecipeFilterSheet({
 
             {/* ── Apply row ── */}
             <View style={styles.applyRow}>
-              <Pressable
-                onPress={close}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.cancelBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Text style={styles.cancelText}>취소</Text>
-              </Pressable>
-              <Pressable
-                onPress={apply}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.applyBtn,
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-                ]}
-              >
-                {/* 모든 호출처에서 동일한 라벨 — 매칭 개수는 위 hint 줄에서
-                    개수를 아는 화면만 분리 표시. */}
-                <Text style={styles.applyText}>적용하기</Text>
-              </Pressable>
+              <Button label="적용하기" onPress={apply} />
             </View>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
     </Modal>
-  );
-}
-
-// ─── Chip ─────────────────────────────────────────────────────────────────────
-
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      // TalkBack/VoiceOver 가 "선택됨"을 읽어 무엇이 적용됐는지 알 수 있게.
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      style={({ pressed }) => [
-        styles.chip,
-        active && styles.chipActive,
-        pressed && { opacity: 0.7 },
-      ]}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -449,57 +377,20 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingTop: Spacing.md,
+    ...SheetStyle.container,
     maxHeight: "85%",
-    ...Shadows.ambient,
-  },
-  // 드래그 hit zone — 작은 4px 바만으론 잡기 어려우니 시트 최상단 전체
-  // 폭에 두툼한 padding으로 영역을 키운다. 시각은 동일(센터의 작은 바만 보임).
-  handleZone: {
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.base,
-    paddingHorizontal: Spacing.xl,
-  },
-  handleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.base,
-  },
-  title: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-  },
-  resetText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
   },
   body: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: Spacing.md,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+    marginBottom: Spacing.sm,
   },
   sectionLabelSpaced: {
     marginTop: Spacing.lg,
@@ -509,24 +400,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.sm,
   },
-  chip: {
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  chipActive: {
-    backgroundColor: Colors.primary,
-  },
-  chipText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-  },
-  chipTextActive: {
-    color: Colors.onPrimary,
-    fontWeight: FontWeight.bold,
-  },
   caloriesHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -534,7 +407,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   caloriesValue: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     marginTop: Spacing.lg,
@@ -543,47 +416,18 @@ const styles = StyleSheet.create({
   // 0건 변형은 톤만 살짝 죽여 "비활성/없음" 시그널을 주지만 버튼은 그대로
   // 활성(0건 결과도 유효한 적용 결과).
   matchHint: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
   },
   matchHintEmpty: {
     color: Colors.outline,
   },
   applyRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
-  },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-  },
-  applyBtn: {
-    flex: 2,
-    paddingVertical: Spacing.base,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Shadows.fab,
-  },
-  applyText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
   },
 });

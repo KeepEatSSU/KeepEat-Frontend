@@ -1,10 +1,19 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
+  HeaderButton,
+  HeaderSide,
+  HeaderTextButton,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { FormRow, formRowInput } from "@/components/FormRow";
+import { GroupedList } from "@/components/GroupedList";
+import { StorageExpirySection } from "@/components/StorageExpirySection";
+import { TextInput } from "@/components/Text";
+import {
   View,
-  Text,
   ScrollView,
-  Pressable,
-  TextInput,
   ActivityIndicator,
   StyleSheet,
   BackHandler,
@@ -16,26 +25,14 @@ import {
   useRouter,
 } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { ExpandableDatePicker } from "@/components/ExpandableDatePicker";
-import { QuickExpiryPicker } from "@/components/QuickExpiryPicker";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { withParticle } from "@/utils/koreanParticle";
 import { IngredientIcon } from "@/components/IngredientIcon";
 import { useToast } from "@/components/Toast";
-import {
-  Colors,
-  Spacing,
-  FontSize,
-  FontWeight,
-  Glass,
-  GlassAction,
-  Radius,
-  Shadows,
-  LetterSpacing,
-} from "@/constants/theme";
+import { Colors, Glass, Spacing } from "@/constants/theme";
 import {
   UNITS,
   STORAGE_OPTIONS,
@@ -52,7 +49,6 @@ import {
 } from "@/services/userIngredients";
 import { getErrorMessage, getErrorStatus } from "@/services/api";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
-import { mapStorageTypeFromApi } from "@/services/userIngredients";
 import { CapacityInput } from "@/components/CapacityInput";
 import {
   addDays,
@@ -74,49 +70,11 @@ function sameDay(a: Date, b: Date): boolean {
 
 /* ── Storage Chips ── */
 
-function StorageChips({
-  selected,
-  onSelect,
-}: {
-  selected: StorageType;
-  onSelect: (v: StorageType) => void;
-}) {
-  return (
-    <View style={styles.storageRow}>
-      {STORAGE_OPTIONS.map(({ key, label }) => {
-        const isActive = selected === key;
-        return (
-          <Pressable
-            key={key}
-            onPress={() => onSelect(key)}
-            // 등록 카드(IngredientEditCard)의 보관 칩과 같은 라벨/상태 — 없으면
-            // TalkBack 이 '냉장' 텍스트만 읽고 버튼·선택 여부를 알리지 않는다.
-            accessibilityRole="button"
-            accessibilityLabel={`${label} 보관 방법`}
-            accessibilityState={{ selected: isActive }}
-            style={({ pressed }) => [
-              styles.storageChip,
-              isActive && styles.storageChipActive,
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <Text
-              style={[
-                styles.storageChipText,
-                isActive && styles.storageChipTextActive,
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/* ── Tip Card ── */
-
+const STORAGE_SEGMENTS = STORAGE_OPTIONS.map(({ key, label }) => ({
+  value: key,
+  label,
+  accessibilityLabel: `${label} 보관 방법`,
+}));
 
 // ─── Detail Screen ────────────────────────────────────────────────────────────
 
@@ -260,7 +218,10 @@ export default function DetailScreen() {
   if (loadError) {
     return (
       <ErrorScreen
-        message={getErrorMessage(loadErrorObj, "식재료 정보를 불러오지 못했어요")}
+        message={getErrorMessage(
+          loadErrorObj,
+          "식재료 정보를 불러오지 못했어요",
+        )}
         subMessage="잠시 후 다시 시도해 주세요"
         onRetry={handleRetry}
       />
@@ -272,7 +233,11 @@ export default function DetailScreen() {
       <View
         style={[
           styles.screen,
-          { paddingTop: insets.top, alignItems: "center", justifyContent: "center" },
+          {
+            paddingTop: insets.top,
+            alignItems: "center",
+            justifyContent: "center",
+          },
         ]}
       >
         <ActivityIndicator color={Colors.primary} />
@@ -310,7 +275,6 @@ function DetailEditor({
   // ── State ──
   const [name] = useState(init.name);
   const [nickname, setNickname] = useState(init.nickname);
-  const [nicknameFocused, setNicknameFocused] = useState(false);
   const [capacity, setCapacity] = useState(init.capacity);
   const [unit, setUnit] = useState<Unit>(init.unit);
   const [purchaseDate, setPurchaseDate] = useState(init.purchaseDate);
@@ -336,22 +300,6 @@ function DetailEditor({
   // Trust the backend `isCustom` when present; otherwise infer from whether
   // the name resolved to a master entry. Drives the avatar (pen vs photo).
   const isCustom = init.isCustom || masterIngredientId == null;
-
-  // Whether the quick-expiry chips will actually render — mirrors
-  // QuickExpiryPicker's internal `match` check so we can decide between the
-  // grouped (chips + date) card and the standalone date picker. Same pattern
-  // IngredientEditCard uses in the add flow.
-  const hasQuickExpiry = useMemo(() => {
-    if (masterIngredientId == null) return false;
-    const opts = snapshot?.optionsByIngredientId.get(masterIngredientId);
-    if (!opts) return false;
-    const apiStorage = mapStorageTypeFromApi
-      // mapStorageTypeFromApi maps the other direction (api → domain). We need
-      // domain → api here, so do an explicit lookup against the same options.
-      ? opts.find((o) => mapStorageTypeFromApi(o.storageType) === storage)
-      : undefined;
-    return !!apiStorage;
-  }, [masterIngredientId, storage, snapshot]);
 
   const handleStorageChange = (newStorage: StorageType) => {
     setStorage(newStorage);
@@ -566,10 +514,6 @@ function DetailEditor({
     }
   };
 
-  const cycleUnit = () => {
-    setUnit((prev) => UNITS[(UNITS.indexOf(prev) + 1) % UNITS.length]);
-  };
-
   // 삭제 확인 부제 — 무엇을 지우는지 말한다. 이름이 비어 있는 행(빈 customName)
   // 은 대상 없이 묻는다. `name` 은 이 편집기가 떠 있는 동안 바뀌지 않는다.
   const deleteTarget =
@@ -579,46 +523,33 @@ function DetailEditor({
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={tryClose}
-          disabled={submitting}
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          accessibilityState={{ disabled: submitting }}
-          style={({ pressed }) => [
-            styles.headerBtn,
-            submitting && styles.headerActionDisabled,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.onSurface} />
-        </Pressable>
+      <NavigationHeader>
+        <HeaderSide align="left">
+          <HeaderButton
+            icon="close"
+            onPress={tryClose}
+            disabled={submitting}
+            accessibilityLabel="닫기"
+            accessibilityState={{ disabled: submitting }}
+          />
+        </HeaderSide>
 
         {/* Name title — 읽기 전용. 수정 API 가 master ingredientId 변경을
             지원하지 않아 식재료 종류는 여기서 바꿀 수 없다(바꾸려면 삭제 후
             재등록). 지원되기 전까지 선택 UI(chevron/피커)를 두지 않는다. */}
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {name}
-          </Text>
-        </View>
+        <HeaderTitle>{name}</HeaderTitle>
 
-        <Pressable
-          onPress={() => setDeleteModalVisible(true)}
-          disabled={submitting}
-          accessibilityRole="button"
-          accessibilityLabel="식재료 삭제"
-          accessibilityState={{ disabled: submitting }}
-          style={({ pressed }) => [
-            styles.deleteBtn,
-            submitting && styles.headerActionDisabled,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Text style={styles.deleteBtnText}>삭제</Text>
-        </Pressable>
-      </View>
+        <HeaderSide align="right">
+          <HeaderTextButton
+            label="삭제"
+            destructive
+            onPress={() => setDeleteModalVisible(true)}
+            disabled={submitting}
+            accessibilityLabel="식재료 삭제"
+            accessibilityState={{ disabled: submitting }}
+          />
+        </HeaderSide>
+      </NavigationHeader>
 
       {/* ── Content ── */}
       <ScrollView
@@ -635,131 +566,62 @@ function DetailEditor({
           <IngredientIcon
             ingredientId={masterIngredientId}
             isCustom={isCustom}
-            size={88}
+            size={104}
           />
         </View>
 
-        {/* Hero — inline editable nickname */}
-        <View style={styles.hero}>
-          <View
-            style={[
-              styles.heroInputWrap,
-              nicknameFocused && styles.heroInputWrapFocused,
-            ]}
+        <GroupedList style={styles.group}>
+          {/* 마스터 항목의 별명은 선택 입력이고 이름은 헤더에 있다. 커스텀 항목은
+              이 칸이 곧 표시 이름이라 필수. 서버 customName 상한은 100자 —
+              초과하면 PATCH 가 409 DATA_CONFLICT 로 실패해 원인을 알 수 없다. */}
+          <FormRow
+            label={nicknameIsDisplayName ? "이름" : "별명"}
+            errorText={nameError}
           >
             <TextInput
               value={nickname}
               onChangeText={setNickname}
-              onFocus={() => setNicknameFocused(true)}
-              onBlur={() => setNicknameFocused(false)}
-              style={styles.heroInput}
+              style={formRowInput}
               multiline
               returnKeyType="done"
               blurOnSubmit
-              // 서버 customName 상한 — 초과하면 PATCH 가 409 DATA_CONFLICT 로
-              // 실패해 원인을 알 수 없다.
               maxLength={100}
-              // 마스터 항목의 별명은 선택 입력이고 이름은 이미 헤더에 있다 —
-              // '이름을 입력하세요' 는 큰 회색 제목처럼 보여 필수로 오해됐다
-              // (실기 QA 19). 커스텀 항목은 이 칸이 곧 표시 이름이라 필수.
               placeholder={
-                nicknameIsDisplayName ? "이름을 입력해주세요" : "별명 (선택)"
+                nicknameIsDisplayName ? "이름을 입력해주세요" : "선택"
               }
               placeholderTextColor={Colors.outline}
-              accessibilityLabel={nicknameIsDisplayName ? "이름" : "별명 (선택)"}
+              accessibilityLabel={
+                nicknameIsDisplayName ? "이름" : "별명 (선택)"
+              }
             />
-          </View>
-          <View style={styles.heroUnderline} />
-          {nameError !== "" && (
-            <View style={[styles.errorRow, styles.heroErrorRow]}>
-              <Ionicons
-                name="information-circle"
-                size={14}
-                color={Colors.error}
-              />
-              <Text style={styles.errorText}>{nameError}</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Controls */}
-        <View style={styles.controls}>
-          <View style={styles.fieldWithError}>
-            <CapacityInput
-              label="수량"
-              value={capacity}
-              unit={unit}
-              onValueChange={setCapacity}
-              onUnitPress={cycleUnit}
-              hasError={quantityError !== ""}
-            />
-            {quantityError !== "" && (
-              <View style={styles.errorRow}>
-                <Ionicons
-                  name="information-circle"
-                  size={14}
-                  color={Colors.error}
-                />
-                <Text style={styles.errorText}>{quantityError}</Text>
-              </View>
-            )}
-          </View>
-
+          </FormRow>
+          <CapacityInput
+            label="수량"
+            value={capacity}
+            unit={unit}
+            onValueChange={setCapacity}
+            onUnitChange={setUnit}
+            errorText={quantityError}
+          />
           <ExpandableDatePicker
             label="구매일자"
             value={purchaseDate}
             onChange={handlePurchaseDateChange}
             maximumDate={today}
-            suffix="구매"
           />
+        </GroupedList>
 
-          <StorageChips selected={storage} onSelect={handleStorageChange} />
-
-          {/* Expiry group: chips + date picker wrapped in a single labeled
-              container so the connection between them reads visually. Same
-              shape as the add-confirm card. Falls back to standalone date
-              picker when there's no master-record match for these chips. */}
-          <View style={styles.fieldWithError}>
-            {hasQuickExpiry ? (
-              <View style={styles.expiryGroup}>
-                <Text style={styles.expiryGroupLabel}>소비기한</Text>
-                <QuickExpiryPicker
-                  ingredientId={masterIngredientId}
-                  storage={storage}
-                  purchaseDate={purchaseDate}
-                  expirationDate={expirationDate}
-                  onPick={setExpirationDate}
-                  showLabel={false}
-                  inGroup
-                />
-                <ExpandableDatePicker
-                  value={expirationDate}
-                  onChange={setExpirationDate}
-                  suffix="까지"
-                />
-              </View>
-            ) : (
-              <ExpandableDatePicker
-                label="소비기한"
-                value={expirationDate}
-                onChange={setExpirationDate}
-                suffix="까지"
-              />
-            )}
-            {expiryError !== "" && (
-              <View style={styles.errorRow}>
-                <Ionicons
-                  name="information-circle"
-                  size={14}
-                  color={Colors.error}
-                />
-                <Text style={styles.errorText}>{expiryError}</Text>
-              </View>
-            )}
-          </View>
-
-        </View>
-
+        <StorageExpirySection
+          storage={storage}
+          storageOptions={STORAGE_SEGMENTS}
+          onStorageChange={handleStorageChange}
+          ingredientId={masterIngredientId}
+          purchaseDate={purchaseDate}
+          expirationDate={expirationDate}
+          onExpirationChange={setExpirationDate}
+          expirationError={expiryError}
+          style={styles.group}
+        />
       </ScrollView>
 
       {/* ── Bottom-fixed save action ── */}
@@ -767,27 +629,13 @@ function DetailEditor({
         contentStyle={styles.saveBtnArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
+        <Button
+          label="수정 완료"
           onPress={handleSaveAndExit}
           disabled={!canSave}
-          accessibilityRole="button"
           accessibilityLabel="수정 완료"
           accessibilityState={{ disabled: !canSave }}
-          style={({ pressed }) => [
-            styles.saveBtn,
-            canSave ? styles.saveBtnActive : styles.saveBtnDisabled,
-            pressed && canSave && { opacity: 0.9 },
-          ]}
-        >
-          <Text
-            style={[
-              styles.saveBtnText,
-              !canSave && styles.saveBtnTextDisabled,
-            ]}
-          >
-            수정 완료
-          </Text>
-        </Pressable>
+        />
       </GlassBottomBar>
 
       {/* ── Unsaved-changes Modal — surfaces on back when there are pending edits ── */}
@@ -834,190 +682,29 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.base,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerActionDisabled: {
-    opacity: 0.4,
-  },
-  // 긴 이름이 양옆 버튼을 밀어내지 않게 줄어들며 말줄임된다.
-  headerTitleWrap: {
-    flexShrink: 1,
-    marginHorizontal: Spacing.sm,
-  },
-  headerTitle: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
-  deleteBtn: {
-    backgroundColor: Colors.surfaceContainerHigh,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.lg,
-  },
-  deleteBtnText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-  },
-
   // Scroll — bottom glass action overlays the content; leave breathing room
   // so the final controls can scroll above the button.
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 112,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Glass.bottomBarClearance,
   },
 
   // ── Bottom save action ──
   saveBtnArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
-  },
-  saveBtn: {
-    height: Glass.bottomBarActionHeight,
-    borderRadius: Radius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
-  },
-  saveBtnActive: {
-    backgroundColor: GlassAction.primaryBackground,
-  },
-  saveBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  saveBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-    letterSpacing: LetterSpacing.tight,
-  },
-  saveBtnTextDisabled: {
-    color: Colors.outline,
   },
 
   // Icon slot (sits between header and hero nickname)
   iconSlot: {
     alignItems: "center",
-    marginTop: Spacing.xl,
-  },
-
-  // Hero
-  hero: {
-    alignItems: "center",
     marginTop: Spacing.base,
-    marginBottom: 40,
-  },
-  heroInputWrap: {
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    marginBottom: 6,
-  },
-  heroInputWrapFocused: {
-    backgroundColor: "rgba(0, 109, 55, 0.06)",
-  },
-  heroInput: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    textAlign: "center",
-    padding: 0,
-    margin: 0,
-  },
-  heroUnderline: {
-    height: 4,
-    width: "80%",
-    backgroundColor: "rgba(46, 204, 113, 0.25)",
-    borderRadius: Radius.full,
   },
 
-  // Controls container
-  controls: {
-    gap: Spacing.xl,
-  },
-
-  // Inline validation — mirrors IngredientEditCard.errorRow/errorText so the
-  // add flow and the detail screen read the same.
-  fieldWithError: {
-    gap: Spacing.sm,
-  },
-  errorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-  },
-  heroErrorRow: {
-    marginTop: Spacing.sm,
-  },
-  errorText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.error,
-  },
-
-  // ── Storage Chips ──
-  storageRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-  },
-  storageChip: {
-    flex: 1,
-    // Match ExpandableDatePicker header paddingVertical (Spacing.md) for identical field height
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  storageChipActive: {
-    backgroundColor: Colors.primary,
-    ...Shadows.fab,
-    borderWidth: 3,
-    borderColor: "rgba(46, 204, 113, 0.20)",
-  },
-  storageChipText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-  },
-  storageChipTextActive: {
-    color: Colors.onPrimary,
-  },
-
-  // Expiry group — mirrors IngredientEditCard.expiryGroup/expiryGroupLabel.
-  // Visual contract is shared with the add-confirm card; if the styling
-  // drifts, sync both call sites (a future round can extract this into a
-  // shared ExpiryGroupCard component).
-  expiryGroup: {
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.lg,
-    padding: Spacing.base,
-    gap: Spacing.sm,
-  },
-  expiryGroupLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
+  group: {
+    marginTop: Spacing.lg,
   },
 });

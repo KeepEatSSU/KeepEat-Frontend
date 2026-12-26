@@ -73,15 +73,15 @@ export function formatDDay(daysLeft: number): {
  * 4단계 status를 화면 색으로 매핑 — 냉장고 카드/요리완료창 등에서 공유.
  * (이전 app/(tabs)/index.tsx 로컬 함수를 utils로 이동, 구현/시그니처 동일.)
  */
-export function getDDayBadgeColor(status: string): string {
+export function getDDayColor(status: string): string {
   switch (status) {
     case "expired":
     case "urgent":
       return Colors.error;
     case "caution":
-      return "#F9A825";
+      return Colors.tertiary;
     default:
-      return Colors.primary;
+      return Colors.outline;
   }
 }
 

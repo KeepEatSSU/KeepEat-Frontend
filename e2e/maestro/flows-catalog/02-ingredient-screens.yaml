@@ -6,7 +6,7 @@ appId: com.kp.app.demo
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml
 - tapOn:
-    text: "냉장고"
+    id: "tabbar.home-tab"
 - extendedWaitUntil:
     notVisible:
       text: "냉장고 문을 여는 중..."
@@ -54,7 +54,7 @@ appId: com.kp.app.demo
     id: "ingredient-picker.close-button"
 - extendedWaitUntil:
     visible:
-      text: "구매일자"
+      text: "구매일자.*"
     timeout: 10000
 # 캡처: 수동 등록 진입 화면
 - takeScreenshot: ${SCREENSHOT_DIR}/add-manual

@@ -2,7 +2,7 @@
 
 ## 진입점
 
-`app/(tabs)/_layout.tsx`의 중앙 FAB가 `AddMenuSheet`를 연다.
+`app/(tabs)/_layout.tsx`의 탭 바 추가 버튼이 `AddMenuSheet`를 연다.
 
 확인된 선택지:
 
@@ -10,13 +10,13 @@
 - 카메라: 권한 확인/요청 후 `ImagePicker.launchCameraAsync()` 후 `/crop?uri=...`
 - 직접 추가: `/add-confirm?mode=manual`
 
-`app/(tabs)/add.tsx`는 실제 입력 화면이 아니라 중앙 FAB 자리를 만들기 위한 탭 라우트다. `FloatingTabBar`가 `route.name === "add"` 자리에 FAB를 그리므로 `Tabs.Screen name="add"`와 파일은 유지해야 한다. FAB는 시트만 열고 이 라우트로 이동하지 않는다. 딥링크(`keepeat://add`) 등으로 직접 진입하면 `<Redirect href="/(tabs)" />`로 냉장고 홈에 돌려보낸다.
+`app/(tabs)/add.tsx`는 실제 입력 화면이 아니라 탭 바 추가 버튼 자리를 만들기 위한 탭 라우트다. `FloatingTabBar`가 `route.name === "add"` 자리에 추가 버튼을 그리므로 `Tabs.Screen name="add"`와 파일은 유지해야 한다. 추가 버튼은 시트만 열고 이 라우트로 이동하지 않는다. 딥링크(`keepeat://add`) 등으로 직접 진입하면 `<Redirect href="/(tabs)" />`로 냉장고 홈에 돌려보낸다.
 
 ## 수동 등록
 
 경로:
 
-1. FAB
+1. 탭 바 추가 버튼
 2. 직접 추가
 3. `/add-confirm?mode=manual`
 
@@ -52,6 +52,25 @@
 - Android 하드웨어 뒤로가기는 입력이 하나라도 있으면(이름/닉네임/수량/보관/마스터 연결/내 재료 중 하나) `등록 취소` ConfirmModal을 띄운다. 빈 카드만 있거나 카드가 0개면 가로채지 않고 기본 뒤로가기로 빠진다(`e2e/maestro/flows-catalog/02-ingredient-screens.yaml`이 이 경로를 쓴다). 가로채기는 화면이 focus인 동안에만 등록된다(`useFocusEffect`) — 푸시 탭으로 다른 화면이 위에 push된 동안에는 그 화면의 뒤로가기를 막지 않는다.
 - `등록 취소` ConfirmModal이 떠 있을 때 Android 뒤로가기는 모달만 닫는다(`계속 작성`과 동일). 식재료 선택 피커가 떠 있으면 피커가 먼저 닫힌다.
 
+## 등록 카드 구성
+
+`components/IngredientEditCard.tsx`(레시피 상세의 추가 시트도 같은 카드):
+
+- 첫 카드: 그림과 이름, `내 재료` 선택과 안내, 상세 이름, 수량. `내 재료`는 이름을 목록에서 고를지 직접 쓸지 정하므로 이름 아래에 둔다
+- 둘째 카드(`StorageExpirySection`): 보관 방법 → 그 보관 방법의 최소·평균·최대 → 소비기한
+- 구매일자는 모든 재료에 함께 적용되어 카드 밖 맨 위에 둔다
+
+소비기한 자리의 표시(`getDraftExpiryDisplay`, 저장·검증·자동 계산과 무관):
+
+| 상태 | 표시 |
+| --- | --- |
+| 직접 고른 날짜, 보관 방법 기준으로 계산한 날짜 | 날짜 |
+| 식재료를 고르기 전 | `식재료 선택 후 계산` |
+| 보관 방법을 고르기 전 | `보관 방법 선택 후 계산` |
+| 기준 정보가 없는 재료(내 재료 등) | 임시 날짜와 `기준 정보가 없어 임시로 넣은 날짜예요` |
+
+날짜를 숨긴 상태에서는 이름이나 보관 방법이 비어 있어 등록되지 않는다. OCR 응답에는 소비기한이 없다. OCR 카드의 처음 날짜도 앱이 넣은 값이라 같은 규칙을 따른다.
+
 ## 수량 입력 커밋 시점
 
 `components/CapacityInput.tsx`에서 확인된 동작(등록 카드, `detail`, `recipe-detail` 추가 시트 공통):
@@ -65,7 +84,7 @@
 
 경로:
 
-1. FAB
+1. 탭 바 추가 버튼
 2. 갤러리 또는 카메라
 3. `/crop?uri=...`
 4. `식재료 인식하기` 버튼(구 `OCR 하기`)으로 crop 후 `parseReceiptImage()`

@@ -25,8 +25,8 @@ appId: com.kp.app.demo
       - hideKeyboard
       - tapOn:
           id: "login.submit-button"
-# 홈(하단 탭)이 뜰 때까지 대기 — "마이" 탭 라벨은 (tabs) 진입 후 항상 렌더된다.
+# 홈(하단 탭)이 뜰 때까지 대기 — 마이 탭 아이콘은 (tabs) 진입 후 항상 렌더된다.
 - extendedWaitUntil:
     visible:
-      text: "마이"
+      id: "tabbar.mypage-tab"
     timeout: 20000

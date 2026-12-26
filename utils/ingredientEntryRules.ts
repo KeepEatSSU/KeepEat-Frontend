@@ -188,6 +188,32 @@ export function getDraftStorageOptions(
 }
 
 /**
+ * 등록 카드가 소비기한 자리에 무엇을 보일지. 저장되는 값은 바꾸지 않는다.
+ *
+ * - `value`: 직접 고른 날짜, 또는 고른 보관 방법의 기준으로 계산한 날짜
+ * - `needs-ingredient` / `needs-storage`: 아직 계산 전이라 날짜를 숨긴다. 이
+ *   상태로는 등록도 막혀 있어(이름·보관 필수) 숨긴 날짜가 저장되지 않는다
+ * - `provisional`: 기준 정보가 없어 임시 날짜가 그대로 저장된다. 숨기지 않고
+ *   임시라고 알린다
+ */
+export type ExpiryDisplay =
+  "value" | "needs-ingredient" | "needs-storage" | "provisional";
+
+export function getDraftExpiryDisplay(
+  draft: IngredientDraft,
+  snapshot: ResolvedSnapshot | null | undefined,
+): ExpiryDisplay {
+  if (draft.expirationManuallySet) return "value";
+  if (!draft.isCustom) {
+    if (draft.ingredientId == null) return "needs-ingredient";
+    if (draft.storage == null) return "needs-storage";
+    const options = getDraftStorageOptions(draft, snapshot);
+    if (findStorageOptionForStorage(options, draft.storage)) return "value";
+  }
+  return "provisional";
+}
+
+/**
  * 화면 단위 구매일이 바뀌었을 때 draft 의 자동 계산 소비기한을 새 구매일 기준
  * 평균으로 다시 맞춘다. 등록 화면의 자동값은 식재료/보관을 고른 시점의 구매일로
  * 계산되므로 그 뒤 구매일을 옮기면 '구매일+평균' 이 깨진 채 등록됐다. 사용자가

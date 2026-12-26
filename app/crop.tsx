@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { Button } from "@/components/Button";
+import { HeaderTextButton, NavigationHeader } from "@/components/ScreenHeader";
+import { Text } from "@/components/Text";
 import {
   View,
-  Text,
   Pressable,
   ActivityIndicator,
   StyleSheet,
@@ -21,12 +23,12 @@ import * as ImageManipulator from "expo-image-manipulator";
 
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  Shadows,
-  LetterSpacing,
+  Spacing,
 } from "@/constants/theme";
 import { OCR_LOADING_TIPS } from "@/constants/ocrTips";
 import {
@@ -93,7 +95,7 @@ function ProcessingOverlay({
           accessibilityLabel="인식 취소"
           style={({ pressed }) => [
             styles.overlayCancelBtn,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Text style={styles.overlayCancelText}>취소</Text>
@@ -482,20 +484,15 @@ export default function CropScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Top Bar ── */}
-      <View style={styles.topBar}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderTextButton
+          label="취소"
           onPress={() => {
             if (isProcessing) cancelProcessing();
             router.back();
           }}
-          style={({ pressed }) => [
-            styles.cancelBtn,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Text style={styles.cancelText}>취소</Text>
-        </Pressable>
-      </View>
+        />
+      </NavigationHeader>
 
       {/* ── Main area ── */}
       <View style={styles.mainArea}>
@@ -551,7 +548,7 @@ export default function CropScreen() {
 
             {/* Hint icon only, since pinch applies anywhere */}
             <Animated.View style={[styles.pinchIcon, overlayAnimatedStyle]}>
-              <Ionicons name="resize" size={28} color="#FFFFFF" />
+              <Ionicons name="resize" size={28} color={Colors.onPhoto} />
             </Animated.View>
           </View>
         </View>
@@ -576,34 +573,12 @@ export default function CropScreen() {
           { paddingBottom: Math.max(insets.bottom, 16) + 8 },
         ]}
       >
-        <Pressable
+        <Button
+          label={isProcessing ? "" : "식재료 인식하기"}
           onPress={startProcessing}
           disabled={isCtaDisabled}
-          // Label on the Pressable so the screen reader still has a name for
-          // the button while its visible text is hidden during processing.
-          accessibilityRole="button"
           accessibilityLabel="식재료 인식하기"
-          style={({ pressed }) => [
-            styles.ocrButton,
-            isCtaDisabled ? styles.ocrButtonDisabled : styles.ocrButtonActive,
-            !isCtaDisabled &&
-              pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-          ]}
-        >
-          {/* Label hidden while processing: the overlay "취소" sits exactly
-              on this button, and any bleed-through mixed the two labels
-              ("식재료 취소 인식하기" on device). The pill keeps its height. */}
-          {!isProcessing && (
-            <Text
-              style={[
-                styles.ocrButtonText,
-                imageLoadFailed && styles.ocrButtonTextDisabled,
-              ]}
-            >
-              식재료 인식하기
-            </Text>
-          )}
-        </Pressable>
+        />
       </View>
 
       {/* ── Processing Overlay ── */}
@@ -626,25 +601,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface,
   },
-  topBar: {
-    height: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.xl,
-    zIndex: 60,
-  },
-  cancelBtn: {
-    paddingVertical: Spacing.sm,
-    paddingRight: Spacing.base,
-  },
-  cancelText: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-  },
   mainArea: {
     flex: 1,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -668,12 +627,12 @@ const styles = StyleSheet.create({
   dimTop: {
     ...StyleSheet.absoluteFillObject,
     bottom: "80%",
-    backgroundColor: "rgba(0, 0, 0, 0.50)",
+    backgroundColor: Colors.photoDim,
   },
   dimBottom: {
     ...StyleSheet.absoluteFillObject,
     top: "80%",
-    backgroundColor: "rgba(0, 0, 0, 0.50)",
+    backgroundColor: Colors.photoDim,
   },
   dimMiddleRow: {
     position: "absolute",
@@ -685,14 +644,14 @@ const styles = StyleSheet.create({
   },
   dimLeft: {
     width: "10%",
-    backgroundColor: "rgba(0, 0, 0, 0.50)",
+    backgroundColor: Colors.photoDim,
   },
   cropWindow: {
     flex: 1, // transparent center — shows image through
   },
   dimRight: {
     width: "10%",
-    backgroundColor: "rgba(0, 0, 0, 0.50)",
+    backgroundColor: Colors.photoDim,
   },
 
   // Crop frame overlay (handles, pinch)
@@ -714,7 +673,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: "33.333%",
     width: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.45)",
+    backgroundColor: Colors.photoLine,
   },
   gridVertical2: {
     position: "absolute",
@@ -722,7 +681,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: "66.666%",
     width: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.45)",
+    backgroundColor: Colors.photoLine,
   },
   gridHorizontal1: {
     position: "absolute",
@@ -730,7 +689,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.45)",
+    backgroundColor: Colors.photoLine,
   },
   gridHorizontal2: {
     position: "absolute",
@@ -738,13 +697,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.45)",
+    backgroundColor: Colors.photoLine,
   },
   cornerHandle: {
     position: "absolute",
     width: 24,
     height: 24,
-    borderColor: "#FFFFFF",
+    borderColor: Colors.onPhoto,
   },
   pinchIcon: {
     position: "absolute",
@@ -754,8 +713,8 @@ const styles = StyleSheet.create({
     marginLeft: -28,
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: "rgba(255, 255, 255, 0.20)",
+    borderRadius: Radius.full,
+    backgroundColor: Colors.photoFill,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -763,12 +722,12 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xl,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.xl,
+    backgroundColor: Colors.surfaceContainer,
+    borderRadius: Radius.full,
   },
   helpText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   inlineValidation: {
@@ -783,43 +742,20 @@ const styles = StyleSheet.create({
   },
   inlineValidationText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
   bottomArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
   },
   // Matches detail.tsx "수정 완료" (saveBtn) so all primary CTAs share the
   // same flat single-color shape, no gradient/glow.
-  ocrButton: {
-    height: 56,
-    borderRadius: Radius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ocrButtonActive: {
-    backgroundColor: Colors.primary,
-    ...Shadows.fab,
-  },
-  ocrButtonDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  ocrButtonText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-    letterSpacing: LetterSpacing.tight,
-  },
   // 사진 로드 실패로 잠긴 CTA: 회색 배경 위에 흰 글자가 남지 않게.
-  ocrButtonTextDisabled: {
-    color: Colors.onSurfaceVariant,
-  },
   overlayProcessing: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    backgroundColor: Colors.photoDim,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 9999,
@@ -831,16 +767,15 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   progressText: {
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.extraBold,
-    color: "#FFFFFF",
-    letterSpacing: LetterSpacing.tight,
+    fontSize: FontSize.title1,
+    fontWeight: FontWeight.bold,
+    color: Colors.onPhoto,
   },
   progressBarTrack: {
     width: 200,
     height: 6,
     borderRadius: Radius.full,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    backgroundColor: Colors.photoFill,
     overflow: "hidden",
   },
   progressBarFill: {
@@ -854,17 +789,15 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   tipTitle: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
-    color: "rgba(255, 255, 255, 0.70)",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onPhotoVariant,
   },
   tipBody: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
-    color: "#FFFFFF",
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
+    color: Colors.onPhoto,
     textAlign: "center",
-    lineHeight: 24,
   },
   // Mirrors bottomArea / ocrButton geometry so "취소" lands on the CTA's spot.
   overlayCancelArea: {
@@ -872,21 +805,20 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   // Opaque, same as ConfirmModal's cancel button — a translucent face let
   // the disabled CTA underneath show through (device QA 2026-09-24).
   overlayCancelBtn: {
-    height: 56,
-    borderRadius: Radius.xl,
+    height: Control.buttonHeight,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.surfaceContainerHigh,
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   overlayCancelText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    letterSpacing: LetterSpacing.tight,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
   },
 });

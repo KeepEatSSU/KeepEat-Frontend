@@ -29,17 +29,18 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LargeTitleHeader } from "@/components/ScreenHeader";
+import { FilterButton, SearchField } from "@/components/SearchField";
+import { Text } from "@/components/Text";
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { AppHeaderRight } from "@/components/AppHeaderRight";
@@ -53,11 +54,16 @@ import {
 import { RecipeListCard, applyReaction } from "@/components/RecipeListCard";
 import { useToast } from "@/components/Toast";
 import {
+  useTabBarClearance,
+  useTabBarScroll,
+} from "@/context/TabBarVisibilityContext";
+import {
   Colors,
   FontSize,
   FontWeight,
-  Radius,
+  Press,
   Spacing,
+  TabBar,
 } from "@/constants/theme";
 import type { ReactionType, RecipeListItem } from "@/constants/domain";
 import { getErrorMessage, getErrorStatus } from "@/services/api";
@@ -83,6 +89,8 @@ const CAL_NO_LIMIT = 1500;
 export default function ExploreScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { scrollProps } = useTabBarScroll();
+  const tabBarClearance = useTabBarClearance();
   const { showTopToast } = useToast();
 
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
@@ -478,75 +486,19 @@ export default function ExploreScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Header row: search bar takes the logo's old spot (flex:1) so the
-          search is the primary entry point. AppHeaderRight (bell + profile)
-          stays pinned on the right. */}
-      <View style={styles.header}>
-        <View style={styles.headerSearch}>
-          <Ionicons
-            name="search"
-            size={18}
-            color={Colors.outline}
-            style={{ marginRight: Spacing.sm }}
-          />
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="레시피를 검색해 보세요"
-            placeholderTextColor={Colors.outline}
-            style={styles.searchInput}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <Pressable
-              onPress={() => setSearchQuery("")}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="검색어 지우기"
-            >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color={Colors.outline}
-              />
-            </Pressable>
-          )}
-        </View>
-        <AppHeaderRight />
-      </View>
+      <LargeTitleHeader title="탐색" right={<AppHeaderRight />} />
 
-      {/* Filter-only controls row. Sort was removed — server always returns
-          latest first. Button flips to primary tint when any filter is
-          active and shows the active count inline. */}
-      <View style={styles.controlsRow}>
-        <Pressable
-          onPress={() => setFilterSheetVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={
-            hasActiveFilters ? `필터, ${activeFilterCount}개 적용됨` : "필터"
-          }
-          style={({ pressed }) => [
-            styles.filterBtn,
-            hasActiveFilters && styles.filterBtnActive,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Ionicons
-            name="options-outline"
-            size={16}
-            color={hasActiveFilters ? Colors.onPrimary : Colors.onSurface}
-          />
-          <Text
-            style={[
-              styles.filterBtnText,
-              hasActiveFilters && styles.filterBtnTextActive,
-            ]}
-          >
-            필터{hasActiveFilters ? ` ${activeFilterCount}` : ""}
-          </Text>
-        </Pressable>
+      {/* 검색 + 필터. 정렬은 없다 — 서버가 항상 최신순으로 준다. */}
+      <View style={styles.searchRow}>
+        <SearchField
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="레시피를 검색해 보세요"
+            />
+            <FilterButton
+              activeCount={hasActiveFilters ? activeFilterCount : 0}
+              onPress={() => setFilterSheetVisible(true)}
+            />
       </View>
 
       {loading && !hasLoadedOnce ? (
@@ -554,17 +506,23 @@ export default function ExploreScreen() {
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
       ) : (
-        <FlatList
+        <Animated.FlatList
+          {...scrollProps}
           data={displayedRecipes}
           keyExtractor={(item) => String(item.recipeId)}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <RecipeListCard
               item={item}
+              first={index === 0}
+              last={index === displayedRecipes.length - 1}
               onReact={handleReact}
               onPress={() => handleCardPress(item.recipeId)}
             />
           )}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: tabBarClearance },
+          ]}
           showsVerticalScrollIndicator={false}
           // 검색 키보드가 떠 있는 동안의 첫 탭이 키보드만 닫고 카드/좋아요를
           // 삼키지 않게(냉장고 탭과 같은 조합). 키보드는 드래그로 내린다.
@@ -601,7 +559,7 @@ export default function ExploreScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
@@ -620,7 +578,7 @@ export default function ExploreScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>더 찾아보기</Text>
@@ -647,7 +605,7 @@ export default function ExploreScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
@@ -678,7 +636,7 @@ export default function ExploreScreen() {
                     accessibilityRole="button"
                     style={({ pressed }) => [
                       styles.retryBtn,
-                      pressed && { opacity: 0.6 },
+                      pressed && Press.plain,
                     ]}
                   >
                     <Text style={styles.retryText}>더 찾아보기</Text>
@@ -725,72 +683,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface,
   },
-  // First-load ErrorScreen wrapper. 80 = floating tab bar clearance, the same
-  // value the fridge tab uses (ErrorScreen adds insets.bottom itself).
-  // Background matches ErrorScreen's.
+  // First-load ErrorScreen wrapper. ErrorScreen adds insets.bottom itself, so only
+  // the tab bar height is reserved here. Background matches ErrorScreen's.
   errorWrap: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
-    paddingBottom: 80,
+    backgroundColor: Colors.surface,
+    paddingBottom: TabBar.occupiedHeight,
   },
-  header: {
+  searchRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.base,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
-  },
-  // Header-embedded search bar — takes the logo's old flex:1 slot so the
-  // bell/profile cluster stays pinned right. Same visual token (pill +
-  // surfaceContainerLow) as the picker's search.
-  headerSearch: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    minHeight: 44,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
-
-  // Filter button row. Right-aligned so the affordance sits where the user
-  // expects a "tune the list" control.
-  controlsRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.md,
-  },
-  filterBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  filterBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  filterBtnText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  filterBtnTextActive: {
-    color: Colors.onPrimary,
   },
 
   centered: {
@@ -799,9 +705,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   listContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 120,
-    gap: Spacing.base,
+    paddingHorizontal: Spacing.lg,
   },
   footerLoader: {
     paddingVertical: Spacing.xl,
@@ -813,7 +717,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -826,8 +730,8 @@ const styles = StyleSheet.create({
     paddingTop: 80,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
   },

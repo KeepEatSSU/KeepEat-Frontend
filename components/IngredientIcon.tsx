@@ -17,7 +17,9 @@
 import { View, Image, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { INGREDIENT_ICONS } from "@/assets/ingredient-icons/iconMap";
-import { Colors } from "@/constants/theme";
+import {
+  Colors,
+} from "@/constants/theme";
 
 interface IngredientIconProps {
   /** Master ingredient ID. Null/undefined for custom items. */

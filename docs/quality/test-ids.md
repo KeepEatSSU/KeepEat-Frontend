@@ -3,7 +3,7 @@
 ## 현재 상태
 
 - E2E 도구는 Maestro다(`e2e/maestro/`). flow는 `testID`를 우선 셀렉터로 쓰고, `testID`가 없는 곳만 화면 텍스트로 찾는다(`e2e/maestro/README.md`).
-- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가, 같은 날 `signup.verify-retry-button` 노출 조건 변경 — `432603c`). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
+- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가, 같은 날 `signup.verify-retry-button` 노출 조건 변경 — `432603c`, 2026-12-24 `tabbar.*-tab`, 2026-12-26 `home.select-mode-button` 추가). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
 - `BottomGlassSurface`, `BottomGlassActions`, `GlassBottomBar`는 `testID` prop을 받아 그대로 전달하지만 현재 값을 넘기는 호출부는 없다.
 
 확인 명령:
@@ -53,7 +53,11 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 
 | testID | 위치 | 의미 | Maestro |
 | --- | --- | --- | --- |
-| `tabbar.add-button` | `app/(tabs)/_layout.tsx` | 중앙 FAB. 접근성 라벨은 "식재료 추가" | 사용 |
+| `tabbar.home-tab` | `components/FloatingTabBar.tsx` | 냉장고 탭(접근성 라벨 "냉장고"). 탭 바는 스크롤을 내리면 화면 밖으로 숨으므로, 목록을 내린 뒤에는 위로 스크롤하고 탭한다 | 사용 |
+| `tabbar.explore-tab` | `components/FloatingTabBar.tsx` | 탐색 탭 | 사용 |
+| `tabbar.recipe-tab` | `components/FloatingTabBar.tsx` | 내 레시피 탭 | 사용 |
+| `tabbar.mypage-tab` | `components/FloatingTabBar.tsx` | 마이 탭 | 사용 |
+| `tabbar.add-button` | `components/FloatingTabBar.tsx` | 탭 바 오른쪽 추가 버튼. 접근성 라벨은 "식재료 추가" | 사용 |
 | `add-menu.gallery-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "갤러리에서 선택". id는 `add-menu.${key}-button` 템플릿으로 만든다 | - |
 | `add-menu.camera-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "사진 찍기" | - |
 | `ocr-disclosure.confirm-button` | `app/(tabs)/_layout.tsx` | 사진 인식 첫 사용 안내 모달 "동의하고 계속". 이 기기·세션에서 아직 동의하지 않았을 때만 뜬다 | - |
@@ -61,6 +65,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `add-menu.manual-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "수동 입력" | - |
 | `home.ingredient-list` | `app/(tabs)/index.tsx` | 냉장고 목록 ScrollView | 사용 |
 | `home.ingredient-card` | `app/(tabs)/index.tsx` | 식재료 카드(여러 개가 같은 id) | 사용 |
+| `home.select-mode-button` | `app/(tabs)/index.tsx` | 헤더 휴지통. 선택 삭제 모드 시작(선택 모드에서는 "취소" 글자 버튼으로 바뀌며 id 없음) | - |
 | `home.empty-state` | `app/(tabs)/index.tsx` | 빈 냉장고 상태 | - |
 | `header.notification-bell` | `components/NotificationBell.tsx` | 헤더 알림 벨 | 사용 |
 | `notification-popup.root` | `components/NotificationPopup.tsx` | 알림함 루트 | 사용 |
@@ -103,7 +108,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `recipe-report.detail.input` | `components/RecipeReportSheet.tsx` | 자세한 내용 입력(최대 500자) | - |
 | `recipe-report.error` | `components/RecipeReportSheet.tsx` | 시트 안 inline 오류(미배포·거절·재시도 가능 실패, 입력 검증) | - |
 | `recipe-report.mail-button` | `components/RecipeReportSheet.tsx` | "메일 보내기"(mailto). `EXPO_PUBLIC_SUPPORT_EMAIL`이 있고 미배포·재시도 가능 실패일 때만 렌더된다 | - |
-| `recipe-report.cancel-button` | `components/RecipeReportSheet.tsx` | 취소. 제출 중 비활성 | - |
+| `recipe-report.cancel-button` | `components/RecipeReportSheet.tsx` | 시트 왼쪽 위 닫기(X). 제출 중 비활성 | - |
 | `recipe-report.submit-button` | `components/RecipeReportSheet.tsx` | 신고하기. 사유를 고르기 전·제출 중 비활성(접근성 라벨 "신고하기") | - |
 
 현재 백엔드에는 신고 API 가 없어(`docs/decisions/2026-10-24-recipe-content-report.md`) e2e 로 성공 토스트까지 가려면 백엔드 배포나 로컬 stub 이 필요하다. 지금 실행하면 `recipe-report.error`에 서버 오류 문구가 보이는 것이 정상이다.
@@ -121,7 +126,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 - 냉장고 검색/삭제 버튼: `app/(tabs)/index.tsx`
 - 레시피 추천 설명 버튼: `app/(tabs)/recipe.tsx`
 - 마이페이지 알림 행: `app/(tabs)/mypage.tsx`
-- 중앙 FAB("식재료 추가")와 탭 아이템(`accessibilityRole="tab"`): `app/(tabs)/_layout.tsx`. 탭 아이템은 Maestro가 텍스트로 찾으므로 `accessibilityLabel`로 덮어쓰지 않는다.
+- 탭 바의 추가 버튼("식재료 추가")과 탭 아이템(`accessibilityRole="tab"`): `components/FloatingTabBar.tsx`. `accessibilityLabel`("냉장고", "탐색", "내 레시피", "마이")은 화면 라벨과 같다. "탐색"·"내 레시피"는 화면 큰 제목과 같은 문구라 Maestro에서는 `tabbar.*-tab` id로 찾는다.
 - 인증 화면의 뒤로가기, 비밀번호 보기 토글, 약관 체크박스(`accessibilityRole="checkbox"`): `app/login.tsx`, `app/signup.tsx`, `app/signup-profile.tsx`, `app/find-password.tsx`
 - 레시피 카드 반응 버튼: `components/RecipeListCard.tsx`
 - 레시피 상세(뒤로 가기, 좋아요/싫어요, 인분 조절, "이 레시피 신고하기"): `app/recipe-detail.tsx`

@@ -15,7 +15,9 @@ import { StyleSheet, View } from "react-native";
 import { NotificationBell } from "@/components/NotificationBell";
 import { NotificationPopup } from "@/components/NotificationPopup";
 import { useNotifications } from "@/context/NotificationContext";
-import { Spacing } from "@/constants/theme";
+import {
+  Spacing,
+} from "@/constants/theme";
 
 export function AppHeaderRight() {
   const {

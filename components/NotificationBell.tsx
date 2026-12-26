@@ -1,17 +1,15 @@
-/**
- * KeepEat — header notification bell with unread badge.
- *
- * Sized to align with the existing 40×40 profile avatar in the home header
- * so the two icons share the same touch-target footprint. The badge follows
- * the spec'd palette (#E63946) — slightly less saturated than `Colors.error`
- * so it doesn't compete with expiry urgency cues elsewhere in the UI.
- */
+/** 헤더 알림 버튼. 안 읽은 개수는 UITabBar 배지와 같은 규격(높이 19)으로 표시한다. */
 
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { Colors, FontSize, FontWeight, Radius } from "@/constants/theme";
-
-const BADGE_COLOR = "#E63946";
+import { Text } from "@/components/Text";
+import { StyleSheet, View } from "react-native";
+import { HeaderButton } from "@/components/ScreenHeader";
+import {
+  Colors,
+  FontSize,
+  FontWeight,
+  Radius,
+  Spacing,
+} from "@/constants/theme";
 
 interface Props {
   unreadCount: number;
@@ -23,24 +21,12 @@ export function NotificationBell({ unreadCount, onPress }: Props) {
   const label = unreadCount > 9 ? "9+" : String(unreadCount);
 
   return (
-    <Pressable
+    <HeaderButton
+      icon="notifications-outline"
       onPress={onPress}
       testID="header.notification-bell"
-      accessibilityRole="button"
-      accessibilityLabel={
-        hasUnread ? `알림 ${unreadCount}개 안 읽음` : "알림"
-      }
-      hitSlop={8}
-      style={({ pressed }) => [
-        styles.container,
-        pressed && { opacity: 0.6 },
-      ]}
+      accessibilityLabel={hasUnread ? `알림 ${unreadCount}개 안 읽음` : "알림"}
     >
-      <Ionicons
-        name="notifications-outline"
-        size={22}
-        color={Colors.onSurface}
-      />
       {hasUnread && (
         <View style={styles.badge} pointerEvents="none">
           <Text style={styles.badgeText} numberOfLines={1}>
@@ -48,34 +34,26 @@ export function NotificationBell({ unreadCount, onPress }: Props) {
           </Text>
         </View>
       )}
-    </Pressable>
+    </HeaderButton>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   badge: {
     position: "absolute",
-    top: 4,
-    right: 4,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 4,
+    top: -3,
+    right: -3,
+    minWidth: 19,
+    height: 19,
+    paddingHorizontal: Spacing.xs,
     borderRadius: Radius.full,
-    backgroundColor: BADGE_COLOR,
+    backgroundColor: Colors.badge,
     alignItems: "center",
     justifyContent: "center",
   },
   badgeText: {
-    fontSize: FontSize.labelXs,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
-    lineHeight: 14,
   },
 });

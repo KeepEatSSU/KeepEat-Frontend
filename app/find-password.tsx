@@ -19,14 +19,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  HeaderButton,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { formStyles } from "@/components/formStyles";
+import { Text, TextInput } from "@/components/Text";
+import {
   BackHandler,
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -58,9 +61,7 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
-  Radius,
-  Shadows,
+  Press,
   Spacing,
 } from "@/constants/theme";
 
@@ -386,18 +387,12 @@ export default function FindPasswordScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <Pressable
+            <HeaderButton
+              icon="chevron-back"
               onPress={handleBack}
-              accessibilityRole="button"
               accessibilityLabel="뒤로 가기"
               testID="find-password.back-button"
-              style={({ pressed }) => [
-                styles.backBtn,
-                pressed && { opacity: 0.6 },
-              ]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-            </Pressable>
+            />
           </View>
 
           {/* Hero */}
@@ -466,33 +461,13 @@ export default function FindPasswordScreen() {
                   </View>
                 )}
 
-                <Pressable
+                <Button
+                  label={cooldownLabel("인증번호 받기", cooldowns.send)}
                   onPress={() => submitEmail(false)}
                   disabled={!canSubmitEmail}
                   testID="find-password.submit-button"
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    !canSubmitEmail && styles.primaryBtnDisabled,
-                    canSubmitEmail &&
-                      pressed && {
-                        opacity: 0.85,
-                        transform: [{ scale: 0.98 }],
-                      },
-                  ]}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color={Colors.onPrimary} />
-                  ) : (
-                    <Text
-                      style={[
-                        styles.primaryBtnText,
-                        !canSubmitEmail && styles.primaryBtnTextDisabled,
-                      ]}
-                    >
-                      {cooldownLabel("인증번호 받기", cooldowns.send)}
-                    </Text>
-                  )}
-                </Pressable>
+                  loading={submitting}
+                />
               </>
             )}
 
@@ -542,32 +517,12 @@ export default function FindPasswordScreen() {
                   </View>
                 )}
 
-                <Pressable
+                <Button
+                  label={cooldownLabel("확인", cooldowns.verify)}
                   onPress={submitCode}
                   disabled={!canSubmitCode}
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    !canSubmitCode && styles.primaryBtnDisabled,
-                    canSubmitCode &&
-                      pressed && {
-                        opacity: 0.85,
-                        transform: [{ scale: 0.98 }],
-                      },
-                  ]}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color={Colors.onPrimary} />
-                  ) : (
-                    <Text
-                      style={[
-                        styles.primaryBtnText,
-                        !canSubmitCode && styles.primaryBtnTextDisabled,
-                      ]}
-                    >
-                      {cooldownLabel("확인", cooldowns.verify)}
-                    </Text>
-                  )}
-                </Pressable>
+                  loading={submitting}
+                />
 
                 {/* 재전송 = 1단계 API 재호출. 이메일당 3회/15분 제한이 있어
                     429 쿨다운(send 키 공유)이 이 버튼도 함께 잠근다. */}
@@ -576,7 +531,7 @@ export default function FindPasswordScreen() {
                   disabled={!canResend}
                   style={({ pressed }) => [
                     styles.secondaryBtn,
-                    pressed && canResend && { opacity: 0.7 },
+                    pressed && canResend && Press.filled,
                   ]}
                 >
                   <Text
@@ -737,32 +692,12 @@ export default function FindPasswordScreen() {
                   </View>
                 )}
 
-                <Pressable
+                <Button
+                  label={cooldownLabel("비밀번호 변경", cooldowns.reset)}
                   onPress={submitNewPassword}
                   disabled={!canSubmitPassword}
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    !canSubmitPassword && styles.primaryBtnDisabled,
-                    canSubmitPassword &&
-                      pressed && {
-                        opacity: 0.85,
-                        transform: [{ scale: 0.98 }],
-                      },
-                  ]}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color={Colors.onPrimary} />
-                  ) : (
-                    <Text
-                      style={[
-                        styles.primaryBtnText,
-                        !canSubmitPassword && styles.primaryBtnTextDisabled,
-                      ]}
-                    >
-                      {cooldownLabel("비밀번호 변경", cooldowns.reset)}
-                    </Text>
-                  )}
-                </Pressable>
+                  loading={submitting}
+                />
               </>
             )}
           </View>
@@ -785,135 +720,7 @@ export default function FindPasswordScreen() {
 
 // ─── Styles — change-password.tsx와 동일한 login.tsx 계열 패턴 ───────────────
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 40,
-  },
-
-  headerRow: {
-    height: 56,
-    justifyContent: "center",
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  hero: {
-    marginBottom: Spacing.xxl,
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.xs,
-  },
-  heroSubtitle: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.outline,
-    lineHeight: 20,
-  },
-
-  formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
-    gap: Spacing.lg,
-    ...Shadows.ambient,
-  },
-  inputWrap: {
-    gap: Spacing.sm,
-  },
-  inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-  },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-  },
-  input: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
-  fieldError: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.error,
-    marginTop: -2,
-  },
-  formErrorRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.errorContainer,
-  },
-  formErrorText: {
-    flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.error,
-  },
-
-  checkList: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  checkItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  checkText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.outline,
-  },
-  checkTextPass: {
-    color: Colors.primary,
-    fontWeight: FontWeight.semiBold,
-  },
-
-  primaryBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
-    alignItems: "center",
-    ...Shadows.fab,
-  },
-  primaryBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  primaryBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
+const ownStyles = StyleSheet.create({
   primaryBtnTextDisabled: {
     color: Colors.outline,
   },
@@ -922,8 +729,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   secondaryBtnText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
 });
+
+const styles = { ...formStyles, ...ownStyles };

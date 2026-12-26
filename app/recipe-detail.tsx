@@ -1,7 +1,13 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { Fragment, useState, useRef, useCallback, useEffect } from "react";
+import {
+  HeaderButton,
+  HeaderSpacer,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
   Linking,
@@ -17,14 +23,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { isAxiosError } from "axios";
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
+  Press,
   Radius,
-  Shadows,
-  LetterSpacing,
+  Separator,
+  SheetStyle,
+  Spacing,
 } from "@/constants/theme";
 import {
   type IngredientDraft,
@@ -48,6 +55,7 @@ import {
   mapIngredientToCreateRequest,
 } from "@/services/userIngredients";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
+import { SheetHeader } from "@/components/SheetHeader";
 import { IngredientEditCard } from "@/components/IngredientEditCard";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { RecipeReportSheet } from "@/components/RecipeReportSheet";
@@ -127,6 +135,8 @@ function applyReaction<
 
 /* ── Portions Stepper ── */
 
+const STEPPER_HIT_SLOP = (Control.minTouch - Control.iconCircle) / 2;
+
 function PortionsStepper({
   portions,
   onChange,
@@ -140,6 +150,7 @@ function PortionsStepper({
         onPress={() => onChange(Math.max(1, portions - 1))}
         accessibilityRole="button"
         accessibilityLabel="인분 줄이기"
+        hitSlop={STEPPER_HIT_SLOP}
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -152,6 +163,7 @@ function PortionsStepper({
         onPress={() => onChange(portions + 1)}
         accessibilityRole="button"
         accessibilityLabel="인분 늘리기"
+        hitSlop={STEPPER_HIT_SLOP}
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -226,7 +238,11 @@ function MissingRow({
   return (
     <View style={styles.ingredientRow}>
       <View style={styles.ingredientLeft}>
-        <View style={styles.missingDot} />
+        <Ionicons
+          name="ellipse-outline"
+          size={Control.rowIcon}
+          color={Colors.outlineVariant}
+        />
         <Text style={[styles.ingredientName, styles.missingName]}>
           {item.name}
         </Text>
@@ -240,24 +256,23 @@ function MissingRow({
           accessibilityRole="button"
           accessibilityLabel={`${item.name} 구매`}
           style={({ pressed }) => [
-            styles.actionChip,
-            styles.buyChip,
-            pressed && { opacity: 0.7 },
+            styles.actionBtn,
+            pressed && Press.plain,
           ]}
         >
-          <Text style={styles.buyChipText}>구매</Text>
+          <Text style={styles.actionText}>구매</Text>
         </Pressable>
         {!isPending &&
           (isAdded ? (
             // View 그대로(Pressable 로 바꾸면 중복 등록 방지 의도가 깨진다) —
             // 스크린리더에는 비활성 버튼으로 읽히게 role/state 만 준다.
             <View
-              style={[styles.actionChip, styles.addedChip]}
+              style={styles.actionBtn}
               accessibilityRole="button"
               accessibilityState={{ disabled: true }}
               accessibilityLabel={`${item.name} 냉장고에 추가됨`}
             >
-              <Text style={styles.addedChipText}>추가됨</Text>
+              <Text style={styles.actionTextDone}>추가됨</Text>
             </View>
           ) : (
             <Pressable
@@ -265,12 +280,11 @@ function MissingRow({
               accessibilityRole="button"
               accessibilityLabel={`${item.name} 냉장고에 추가`}
               style={({ pressed }) => [
-                styles.actionChip,
-                styles.addChip,
-                pressed && { opacity: 0.7 },
+                styles.actionBtn,
+                pressed && Press.plain,
               ]}
             >
-              <Text style={styles.addChipText}>추가</Text>
+              <Text style={styles.actionText}>추가</Text>
             </Pressable>
           ))}
       </View>
@@ -321,7 +335,7 @@ function StepRow({
         <Text style={styles.stepText}>{instruction}</Text>
         {timerLabel && (
           <View style={styles.timerBadge}>
-            <Ionicons name="timer-outline" size={13} color={Colors.primary} />
+            <Ionicons name="timer-outline" size={13} color={Colors.outline} />
             <Text style={styles.timerText}>{timerLabel}</Text>
           </View>
         )}
@@ -721,42 +735,26 @@ export default function RecipeDetailScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="chevron-back"
           onPress={handleBack}
-          accessibilityRole="button"
           accessibilityLabel="뒤로 가기"
-          style={({ pressed }) => [
-            styles.headerBtn,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-        </Pressable>
+        />
         {/* Right slot — when this recipe is already in 내 레시피, surface
             a trash affordance so the user can remove it without going to
             the recipe tab. Otherwise an empty same-size spacer keeps the
             back button visually centered against the screen. */}
         {recipe.isRegisteredMyRecipe ? (
-          <Pressable
+          <HeaderButton
+            icon="trash-outline"
             onPress={() => setUnregisterModalVisible(true)}
-            accessibilityRole="button"
             accessibilityLabel="내 레시피에서 제거"
-            style={({ pressed }) => [
-              styles.headerBtn,
-              pressed && { opacity: 0.6 },
-            ]}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={22}
-              color={Colors.onSurfaceVariant}
-            />
-          </Pressable>
+          />
         ) : (
-          <View style={styles.headerBtn} />
+          <HeaderSpacer />
         )}
-      </View>
+      </NavigationHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -768,38 +766,18 @@ export default function RecipeDetailScreen() {
           { paddingBottom: SCROLL_BOTTOM_PADDING_BASE + insets.bottom },
         ]}
       >
-        {/* ── Hero ── */}
-        <View style={styles.hero}>
-          <Text style={styles.heroTitle}>{recipe.name}</Text>
-        </View>
-
-        {/* ── Meta Chips ──
-            Calories chip only renders when the DTO has a real positive
-            value; the previous "적당량 kcal" placeholder was a hardcoded
-            string that survived even when the field was a number. */}
-        <View style={styles.metaRow}>
-          <View style={styles.metaChip}>
-            <Ionicons name="nutrition-outline" size={15} color={Colors.primary} />
-            <Text style={styles.metaChipHighlight}>
-              {matchCount}/{totalIngredients}
-            </Text>
-            <Text style={styles.metaChipLabel}>보유</Text>
-          </View>
-          {recipe.calories > 0 && (
-            <View style={styles.metaChip}>
-              <Ionicons name="flame-outline" size={15} color={Colors.outline} />
-              <Text style={styles.metaChipText}>{recipe.calories}kcal</Text>
-            </View>
-          )}
-          <View style={styles.metaChip}>
-            <Ionicons name="speedometer-outline" size={15} color={Colors.outline} />
-            <Text style={styles.metaChipText}>{recipe.difficulty}</Text>
-          </View>
-          <View style={styles.metaChip}>
-            <Ionicons name="time-outline" size={15} color={Colors.outline} />
-            <Text style={styles.metaChipText}>{recipe.time}</Text>
-          </View>
-        </View>
+        <Text style={styles.heroTitle}>{recipe.name}</Text>
+        {/* 열량은 값이 있을 때만 넣는다. */}
+        <Text style={styles.meta}>
+          {[
+            `재료 ${matchCount}/${totalIngredients} 보유`,
+            recipe.calories > 0 ? `${recipe.calories}kcal` : null,
+            recipe.difficulty,
+            recipe.time,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
 
         {/* ── Reactions ── */}
         <View style={styles.reactionRow}>
@@ -811,12 +789,12 @@ export default function RecipeDetailScreen() {
             accessibilityState={{ selected: recipe.myReaction === "LIKE" }}
             style={({ pressed }) => [
               styles.reactionBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons
               name={recipe.myReaction === "LIKE" ? "heart" : "heart-outline"}
-              size={24}
+              size={Control.rowIcon}
               color={
                 recipe.myReaction === "LIKE"
                   ? Colors.primary
@@ -840,7 +818,7 @@ export default function RecipeDetailScreen() {
             accessibilityState={{ selected: recipe.myReaction === "DISLIKE" }}
             style={({ pressed }) => [
               styles.reactionBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons
@@ -849,7 +827,7 @@ export default function RecipeDetailScreen() {
                   ? "thumbs-down"
                   : "thumbs-down-outline"
               }
-              size={24}
+              size={Control.rowIcon}
               color={
                 recipe.myReaction === "DISLIKE"
                   ? Colors.error
@@ -868,32 +846,42 @@ export default function RecipeDetailScreen() {
           </Pressable>
         </View>
 
-        {/* ── Portions Stepper ── */}
-        <PortionsStepper portions={portions} onChange={setPortions} />
-
         {/* ── Ingredients ── */}
         <View style={styles.section}>
+          <View style={styles.ingredientHeader}>
+            <Text style={styles.ingredientTitle}>재료</Text>
+            <PortionsStepper portions={portions} onChange={setPortions} />
+          </View>
           {owned.length > 0 && (
             <>
               <Text style={styles.sectionLabel}>있는 재료</Text>
-              {owned.map((item) => (
-                <OwnedRow key={item.name} item={item} portions={portions} />
-              ))}
+              <View style={styles.ingredientGroup}>
+                {owned.map((item, index) => (
+                  <Fragment key={item.name}>
+                    {index > 0 && <View style={styles.ingredientSeparator} />}
+                    <OwnedRow item={item} portions={portions} />
+                  </Fragment>
+                ))}
+              </View>
             </>
           )}
 
           {missing.length > 0 && (
-            <View style={{ marginTop: owned.length > 0 ? Spacing.lg : 0 }}>
+            <View style={{ marginTop: owned.length > 0 ? Spacing.xl : 0 }}>
               <Text style={styles.sectionLabel}>없는 재료</Text>
-              {missing.map((item) => (
-                <MissingRow
-                  key={item.name}
-                  item={item}
-                  portions={portions}
-                  isAdded={addedNames.includes(item.name)}
-                  onAddToFridge={() => openAddModal(item.name)}
-                />
-              ))}
+              <View style={styles.ingredientGroup}>
+                {missing.map((item, index) => (
+                  <Fragment key={item.name}>
+                    {index > 0 && <View style={styles.ingredientSeparator} />}
+                    <MissingRow
+                      item={item}
+                      portions={portions}
+                      isAdded={addedNames.includes(item.name)}
+                      onAddToFridge={() => openAddModal(item.name)}
+                    />
+                  </Fragment>
+                ))}
+              </View>
             </View>
           )}
         </View>
@@ -920,7 +908,7 @@ export default function RecipeDetailScreen() {
           accessibilityLabel="이 레시피 신고하기"
           style={({ pressed }) => [
             styles.reportLink,
-            pressed && { opacity: 0.6 },
+            pressed && Press.plain,
           ]}
         >
           <Ionicons name="flag-outline" size={14} color={Colors.outline} />
@@ -947,7 +935,7 @@ export default function RecipeDetailScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.shortcutBtn,
-                pressed && { opacity: 0.5 },
+                pressed && Press.plain,
               ]}
             >
               {/* 조리 단계 없이 cooking-complete 로 가서 요리 기록을 남기는
@@ -958,28 +946,16 @@ export default function RecipeDetailScreen() {
         }
       >
         {!recipe.isRegisteredMyRecipe ? (
-          <Pressable
+          <Button
+            label="내 레시피에 추가"
             onPress={handleAddToMyRecipes}
             disabled={isAddingToMyRecipes}
-            style={({ pressed }) => [
-              styles.ctaButton,
-              isAddingToMyRecipes && styles.ctaButtonDisabled,
-              pressed &&
-                !isAddingToMyRecipes && {
-                  opacity: 0.85,
-                  transform: [{ scale: 0.98 }],
-                },
-            ]}
-          >
-            {isAddingToMyRecipes ? (
-              <ActivityIndicator color={Colors.onPrimary} />
-            ) : (
-              <Text style={styles.ctaText}>내 레시피에 추가</Text>
-            )}
-          </Pressable>
+            loading={isAddingToMyRecipes}
+          />
         ) : (
           <>
-            <Pressable
+            <Button
+              label="요리 시작하기"
               onPress={() =>
                 router.push({
                   pathname: "/cooking-ready",
@@ -991,13 +967,7 @@ export default function RecipeDetailScreen() {
                   },
                 } as never)
               }
-              style={({ pressed }) => [
-                styles.ctaButton,
-                pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-              ]}
-            >
-              <Text style={styles.ctaText}>요리 시작하기</Text>
-            </Pressable>
+            />
           </>
         )}
       </BottomGlassActions>
@@ -1057,9 +1027,11 @@ export default function RecipeDetailScreen() {
               { transform: [{ translateY: sheetTranslateY }] },
             ]}
           >
-            <View style={styles.modalHandle}>
-              <View style={styles.modalHandleBar} />
-            </View>
+            <SheetHeader
+              title="식재료 추가"
+              onClose={dismissAddModal}
+              closeDisabled={addSubmitting}
+            />
 
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -1104,44 +1076,13 @@ export default function RecipeDetailScreen() {
             </ScrollView>
 
             <View style={styles.modalActions}>
-              <Pressable
-                onPress={dismissAddModal}
-                disabled={addSubmitting}
-                style={({ pressed }) => [
-                  styles.modalCancelBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Text style={styles.modalCancelText}>취소</Text>
-              </Pressable>
-              <Pressable
+              <Button
+                label="내 냉장고에 추가하기"
                 onPress={handleAddToFridge}
                 disabled={isAddToFridgeDisabled}
-                accessibilityRole="button"
                 accessibilityState={{ disabled: isAddToFridgeDisabled }}
-                style={({ pressed }) => [
-                  styles.modalConfirmBtn,
-                  isAddToFridgeDisabled && styles.modalConfirmBtnDisabled,
-                  pressed &&
-                    !isAddToFridgeDisabled && {
-                      opacity: 0.85,
-                      transform: [{ scale: 0.97 }],
-                    },
-                ]}
-              >
-                {addSubmitting ? (
-                  <ActivityIndicator color={Colors.onPrimary} />
-                ) : (
-                  <Text
-                    style={[
-                      styles.modalConfirmText,
-                      isAddToFridgeDisabled && styles.modalConfirmTextDisabled,
-                    ]}
-                  >
-                    내 냉장고에 추가하기
-                  </Text>
-                )}
-              </Pressable>
+                loading={addSubmitting}
+              />
             </View>
           </Animated.View>
         </KeyboardAvoidingView>
@@ -1162,118 +1103,64 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.base,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
   // Scroll — paddingBottom 은 inset 에 따라 JSX 에서 준다
   // (SCROLL_BOTTOM_PADDING_BASE).
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
 
-  // Hero
-  hero: {
-    marginBottom: Spacing.lg,
-  },
   heroTitle: {
-    fontSize: FontSize.headlineMd,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    lineHeight: 32,
-  },
-
-  // Meta chips
-  metaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-    marginBottom: Spacing.xl,
-  },
-  metaChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: Colors.surfaceContainerLow,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-  },
-  metaChipHighlight: {
-    fontSize: FontSize.bodySm,
+    marginTop: Spacing.md,
+    fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
-    color: Colors.primary,
+    color: Colors.onSurface,
   },
-  metaChipLabel: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
-  },
-  metaChipText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
+  meta: {
+    marginTop: Spacing.xs,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
 
-  // Reactions — centered + emphasized as a hero affordance under the meta
-  // row. Buttons get generous padding so the touch target reads loud and
-  // the inactive glyphs use onSurfaceVariant (heavier than outline) for a
-  // more present resting state.
+  // Reactions — 배경 없는 작은 버튼. 터치 영역은 44.
   reactionRow: {
     flexDirection: "row",
-    justifyContent: "center",
-    gap: 28,
-    marginBottom: Spacing.xl,
+    gap: Spacing.lg,
+    marginBottom: Spacing.base,
   },
   reactionBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    gap: Spacing.xs,
+    minWidth: Control.minTouch,
+    minHeight: Control.minTouch,
   },
   reactionCount: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   reactionCountActive: {
     color: Colors.primary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   reactionCountDislike: {
     color: Colors.error,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
 
   // Portions stepper
   stepperTrack: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.lg,
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.full,
-    paddingVertical: Spacing.md,
-    marginBottom: Spacing.xxl,
+    gap: Spacing.xs,
   },
+  // 보이는 원은 36, 터치 영역은 hitSlop 으로 44 를 채운다.
   stepperBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceContainerHighest,
+    width: Control.iconCircle,
+    height: Control.iconCircle,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceContainerLowest,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1282,8 +1169,8 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   stepperValue: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     minWidth: 60,
     textAlign: "center",
@@ -1291,22 +1178,33 @@ const styles = StyleSheet.create({
 
   // Sections
   section: {
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
   },
   sectionTitle: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  // 재료 제목과 인분 조절을 한 줄에 둔다.
+  ingredientHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: Control.minTouch,
+    marginBottom: Spacing.sm,
+  },
+  ingredientTitle: {
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
   },
   sectionLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: Spacing.md,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+    marginBottom: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
   },
 
   // Ingredient rows
@@ -1314,8 +1212,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: Spacing.md,
-    minHeight: 48,
+    paddingVertical: Spacing.xs,
+    minHeight: Control.rowHeight,
+    paddingHorizontal: Spacing.lg,
+  },
+  ingredientGroup: {
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.xl,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  // 아이콘 폭(22)과 간격만큼 들여 재료 이름 시작 위치에 맞춘다.
+  ingredientSeparator: {
+    ...Separator,
+    marginLeft: Spacing.lg + Control.rowIcon + Spacing.md,
+    marginRight: Spacing.lg,
   },
   ingredientLeft: {
     flexDirection: "row",
@@ -1324,64 +1235,47 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   ingredientName: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
+    flexShrink: 1,
   },
   missingName: {
     color: Colors.onSurfaceVariant,
   },
   ingredientAmount: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   ingredientAmountMissing: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
-    marginRight: Spacing.sm,
-  },
-  missingDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: Colors.errorContainer,
-    alignItems: "center",
-    justifyContent: "center",
+    marginRight: Spacing.xs,
   },
   actionBtns: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
+    // 글자 버튼(폭 44)의 빈 폭만큼 당겨 글자 끝을 위 수량 끝과 맞춘다.
+    marginRight: -Spacing.sm,
   },
-  actionChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radius.sm,
+  // 행 안의 글자 버튼.
+  actionBtn: {
+    minWidth: Control.minTouch,
+    minHeight: Control.minTouch,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  buyChip: {
-    backgroundColor: Colors.surfaceContainerHigh,
+  actionText: {
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.primary,
   },
-  buyChipText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-  },
-  addChip: {
-    backgroundColor: Colors.secondaryContainer,
-  },
-  addChipText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSecondaryContainer,
-  },
-  addedChip: {
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  addedChipText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
+  actionTextDone: {
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -1392,25 +1286,25 @@ const styles = StyleSheet.create({
   },
   stepTimeline: {
     alignItems: "center",
-    width: 40,
+    width: 32,
   },
   stepCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.surfaceContainerHigh,
+    width: Control.iconCircleSmall,
+    height: Control.iconCircleSmall,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.secondaryContainer,
     alignItems: "center",
     justifyContent: "center",
   },
   stepNumber: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   stepLine: {
-    width: 2,
+    width: 1.5,
     flex: 1,
-    backgroundColor: Colors.surfaceContainerHighest,
+    backgroundColor: Colors.outlineVariant,
     marginVertical: Spacing.xs,
   },
   stepContent: {
@@ -1418,26 +1312,20 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
   stepText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
-    lineHeight: 24,
   },
   timerBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    marginTop: Spacing.sm,
-    backgroundColor: Colors.surfaceContainerLow,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.full,
-    alignSelf: "flex-start",
+    gap: Spacing.xs,
+    marginTop: Spacing.xs,
   },
   timerText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.primary,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
 
   // Report link — 조리 순서 아래, 하단 CTA(glass overlay) 보호 여백 안쪽.
@@ -1446,35 +1334,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "center",
     gap: Spacing.xs,
-    minHeight: 44,
+    minHeight: Control.minTouch,
     paddingHorizontal: Spacing.md,
   },
   reportLinkText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textDecorationLine: "underline",
   },
 
   // Bottom CTA
-  ctaButton: {
-    width: "100%",
-    height: Glass.bottomBarActionHeight,
-    backgroundColor: GlassAction.primaryBackground,
-    borderRadius: Radius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
-  },
-  ctaButtonDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  ctaText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
   shortcutBtn: {
     minHeight: Glass.bottomBarSecondaryActionMinHeight,
     alignItems: "center",
@@ -1482,10 +1351,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   shortcutText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textDecorationLine: "underline",
   },
 
   // Add-to-fridge modal
@@ -1495,31 +1363,17 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.40)",
+    backgroundColor: Colors.scrim,
   },
   modalSheet: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
+    ...SheetStyle.container,
     maxHeight: "80%",
     // 키보드가 KAV padding 으로 공간을 줄이면 시트가 위로 넘치지 않고 줄어든다
     // (RN 기본 flexShrink 0). 키보드가 없을 때는 영향 없다.
     flexShrink: 1,
-    ...Shadows.ambient,
-  },
-  modalHandle: {
-    alignItems: "center",
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.sm,
-  },
-  modalHandleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
   },
   modalScroll: {
+    paddingHorizontal: Spacing.lg,
     flexGrow: 0,
     // 시트가 줄면 스크롤 영역이 줄고 하단 modalActions(CTA)는 남는다.
     flexShrink: 1,
@@ -1535,9 +1389,8 @@ const styles = StyleSheet.create({
   },
   modalInlineNoticeText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   modalInlineValidation: {
@@ -1551,50 +1404,13 @@ const styles = StyleSheet.create({
   },
   modalInlineValidationText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
   modalActions: {
-    flexDirection: "row",
-    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.sm,
-  },
-  modalCancelBtn: {
-    height: 52,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.xl,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalCancelText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-  },
-  modalConfirmBtn: {
-    flex: 1,
-    height: 52,
-    borderRadius: Radius.xl,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Shadows.fab,
-  },
-  modalConfirmBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-  },
-  modalConfirmText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
-  modalConfirmTextDisabled: {
-    color: Colors.onSurfaceVariant,
-    opacity: 0.45,
   },
 });

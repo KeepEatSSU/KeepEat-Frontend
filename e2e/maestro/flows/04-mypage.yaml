@@ -4,7 +4,7 @@ appId: com.kp.app.demo
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml
 - tapOn:
-    text: "마이"
+    id: "tabbar.mypage-tab"
 - extendedWaitUntil:
     visible:
       text: "마이페이지"

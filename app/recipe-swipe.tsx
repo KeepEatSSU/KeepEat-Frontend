@@ -6,10 +6,11 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
+  Control,
+  Shadows,
 } from "@/constants/theme";
 import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
 import {
@@ -28,6 +29,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  HeaderButton,
+  HeaderSpacer,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Text } from "@/components/Text";
+import {
   ActivityIndicator,
   BackHandler,
   type LayoutChangeEvent,
@@ -35,7 +43,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -454,7 +461,7 @@ function CompletionView({
             onPress={onConfirm}
             style={({ pressed }) => [
               styles.completionBtn,
-              pressed && { opacity: 0.85 },
+              pressed && Press.filled,
             ]}
           >
             <Text style={styles.completionBtnText}>
@@ -476,7 +483,7 @@ function CompletionView({
             onPress={onRetry}
             style={({ pressed }) => [
               styles.completionBtn,
-              pressed && { opacity: 0.85 },
+              pressed && Press.filled,
             ]}
           >
             <Text style={styles.completionBtnText}>내 레시피</Text>
@@ -516,7 +523,7 @@ function SaveFailedView({
         onPress={onRetrySave}
         style={({ pressed }) => [
           styles.completionBtn,
-          pressed && { opacity: 0.85 },
+          pressed && Press.filled,
         ]}
       >
         <Text style={styles.completionBtnText}>다시 저장</Text>
@@ -525,7 +532,7 @@ function SaveFailedView({
         onPress={onLeave}
         style={({ pressed }) => [
           styles.completionTextBtn,
-          pressed && { opacity: 0.6 },
+          pressed && Press.plain,
         ]}
       >
         <Text style={styles.completionTextBtnText}>저장하지 않고 나가기</Text>
@@ -557,7 +564,7 @@ function NoResultsView({ onRetry }: { onRetry: () => void }) {
         onPress={onRetry}
         style={({ pressed }) => [
           styles.completionBtn,
-          pressed && { opacity: 0.85 },
+          pressed && Press.filled,
         ]}
       >
         <Text style={styles.completionBtnText}>내 레시피</Text>
@@ -978,43 +985,27 @@ export default function RecipeSwipeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* Header */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="close"
           onPress={handleCloseRequest}
-          accessibilityRole="button"
           accessibilityLabel="닫기"
-          style={({ pressed }) => [
-            styles.headerBtn,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.onSurface} />
-        </Pressable>
-        <Text style={styles.logo}>KeepEat</Text>
+        />
+        <HeaderTitle>KeepEat</HeaderTitle>
         {/* AI 생성 콘텐츠 신고(Play 정책). 카드 안에 두면 탭·팬 제스처와 겹쳐
             헤더 오른쪽 자리(닫기 버튼과 대칭)에 둔다. 신고는 카드를 넘기거나
             저장하지 않는다 — 다음 동작은 사용자가 고른다. */}
         {currentReportable ? (
-          <Pressable
+          <HeaderButton
+            icon="flag-outline"
             testID="recipe-swipe.report-button"
             onPress={() => setReportTarget(currentReportable)}
-            accessibilityRole="button"
             accessibilityLabel="이 레시피 신고하기"
-            style={({ pressed }) => [
-              styles.headerBtn,
-              pressed && { opacity: 0.6 },
-            ]}
-          >
-            <Ionicons
-              name="flag-outline"
-              size={22}
-              color={Colors.onSurfaceVariant}
-            />
-          </Pressable>
+          />
         ) : (
-          <View style={{ width: 44 }} />
+          <HeaderSpacer />
         )}
-      </View>
+      </NavigationHeader>
 
       {viewState === "loading" ? (
         <View style={styles.completionArea}>
@@ -1146,40 +1137,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.tight,
-  },
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    marginTop: Spacing.sm,
     marginBottom: Spacing.md,
   },
   screenTitle: {
-    fontSize: 28,
+    fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
   },
   counter: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
   },
@@ -1195,28 +1167,24 @@ const styles = StyleSheet.create({
   // back face is absolute-overlaid. Shadow on this layer still renders (not
   // clipped — no overflow: hidden here).
   //
-  // Background is fieldBackground (not pure white) so that when both faces
-  // dip to opacity ~0.1 mid-crossfade, the wrapper's gray-mint tint shows
+  // Background is an opaque light gray (not pure white) so that when both faces
+  // dip to opacity ~0.1 mid-crossfade, the wrapper's gray tint shows
   // through at ~80% strength, erasing the "empty white frame" feeling on
   // iOS and mirroring Android's native ripple tint for platform parity.
   cardWrapper: {
     width: "100%",
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.cardBack,
     borderRadius: Radius.xxl,
   },
   card: {
     width: "100%",
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xxl + 8,
-    paddingBottom: Spacing.xxl + 16,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xxl,
+    paddingBottom: Spacing.xxl,
     justifyContent: "flex-start",
-    shadowColor: "#191C1D",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 4,
+    ...Shadows.floating,
   },
   // Front face — absolute overlay, content-sized within [min, max] (inline
   // from the `maxHeight` prop). The previously in-flow front face no longer
@@ -1237,10 +1205,9 @@ const styles = StyleSheet.create({
     right: 0,
   },
   cardTitle: {
-    fontSize: 26,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.title1,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
     textAlign: "center",
     marginBottom: Spacing.xl,
   },
@@ -1258,38 +1225,42 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: Spacing.xs,
   },
+  // 묶음을 풀어 아이콘·글자를 metaRow 에 바로 놓는다. 한글과 숫자는 글꼴이 달라
+  // 가운데 정렬로는 높이가 어긋나므로 글자끼리 기준선을 맞춘다.
   metaItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.md,
+    display: "contents",
   },
   metaDivider: {
+    marginHorizontal: Spacing.md,
     width: 1,
     height: 12,
     backgroundColor: Colors.outlineVariant,
   },
   metaText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    alignSelf: "baseline",
+    marginLeft: Spacing.xs,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   metaTextEmphasis: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.bold,
+    alignSelf: "baseline",
+    marginLeft: Spacing.xs,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
 
   // Ingredients
   cardDivider: {
-    height: 1,
-    backgroundColor: Colors.surfaceContainerHigh,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.outlineVariant,
     marginVertical: Spacing.base,
   },
   ingredientLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     marginBottom: Spacing.sm,
   },
   ingredientWrap: {
@@ -1298,14 +1269,14 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   ingredientChip: {
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainer,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 2,
     borderRadius: Radius.full,
   },
   ingredientChipText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   ingredientChipMore: {
@@ -1315,26 +1286,24 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerHigh,
   },
   ingredientChipMoreText: {
-    fontSize: FontSize.titleSm,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
   },
 
   // ── Flip back face — cooking steps ──
   backTitle: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.headline,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
     textAlign: "center",
     marginBottom: Spacing.xs,
   },
   backSubtitle: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
     textAlign: "center",
-    letterSpacing: LetterSpacing.wide,
     marginBottom: Spacing.lg,
   },
   stepsScroll: {
@@ -1354,25 +1323,24 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: Control.iconCircleSmall,
+    height: Control.iconCircleSmall,
+    borderRadius: Radius.full,
     backgroundColor: Colors.secondaryContainer,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 2,
+    marginTop: Spacing.xxs,
   },
   stepNumberText: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   stepText: {
     flex: 1,
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
-    lineHeight: 22,
   },
   stepsEmpty: {
     flex: 1,
@@ -1380,8 +1348,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   stepsEmptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -1389,20 +1357,16 @@ const styles = StyleSheet.create({
   bottomBtns: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: Spacing.xxl + 8,
+    gap: Spacing.xxl,
     paddingTop: Spacing.md,
   },
   roundBtn: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: Control.largeCircle,
+    height: Control.largeCircle,
+    borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#191C1D",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    ...Shadows.floating,
   },
   roundBtnReject: {
     backgroundColor: Colors.errorContainer,
@@ -1420,31 +1384,27 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   completionTitle: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
-    letterSpacing: LetterSpacing.tight,
-    lineHeight: 30,
   },
   completionBody: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 22,
   },
   completionBtn: {
     backgroundColor: Colors.primary,
     paddingHorizontal: Spacing.xxl,
     paddingVertical: Spacing.base,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.full,
     marginTop: Spacing.md,
-    ...Shadows.fab,
   },
   completionBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   completionTextBtn: {
@@ -1452,7 +1412,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   completionTextBtnText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
   },

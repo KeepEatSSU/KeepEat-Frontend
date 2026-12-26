@@ -1,10 +1,10 @@
 import { useEffect } from "react";
+import { Text } from "@/components/Text";
 import {
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import {
@@ -32,7 +32,7 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -99,7 +99,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         testID="root-error-boundary.retry-button"
         style={({ pressed }) => [
           styles.boundaryButton,
-          pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+          pressed && Press.filled,
         ]}
       >
         <Text style={styles.boundaryButtonText}>다시 시도</Text>
@@ -391,15 +391,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
   bootErrorExitText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
 
   boundaryScreen: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
-    paddingHorizontal: Spacing.xl,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.lg,
   },
   boundaryCenter: {
     flex: 1,
@@ -407,19 +407,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   boundaryTitle: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
-    letterSpacing: LetterSpacing.tight,
   },
   boundaryMessage: {
     marginTop: Spacing.sm,
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 20,
   },
   boundaryDevBox: {
     marginTop: Spacing.lg,
@@ -427,7 +425,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   boundaryDevText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     color: Colors.onSurfaceVariant,
   },
   boundaryButton: {
@@ -438,8 +436,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   boundaryButtonText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
 });

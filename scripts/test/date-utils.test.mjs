@@ -20,7 +20,7 @@ import {
   formatKoreanShortDate,
   formatRelativeTime,
   fromISODate,
-  getDDayBadgeColor,
+  getDDayColor,
   getDDayInfo,
   toISODate,
 } from "@/utils/dateUtils";
@@ -148,12 +148,12 @@ test("formatDDay는 -0을 D-Day로, 유한하지 않은 값을 ∞/safe로 처�
   }
 });
 
-test("getDDayBadgeColor: 만료·임박은 error, 주의는 주황, 그 밖(알 수 없는 값 포함)은 primary", () => {
-  assert.equal(getDDayBadgeColor("expired"), Colors.error);
-  assert.equal(getDDayBadgeColor("urgent"), Colors.error);
-  assert.equal(getDDayBadgeColor("caution"), "#F9A825");
-  assert.equal(getDDayBadgeColor("safe"), Colors.primary);
-  assert.equal(getDDayBadgeColor("처음 보는 상태"), Colors.primary);
+test("getDDayColor: 만료·임박은 error, 주의는 tertiary, 그 밖(알 수 없는 값 포함)은 보조 글자색", () => {
+  assert.equal(getDDayColor("expired"), Colors.error);
+  assert.equal(getDDayColor("urgent"), Colors.error);
+  assert.equal(getDDayColor("caution"), Colors.tertiary);
+  assert.equal(getDDayColor("safe"), Colors.outline);
+  assert.equal(getDDayColor("처음 보는 상태"), Colors.outline);
 });
 
 // ─── getDDayInfo: Date 입력 (현재 앱의 실사용 경로) ─────────────────────────────

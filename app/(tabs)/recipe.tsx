@@ -15,19 +15,20 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { LargeTitleHeader } from "@/components/ScreenHeader";
+import { FilterButton, SearchField } from "@/components/SearchField";
+import { Text } from "@/components/Text";
 import {
   ActivityIndicator,
   BackHandler,
-  FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { AppHeaderRight } from "@/components/AppHeaderRight";
@@ -47,13 +48,18 @@ import {
 } from "@/components/RecipeSortSheet";
 import { useToast } from "@/components/Toast";
 import {
+  useTabBarClearance,
+  useTabBarScroll,
+} from "@/context/TabBarVisibilityContext";
+import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
+  TabBar,
 } from "@/constants/theme";
 import type { ReactionType } from "@/constants/domain";
 import { useRecipeRecommendation } from "@/context/RecipeRecommendationContext";
@@ -78,6 +84,8 @@ const SORT_LABELS: Record<RecipeSortKey, string> = {
 export default function RecipeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { scrollProps } = useTabBarScroll();
+  const tabBarClearance = useTabBarClearance();
   const { showTopToast } = useToast();
   const { status, requestRecommendation, markSwiping } =
     useRecipeRecommendation();
@@ -404,7 +412,7 @@ export default function RecipeScreen() {
             hitSlop={8}
             style={({ pressed }) => [
               styles.selectionHeaderBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Text style={styles.selectionCancelText}>취소</Text>
@@ -418,7 +426,7 @@ export default function RecipeScreen() {
             hitSlop={8}
             style={({ pressed }) => [
               styles.selectionHeaderBtn,
-              pressed && selectedIds.size > 0 && { opacity: 0.6 },
+              pressed && selectedIds.size > 0 && Press.plain,
             ]}
           >
             <Text
@@ -432,152 +440,93 @@ export default function RecipeScreen() {
           </Pressable>
         </View>
       ) : (
-        /* Normal header: search bar takes the logo's old spot (flex:1) so
-            the search is the primary entry point. AppHeaderRight (bell +
-            profile) stays pinned on the right. */
-        <View style={styles.header}>
-          <View style={styles.headerSearch}>
-            <Ionicons
-              name="search"
-              size={18}
-              color={Colors.outline}
-              style={{ marginRight: Spacing.sm }}
-            />
-            <TextInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="내 레시피 검색"
-              placeholderTextColor={Colors.outline}
-              style={styles.searchInput}
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 && (
-              <Pressable
-                onPress={() => setSearchQuery("")}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="검색어 지우기"
-              >
-                <Ionicons
-                  name="close-circle"
-                  size={18}
-                  color={Colors.outline}
-                />
-              </Pressable>
-            )}
-          </View>
-          <AppHeaderRight />
-        </View>
+        <LargeTitleHeader title="내 레시피" right={<AppHeaderRight />} />
       )}
 
       {!selectionMode && (
         <>
-      {/* Sort (좌) + Filter (우). Recipe tab can sort locally since the whole
-          list is loaded at once. */}
-      <View style={styles.controlsRow}>
-        <Pressable
-          onPress={() => setSortSheetVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`정렬, ${SORT_LABELS[sortBy]}`}
-          style={({ pressed }) => [
-            styles.sortBtn,
-            pressed && { opacity: 0.7 },
-          ]}
-        >
-          <Text style={styles.sortBtnText}>{SORT_LABELS[sortBy]}</Text>
-          <Ionicons
-            name="chevron-down"
-            size={14}
-            color={Colors.onSurfaceVariant}
-          />
-        </Pressable>
+          {/* 검색 + 필터 */}
+          <View style={styles.searchRow}>
+            <SearchField
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="내 레시피 검색"
+            />
+            <FilterButton
+              activeCount={hasActiveFilters ? activeFilterCount : 0}
+              onPress={() => setFilterSheetVisible(true)}
+            />
+          </View>
 
-        <Pressable
-          onPress={() => setFilterSheetVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={
-            hasActiveFilters ? `필터, ${activeFilterCount}개 적용됨` : "필터"
-          }
-          style={({ pressed }) => [
-            styles.filterBtn,
-            hasActiveFilters && styles.filterBtnActive,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Ionicons
-            name="options-outline"
-            size={16}
-            color={hasActiveFilters ? Colors.onPrimary : Colors.onSurface}
-          />
-          <Text
-            style={[
-              styles.filterBtnText,
-              hasActiveFilters && styles.filterBtnTextActive,
-            ]}
-          >
-            필터{hasActiveFilters ? ` ${activeFilterCount}` : ""}
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Recommend button — existing AI generation flow. Visibility/state
-          driven by RecipeRecommendationContext, not touched here. The
-          info button sits to the right as a quiet "what does this do?"
-          hint; an invisible spacer of the same width sits on the left so
-          the recommend button stays optically centered in the row. */}
-      <View style={styles.recommendRow}>
-        <View style={styles.infoBtn} />
-        <Pressable
-          onPress={handleRecommendPress}
-          disabled={status === "loading" || status === "swiping"}
-          style={({ pressed }) => [
-            styles.recommendBtn,
-            status === "loading" && styles.recommendBtnLoading,
-            status === "ready" && styles.recommendBtnReady,
-            status !== "loading" &&
-              status !== "swiping" &&
-              pressed &&
-              styles.recommendBtnPressed,
-          ]}
-        >
-          {status === "loading" ? (
-            <>
-              <ActivityIndicator size={16} color={Colors.primary} />
-              <Text style={styles.recommendTextLoading}>
-                AI 셰프가 요리 중...
-              </Text>
-            </>
-          ) : status === "ready" ? (
-            <>
-              <Ionicons name="sparkles" size={18} color={Colors.onPrimary} />
-              <Text style={styles.recommendText}>눌러서 레시피 확인하기</Text>
-            </>
-          ) : (
-            <>
-              <Ionicons name="sparkles" size={18} color={Colors.onPrimary} />
-              <Text style={styles.recommendText}>레시피 추천</Text>
-            </>
-          )}
-        </Pressable>
-        <Pressable
-          onPress={() => setRecommendInfoVisible(true)}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="AI 레시피 추천 설명"
-          style={({ pressed }) => [
-            styles.infoBtn,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons
-            name="information-circle-outline"
-            size={22}
-            color={Colors.onSurfaceVariant}
-          />
-        </Pressable>
-      </View>
+          {/* 정렬 + AI 추천. 목록 전체가 메모리에 있어 정렬은 로컬에서 한다.
+              추천 버튼의 표시·상태는 RecipeRecommendationContext 가 정한다. */}
+          <View style={styles.controlsRow}>
+            <Pressable
+              onPress={() => setSortSheetVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`정렬, ${SORT_LABELS[sortBy]}`}
+              style={({ pressed }) => [
+                styles.sortBtn,
+                pressed && Press.plain,
+              ]}
+            >
+              <Text style={styles.sortBtnText}>{SORT_LABELS[sortBy]}</Text>
+              <Ionicons
+                name="chevron-down"
+                size={14}
+                color={Colors.onSurfaceVariant}
+              />
+            </Pressable>
+            <View style={styles.recommendGroup}>
+              <Pressable
+                onPress={handleRecommendPress}
+                disabled={status === "loading" || status === "swiping"}
+                style={({ pressed }) => [
+                  styles.recommendBtn,
+                  status === "loading" && styles.recommendBtnLoading,
+                  status !== "loading" &&
+                    status !== "swiping" &&
+                    pressed &&
+                    styles.recommendBtnPressed,
+                ]}
+              >
+                {status === "loading" ? (
+                  <>
+                    <ActivityIndicator size={16} color={Colors.primary} />
+                    <Text style={styles.recommendTextLoading}>
+                      AI 셰프가 요리 중...
+                    </Text>
+                  </>
+                ) : status === "ready" ? (
+                  <>
+                    <Ionicons name="sparkles" size={18} color={Colors.onPrimary} />
+                    <Text style={styles.recommendText}>눌러서 레시피 확인하기</Text>
+                  </>
+                ) : (
+                  <>
+                    <Ionicons name="sparkles" size={18} color={Colors.onPrimary} />
+                    <Text style={styles.recommendText}>레시피 추천</Text>
+                  </>
+                )}
+              </Pressable>
+              <Pressable
+                onPress={() => setRecommendInfoVisible(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="AI 레시피 추천 설명"
+                style={({ pressed }) => [
+                  styles.infoBtn,
+                  pressed && Press.plain,
+                ]}
+              >
+                <Ionicons
+                  name="information-circle-outline"
+                  size={22}
+                  color={Colors.onSurfaceVariant}
+                />
+              </Pressable>
+            </View>
+          </View>
         </>
       )}
 
@@ -586,10 +535,11 @@ export default function RecipeScreen() {
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
       ) : (
-        <FlatList
+        <Animated.FlatList
+          {...scrollProps}
           data={displayedRecipes}
           keyExtractor={(item) => String(item.recipeId)}
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const isSelected =
               selectionMode && selectedIds.has(item.recipeId);
             return (
@@ -600,6 +550,8 @@ export default function RecipeScreen() {
                   onPress={() => handleCardPress(item.recipeId)}
                   onLongPress={() => handleCardLongPress(item.recipeId)}
                   selected={selectionMode ? isSelected : undefined}
+                  first={index === 0}
+                  last={index === displayedRecipes.length - 1}
                 />
                 {selectionMode && (
                   <View
@@ -621,7 +573,10 @@ export default function RecipeScreen() {
               </View>
             );
           }}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: tabBarClearance },
+          ]}
           showsVerticalScrollIndicator={false}
           // 검색 키보드가 떠 있는 동안의 첫 탭이 키보드만 닫고 카드/좋아요를
           // 삼키지 않게(냉장고 탭과 같은 조합). 키보드는 드래그로 내린다.
@@ -720,13 +675,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface,
   },
-  // First-load ErrorScreen wrapper. 80 = floating tab bar clearance, the same
-  // value the fridge tab uses (ErrorScreen adds insets.bottom itself).
-  // Background matches ErrorScreen's.
+  // First-load ErrorScreen wrapper. ErrorScreen adds insets.bottom itself, so only
+  // the tab bar height is reserved here. Background matches ErrorScreen's.
   errorWrap: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
-    paddingBottom: 80,
+    backgroundColor: Colors.surface,
+    paddingBottom: TabBar.occupiedHeight,
   },
 
   // Header — same shape as explore.tsx for visual continuity. In selection
@@ -737,31 +691,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.base,
-    paddingBottom: Spacing.md,
+    minHeight: Control.navBarHeight,
+    marginBottom: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
   },
 
   // Selection-mode header slots
   selectionHeaderBtn: {
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xs,
-    minHeight: 44,
+    minHeight: Control.minTouch,
     alignItems: "center",
     justifyContent: "center",
   },
   selectionCancelText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   selectionCountText: {
-    fontSize: 16,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   selectionDeleteText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
@@ -778,9 +732,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: Spacing.md,
     right: Spacing.md,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: Control.checkbox,
+    height: Control.checkbox,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outline,
     backgroundColor: "transparent",
@@ -791,117 +745,75 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: Colors.primary,
   },
-  headerSearch: {
-    flex: 1,
+  searchRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    minHeight: 44,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.md,
   },
 
   controlsRow: {
     flexDirection: "row",
+    // 추천 버튼 문구가 길어지는 상태나 큰 글꼴에서는 두 줄로 나뉜다.
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: Spacing.xl,
+    gap: Spacing.sm,
+    paddingLeft: Spacing.lg,
+    // 정보 아이콘(22)이 터치 영역(44) 가운데 있어 그 차이만큼 덜 띄운다.
+    paddingRight: Spacing.lg - (Control.minTouch - Control.rowIcon) / 2,
     paddingBottom: Spacing.md,
   },
+  // 배경 없는 글자 버튼. 채운 버튼은 추천 하나만 둔다.
   sortBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    minHeight: Control.searchHeight,
   },
   sortBtnText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-  },
-  filterBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  filterBtnActive: {
-    backgroundColor: Colors.primary,
-  },
-  filterBtnText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  filterBtnTextActive: {
-    color: Colors.onPrimary,
   },
 
-  // Recommend (existing — kept verbatim from prior version) + an inline
-  // info-icon affordance to its right.
-  recommendRow: {
+  infoBtn: {
+    width: Control.minTouch,
+    height: Control.minTouch,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  recommendGroup: {
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.md,
-  },
-  infoBtn: {
-    // Explicit width so the matching left-side spacer can use the same
-    // dimension to keep the recommend button optically centered. Icon (22)
-    // + Spacing.xs padding × 2 (8) = 30.
-    width: 30,
-    height: 30,
-    alignItems: "center",
-    justifyContent: "center",
   },
   recommendBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.xs,
+    minHeight: Control.searchHeight,
     backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.base,
     borderRadius: Radius.full,
-    ...Shadows.fab,
   },
   recommendBtnPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.95 }],
+    ...Press.filled,
   },
   recommendBtnLoading: {
     backgroundColor: Colors.surfaceContainerHigh,
   },
-  recommendBtnReady: {
-    backgroundColor: Colors.primaryContainer,
-  },
   recommendText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
-    letterSpacing: LetterSpacing.tight,
   },
   recommendTextLoading: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
-    letterSpacing: LetterSpacing.tight,
   },
 
   // List
@@ -911,9 +823,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   listContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 120,
-    gap: Spacing.base,
+    paddingHorizontal: Spacing.lg,
   },
 
   // Empty
@@ -924,17 +834,16 @@ const styles = StyleSheet.create({
     paddingTop: 80,
   },
   emptyTitle: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
     marginTop: Spacing.sm,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 22,
   },
 });

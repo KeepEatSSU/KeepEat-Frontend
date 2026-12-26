@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  HeaderButton,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { formStyles } from "@/components/formStyles";
+import { Text, TextInput } from "@/components/Text";
+import {
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -30,9 +33,7 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 
@@ -210,17 +211,11 @@ export default function ChangePasswordScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <Pressable
+            <HeaderButton
+              icon="chevron-back"
               onPress={() => router.back()}
-              accessibilityRole="button"
               accessibilityLabel="뒤로 가기"
-              style={({ pressed }) => [
-                styles.backBtn,
-                pressed && { opacity: 0.6 },
-              ]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-            </Pressable>
+            />
           </View>
 
           {/* Hero */}
@@ -446,29 +441,12 @@ export default function ChangePasswordScreen() {
             )}
 
             {/* Submit */}
-            <Pressable
+            <Button
+              label="변경하기"
               onPress={handleSubmit}
               disabled={!canSubmit}
-              style={({ pressed }) => [
-                styles.primaryBtn,
-                !canSubmit && styles.primaryBtnDisabled,
-                canSubmit &&
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={Colors.onPrimary} />
-              ) : (
-                <Text
-                  style={[
-                    styles.primaryBtnText,
-                    !canSubmit && styles.primaryBtnTextDisabled,
-                  ]}
-                >
-                  변경하기
-                </Text>
-              )}
-            </Pressable>
+              loading={submitting}
+            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -478,157 +456,24 @@ export default function ChangePasswordScreen() {
 
 // ─── Styles (login.tsx pattern, NOT signup.tsx — avoid the iOS input bug) ────
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 40,
-  },
-
-  // Header
-  headerRow: {
-    height: 56,
-    justifyContent: "center",
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  // Hero
-  hero: {
-    marginBottom: Spacing.xxl,
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.xs,
-  },
-  heroSubtitle: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.outline,
-  },
-
-  // Form card
-  formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
-    gap: Spacing.lg,
-    ...Shadows.ambient,
-  },
-  inputWrap: {
-    gap: Spacing.sm,
-  },
-  inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-  },
-  // login.tsx pattern: paddingVertical (NOT height fix). The fixed-height
-  // approach is signup's signature and shipped with the iOS input bug.
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-  },
-  input: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
-  fieldError: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.error,
-    marginTop: -2,
-  },
+const ownStyles = StyleSheet.create({
   noticeRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerLow,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.xl,
+    backgroundColor: Colors.surfaceContainer,
   },
   noticeText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-  },
-  formErrorRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.errorContainer,
-  },
-  formErrorText: {
-    flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.error,
-  },
-
-  // Checklist
-  checkList: {
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  checkItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  checkText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.outline,
-  },
-  checkTextPass: {
-    color: Colors.primary,
-    fontWeight: FontWeight.semiBold,
   },
 
   // Primary button
-  primaryBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
-    alignItems: "center",
-    ...Shadows.fab,
-  },
-  primaryBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  primaryBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
-  primaryBtnTextDisabled: {
-    color: Colors.outline,
-  },
 });
+
+const styles = { ...formStyles, ...ownStyles };

@@ -1,173 +1,68 @@
-# Design System Strategy: The Digital Curator
-
-
-
-## 1. Overview & Creative North Star
-
-The design system for this utility app is governed by the **"The Digital Curator"** North Star. We are moving beyond the traditional "food tracker" into a high-end, editorial utility experience. The goal is to make food management feel less like a chore and more like a curated inventory.
-
-
-
-To achieve this, the system breaks away from the generic "app-on-a-grid" look. We utilize **intentional asymmetry**, high-contrast typography scales (Plus Jakarta Sans paired with Manrope), and **tonal depth**. Instead of standard dividers, we use breathing room and varying surface planes to organize information. The experience is "Eco-Editorial"—clean, professional, and sophisticated.
-
-
-
----
-
-
-
-## 2. Colors: Tonal Architecture
-
-Our color palette is rooted in the "Safety Green" heritage but evolved for premium legibility and depth.
-
-
-
-### The "No-Line" Rule
-
-**Strict Mandate:** Designers are prohibited from using 1px solid borders for sectioning or grouping.
-
-Boundaries must be defined solely through:
-
-* **Background Shifts:** e.g., a `surface-container-low` (#F3F4F5) card sitting on a `surface` (#F8F9FA) background.
-
-* **Vertical Space:** Using the spacing scale to create mental groupings.
-
-
-
-### Surface Hierarchy & Nesting
-
-We treat the UI as a physical stack of fine paper.
-
-* **Base:** `surface` (#F8F9FA) is your canvas.
-
-* **Sections:** Use `surface-container-low` (#F3F4F5) for large organizational blocks.
-
-* **Interactive Cards:** Use `surface-container-lowest` (#FFFFFF) for elements that need to pop against the gray base. This "reverse nesting" creates a subtle, high-end lift.
-
-
-
-### The "Glass & Gradient" Rule
-
-To avoid a flat "utility" feel, floating elements (like Bottom Sheets or Navigation Bars) must utilize **Glassmorphism**.
-
-* **Token:** `surface` at 80% opacity with a `20px backdrop-blur`.
-
-* **Gradients:** Main action buttons (Primary) should utilize a subtle linear gradient from `primary` (#006D37) to `primary_container` (#2ECC71) at a 135-degree angle. This adds "soul" and prevents the Mint Green from looking washed out.
-
-
-
----
-
-
-
-## 3. Typography: Editorial Authority
-
-We use a dual-font system to balance character with utility.
-
-
-
-* **Display & Headlines (Plus Jakarta Sans):** Used for main headings (e.g., "냉장고," "식재료 추가"). This font provides the "Modern Editorial" feel.
-
-* *Scale:* Use `display-md` for Hero stats and `headline-sm` for section titles.
-
-* **Body & Labels (Manrope):** Used for all functional data (e.g., "D-7," "1000ml"). Manrope’s geometric clarity ensures Korean characters remain legible even at `label-sm` (0.6875rem).
-
-* **Hierarchy:** Maintain a 2:1 ratio in weight. If a title is Bold, the supporting body text must be Regular or Medium to create immediate visual scannability.
-
-
-
----
-
-
-
-## 4. Elevation & Depth: Tonal Layering
-
-Traditional shadows are often a sign of "template" design. In this system, we use **Tonal Layering**.
-
-
-
-* **The Layering Principle:** Stacking `surface-container` tiers is the primary way to show importance. A "D-Day" badge (D-1) should sit on a `surface-container-high` (#E7E8E9) pill to feel integrated into the item list.
-
-* **Ambient Shadows:** If a floating button (FAB) is required, use an extra-diffused shadow: `box-shadow: 0 12px 32px rgba(25, 28, 29, 0.06)`. This mimics soft, natural gallery lighting.
-
-* **The "Ghost Border" Fallback:** If a container lacks contrast (e.g., a white card on a white background), use a **Ghost Border**: `outline-variant` (#BBCBBB) at **15% opacity**. Never 100%.
-
-* **Glassmorphism:** Use for persistent UI like the bottom navigation. This allows the vibrant food list colors to bleed through, making the app feel alive and organic.
-
-
-
----
-
-
-
-## 5. Components: Specialized Food-Tech Utilities
-
-
-
-### Buttons & CTAs
-
-* **Primary (Main Action):** Rounded-xl (0.75rem). Gradient from #006D37 to #2ECC71. Text: `title-sm` white (#FFFFFF).
-
-* **Secondary (Adjustments):** e.g., the "+1일" or "-50ml" buttons. Use `secondary-container` (#B5F1C0) with `on-secondary-container` (#396F48) text. No borders.
-
-
-
-### Inventory Cards
-
-* **The List Item:** Forbid divider lines. Instead, use a `surface-container-lowest` card with `xl` (0.75rem) rounded corners.
-
-* **Status Indicators:** Use the "Safety Green" for fresh items and `error` (#BA1A1A) for expiring items. Use a circle icon (as seen in references) but soften the color to a 10% opacity background of the same hue to create a "glow" effect.
-
-
-
-### Chips (Category Selectors)
-
-* **Unselected:** `surface-container-high` background, no border.
-
-* **Selected:** `primary` background with `on-primary` text. Use `sm` (0.125rem) roundedness for a sharper, more organized look compared to the "pill" shape of buttons.
-
-
-
-### Value Steppers
-
-* For modifying quantity (e.g., 1000ml), use large, bold `headline-md` typography. Place the "- " and " +" controls on either side using `surface-variant` backgrounds to create a clear "Control Center" feel for that specific item.
-
-
-
----
-
-
-
-## 6. Do's and Don'ts
-
-
-
-### Do
-
-* **DO** use Korean typography with generous tracking (-0.02em) to ensure high-end readability.
-
-* **DO** use "Safety Green" (#2ECC71) sparingly as a "reward" color for active states.
-
-* **DO** leave ample white space between list items (at least 16px) to maintain the "organized" brand pillar.
-
-* **DO** use lowercase English for labels (e.g., "d-day") if it fits the editorial aesthetic, but keep core instructions in Korean.
-
-
-
-### Don'ts
-
-* **DON'T** use 1px solid black or grey lines. This is a "No-Line" system.
-
-* **DON'T** use the default Material Design shadow. It's too heavy for a "fresh and clean" food-tech app.
-
-* **DON'T** use pure black (#000000) for text. Use `on-surface` (#191C1D) to maintain a soft, premium contrast.
-
-* **DON'T** use sharp 0px corners. Everything must have at least a `DEFAULT` (0.25rem) radius to feel approachable and eco-friendly.
-
-
-
----
-
-
-
-*This document serves as the single source of truth for the digital visual language of the application.*
+# Design System
+
+iOS HIG를 기준으로 한 KeepEat 앱의 시각 규칙이다. 토큰 값은 `constants/theme.ts`가 기준이고, 이 문서는 쓰는 방법을 정한다. 구현 위치와 운용 규칙은 `docs/frontend/design-system.md`에 있다.
+
+- 라이트 전용. 다크 토큰 없음
+- iOS와 Android는 디자인 하나를 같이 쓴다. 플랫폼별로 배치·크기·색을 나누지 않는다. 예외는 `docs/frontend/design-system.md`의 "플랫폼 공통 디자인"에 적는다
+- 1.0은 Android에 먼저 출시하므로 화면 확인은 Android를 기준으로 한다
+- 브랜드 색은 녹색 하나(`primary` #006D37)
+
+## 1. 배경과 구분
+
+- 화면 배경은 `surface`(#F2F2F7), 카드와 입력 필드는 흰색(`surfaceContainerLowest`)
+- 카드에는 그림자와 테두리를 넣지 않는다. 배경색 차이로 구분한다
+- 같은 성격의 행은 흰 카드 하나로 묶고(inset grouped) 행 사이에 `Separator`를 둔다. 구분선은 글자 시작 위치에 맞춰 들이고 오른쪽도 20 들인다
+- 관련 항목은 카드 하나로 묶는다. 짧은 값은 행으로 쓰고(왼쪽 이름, 오른쪽 값), 자주 만지거나 조작이 여러 개인 항목은 카드 폭을 쓴다. 성격이 다른 입력을 같은 높이의 행으로 맞추지 않는다
+- 아직 계산되지 않은 값은 확정된 값처럼 보이지 않는다. 무엇을 하면 정해지는지 짧게 적는다
+- 떠 있는 둥근 버튼은 상단 도구와 하단 탭에만 쓴다. 본문의 보조 동작은 글자 버튼이나 작은 아이콘 버튼으로 둔다
+- 고르는 것(보관 장소, 필터)과 하는 것(삭제)을 같은 줄에 섞지 않는다
+- 여러 정보를 칩으로 나열하지 않고 보조 글자 한 줄로 쓴다(예: 쉬움 · 20분 · 280kcal)
+- 흰 카드 안의 입력 필드, 회색 화면 위의 보조 버튼은 반투명 채움(`surfaceContainer*`)
+- 사진처럼 뒤가 비치면 안 되는 자리에는 반투명 채움을 쓰지 않는다
+
+## 2. 색
+
+- 색은 누를 수 있는 것과 급한 것에만 쓴다. 상태는 색만으로 구분하지 않는다(D-day 숫자는 항상 표시)
+- `primary`: 주 버튼, 선택된 칩·탭, 텍스트 버튼
+- `primaryContainer`(#2ECC71): 완료·보유 표시 아이콘. 흰 글자를 올리지 않는다(대비 부족)
+- `secondaryContainer`: 옅은 강조 배경
+- `error`: 삭제, 오류, 소비기한 임박. 냉장고 배지는 지났거나 급한 것만 채우고 나머지는 글자로 둔다
+- `outline`(#636366): 보조 글자, placeholder. 흰색·화면 배경·채움 위에서 4.5:1 이상
+- 본문 글자는 `onSurface`(#000000)
+
+## 3. 글자
+
+| 용도 | 크기 | 굵기 |
+| --- | --- | --- |
+| 화면 제목 | `title1` 28 | bold |
+| 구역 제목 | `title3` 20 | bold |
+| 헤더 제목, 카드 제목, 버튼 | `headline`·`body` 17 | semiBold |
+| 본문, 목록 행, 입력 | `body` 17 | regular |
+| 칩, 보조 본문 | `subheadline` 15 | regular |
+| 필드·그룹 라벨, 보조 설명 | `footnote` 13 | regular, `outline` |
+
+- 공용 `Text`를 쓴다. 행간과 자간을 화면에 적지 않는다
+- 굵기로 강조하는 요소는 한 덩어리에 하나만
+- 대문자 변환과 넓은 자간은 쓰지 않는다
+
+## 4. 모양과 간격
+
+- 버튼, 칩, 검색 필드: `Radius.full`
+- 카드, 묶음 목록, 화면 위 입력 필드: `Radius.xl`(26). 카드 안 요소: `Radius.lg`(16)
+- 알림창: `Radius.alert`(38), 시트: `Radius.xxl`(38)
+- 화면 좌우 여백과 행 안쪽 여백: `Spacing.lg`(20)
+- 버튼 50, 입력 필드와 목록 행 53, 칩 34. 터치 영역은 44 이상
+- 버튼·칩·헤더·검색 필드·스위치는 공용 컴포넌트를 쓴다
+
+## 5. 떠 있는 요소
+
+- 탭 바는 유리 재질(`GlassMaterial`). 지원하지 않는 기기에서는 반투명 흰색으로 바뀐다
+- 그림자는 콘텐츠 위에 뜬 요소에만(`Shadows.floating`, `Glass.shadow`). Android `elevation`은 반투명 배경 안쪽까지 어두워져 쓰지 않는다
+- 시트는 `SheetStyle`(회색 배경, 큰 상단 반경, 손잡이). 머리는 `SheetHeader`로 왼쪽 닫기, 가운데 제목, 오른쪽 보조 동작. 확인은 맨 아래 전체 폭 버튼 하나
+- 알림창은 `AlertStyle`. 제목과 본문은 왼쪽 정렬, 취소는 왼쪽, 확인은 오른쪽. 되돌릴 수 없는 동작은 빨간 글자
+
+## 6. 누름 반응
+
+- `Press.plain`: 아이콘·텍스트 버튼
+- `Press.filled`: 채움 버튼, 칩, 카드
+- `Press.row`: 그룹 목록의 행

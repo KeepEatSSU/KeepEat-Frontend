@@ -1,11 +1,19 @@
-import { useMemo } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { useEffect, useMemo, useRef } from "react";
+import { Text } from "@/components/Text";
+import { View, Pressable, StyleSheet } from "react-native";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
+  Press,
   Radius,
+  Spacing,
 } from "@/constants/theme";
 import { type StorageType } from "@/constants/domain";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
@@ -37,13 +45,6 @@ interface QuickExpiryPickerProps {
    */
   expirationDate: Date | null;
   onPick: (date: Date) => void;
-  /** "소비기한 빠른 선택" 라벨 표시 여부. 그룹 wrapping 안에서는 false. */
-  showLabel?: boolean;
-  /**
-   * 그룹 wrapping 안에 있을 때 true. 칩 배경을 wrapping과 대비되는 흰색으로
-   * 바꿔서 wrapping 안에 떠 있는 느낌을 살림.
-   */
-  inGroup?: boolean;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -56,8 +57,6 @@ export function QuickExpiryPicker({
   purchaseDate,
   expirationDate,
   onPick,
-  showLabel = true,
-  inGroup = false,
 }: QuickExpiryPickerProps) {
   const { snapshot } = useIngredientMaster();
 
@@ -67,6 +66,24 @@ export function QuickExpiryPicker({
     if (!opts) return undefined;
     return findStorageOptionForStorage(opts, storage);
   }, [ingredientId, storage, snapshot]);
+
+  // 보관 방법이 바뀌면 기준 부분을 짧게 움직여 결과가 달라진 것을 알린다.
+  // 완전히 숨겼다 띄우지 않으므로 움직임이 끊겨도 내용은 보인다.
+  const change = useSharedValue(0);
+  const shownStorage = useRef(storage);
+  useEffect(() => {
+    if (shownStorage.current === storage) return;
+    shownStorage.current = storage;
+    change.set(1);
+    // 시스템의 동작 줄이기가 켜져 있으면 바로 끝난다.
+    change.set(
+      withTiming(0, { duration: 200, reduceMotion: ReduceMotion.System }),
+    );
+  }, [storage, change]);
+  const changedStyle = useAnimatedStyle(() => ({
+    opacity: 1 - change.get() * 0.6,
+    transform: [{ translateY: change.get() * -Spacing.sm }],
+  }));
 
   if (!match) return null;
 
@@ -78,8 +95,11 @@ export function QuickExpiryPicker({
   // — same source so the chip's label and its onPick result can never drift.
   // For API-sourced data `metric` is always "Days" (multiplier 1); for seed
   // fallback the multiplier converts to days.
-  const { min: minDays, avg: avgDays, max: maxDays } =
-    getStorageWindowDays(match);
+  const {
+    min: minDays,
+    avg: avgDays,
+    max: maxDays,
+  } = getStorageWindowDays(match);
 
   // Derive the active chip from the current expirationDate. Uses the *same*
   // formula as `apply` so clicking a chip and then comparing back hits 1-1.
@@ -94,32 +114,31 @@ export function QuickExpiryPicker({
   })();
 
   return (
-    <View style={styles.row}>
-      {showLabel && <Text style={styles.label}>소비기한 빠른 선택</Text>}
+    <Animated.View style={[styles.wrap, changedStyle]}>
+      <Text style={styles.basis} accessibilityLiveRegion="polite">
+        {`${match.storageType} 보관 기준 · 구매일부터`}
+      </Text>
       <View style={styles.buttons}>
         <Btn
           prefix="최소"
           days={minDays}
           active={activeMetric === "min"}
-          inGroup={inGroup}
           onPress={() => apply(minDays)}
         />
         <Btn
           prefix="평균"
           days={avgDays}
           active={activeMetric === "avg"}
-          inGroup={inGroup}
           onPress={() => apply(avgDays)}
         />
         <Btn
           prefix="최대"
           days={maxDays}
           active={activeMetric === "max"}
-          inGroup={inGroup}
           onPress={() => apply(maxDays)}
         />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -129,14 +148,12 @@ function Btn({
   prefix,
   days,
   active,
-  inGroup,
   onPress,
 }: {
   prefix: string;
   /** Raw day count — used only for the approximate-unit label. */
   days: number;
   active: boolean;
-  inGroup: boolean;
   onPress: () => void;
 }) {
   return (
@@ -144,7 +161,6 @@ function Btn({
       onPress={onPress}
       style={({ pressed }) => [
         styles.btn,
-        inGroup && styles.btnInGroup,
         active && styles.btnActive,
         pressed && (active ? styles.btnActivePressed : styles.btnPressed),
       ]}
@@ -170,13 +186,15 @@ function Btn({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  row: {
+  wrap: {
     gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
   },
-  label: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
+  basis: {
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
   buttons: {
     flexDirection: "row",
@@ -187,26 +205,23 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
-  },
-  btnInGroup: {
-    backgroundColor: Colors.surfaceContainerLowest,
+    gap: Spacing.xxs,
   },
   btnPressed: {
-    backgroundColor: Colors.surfaceContainerHigh,
+    ...Press.filled,
   },
   btnActive: {
     backgroundColor: Colors.primary,
   },
   btnActivePressed: {
-    opacity: 0.85,
+    ...Press.filled,
   },
   btnPrefix: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   btnPrefixActive: {
@@ -214,8 +229,8 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   btnValue: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   btnValueActive: {

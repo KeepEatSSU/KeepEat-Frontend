@@ -1,5 +1,13 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
+  HeaderButton,
+  HeaderSpacer,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import {
   ActivityIndicator,
   AppState,
   BackHandler,
@@ -7,7 +15,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   Vibration,
   View,
 } from "react-native";
@@ -18,14 +25,12 @@ import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
   Radius,
-  Shadows,
-  LetterSpacing,
+  Spacing,
+  Control,
 } from "@/constants/theme";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
@@ -465,21 +470,15 @@ export default function CookingStepScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <NavigationHeader>
+        <HeaderButton
+          icon="close"
           onPress={() => setExitModalVisible(true)}
-          accessibilityRole="button"
           accessibilityLabel="닫기"
-          style={({ pressed }) => [
-            styles.headerBtn,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.primary} />
-        </Pressable>
-        <Text style={styles.logo}>KeepEat</Text>
-        <View style={{ width: 44 }} />
-      </View>
+        />
+        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderSpacer />
+      </NavigationHeader>
 
       {/* ── Step Counter ── */}
       <View style={styles.stepCounter}>
@@ -601,59 +600,27 @@ export default function CookingStepScreen() {
         contentStyle={styles.bottomNav}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
+        <Button
+          label="이전"
+          variant="gray"
+          leadingIcon="chevron-back"
           onPress={goPrev}
           disabled={isFirst}
-          accessibilityRole="button"
           accessibilityLabel="이전 단계"
           testID="cooking-step.prev-button"
-          style={({ pressed }) => [
-            styles.navBtn,
-            styles.navBtnSecondary,
-            isFirst && styles.navBtnDisabled,
-            !isFirst && pressed && { opacity: 0.7 },
-          ]}
-        >
-          <Ionicons
-            name="chevron-back"
-            size={18}
-            color={isFirst ? Colors.outlineVariant : Colors.onSecondaryContainer}
-          />
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={[
-              styles.navBtnSecondaryText,
-              isFirst && styles.navBtnTextDisabled,
-            ]}
-          >
-            이전
-          </Text>
-        </Pressable>
+          style={styles.navBtn}
+        />
 
-        <Pressable
+        <Button
+          label={isLast ? "요리 완료" : "다음 단계"}
           onPress={goNext}
-          accessibilityRole="button"
           accessibilityLabel={isLast ? "요리 완료" : "다음 단계"}
           testID={
             isLast ? "cooking-step.complete-button" : "cooking-step.next-button"
           }
-          style={({ pressed }) => [
-            styles.navBtn,
-            styles.navBtnPrimary,
-            pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
-          ]}
-        >
-          <Text style={styles.navBtnPrimaryText} maxFontSizeMultiplier={1.3}>
-            {isLast ? "요리 완료" : "다음 단계"}
-          </Text>
-          {!isLast && (
-            <Ionicons
-              name="chevron-forward"
-              size={18}
-              color={Colors.onPrimary}
-            />
-          )}
-        </Pressable>
+          trailingIcon={isLast ? undefined : "chevron-forward"}
+          style={styles.navBtn}
+        />
       </GlassBottomBar>
 
       {/* ── Exit Confirm ── */}
@@ -677,37 +644,14 @@ export default function CookingStepScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const COOKING_BG = "#F0FDF4";
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COOKING_BG,
+    backgroundColor: Colors.surface,
   },
   centered: {
     alignItems: "center",
     justifyContent: "center",
-  },
-
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    height: 56,
-  },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: "#166534",
-    letterSpacing: LetterSpacing.tight,
   },
 
   // Step counter
@@ -718,16 +662,15 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   stepCurrent: {
-    fontSize: 48,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.title1,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
-    letterSpacing: LetterSpacing.tight,
   },
-  // outlineVariant 는 COOKING_BG 위에서 1.62:1 이라 사실상 안 보였다. outline 은
+  // outlineVariant 는 Colors.surface 위에서 1.62:1 이라 사실상 안 보였다. outline 은
   // 4:1 이상으로 큰 글자 기준(3:1)을 넘는다.
   stepTotal: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -738,42 +681,28 @@ const styles = StyleSheet.create({
   // 패딩을 contentContainer 쪽에 둬야 카드 그림자가 좌우에서 잘리지 않는다.
   contentArea: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
-    paddingBottom: 112,
+    paddingBottom: Glass.bottomBarClearance,
   },
 
   // Glass card
   glassCard: {
-    borderRadius: Radius.xl,
-    padding: Spacing.xl,
+    borderRadius: Radius.xxl,
+    padding: Spacing.lg,
+    backgroundColor: Colors.surfaceContainerLowest,
     marginBottom: Spacing.xxl,
-    ...Platform.select({
-      ios: {
-        backgroundColor: "rgba(255, 255, 255, 0.80)",
-        shadowColor: "#191C1D",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: {
-        backgroundColor: "#FFFFFF",
-        elevation: 3,
-      },
-    }),
   },
   instructionText: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
-    lineHeight: 30,
-    letterSpacing: LetterSpacing.tight,
   },
   timeChipInline: {
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
     backgroundColor: "rgba(0, 109, 55, 0.10)",
-    paddingHorizontal: 2,
+    paddingHorizontal: Spacing.xxs,
   },
   timeChipStatic: {
     fontWeight: FontWeight.semiBold,
@@ -791,19 +720,17 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   timerLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
     marginBottom: Spacing.xs,
   },
 
   timerText: {
-    fontSize: 56,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.display,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: 2,
+    fontVariant: ["tabular-nums"],
   },
   timerActive: {
     color: Colors.primary,
@@ -824,72 +751,36 @@ const styles = StyleSheet.create({
   timerAdjustBtn: {
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerHigh,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceContainer,
+    minHeight: Control.minTouch,
+    justifyContent: "center",
   },
   timerAdjustText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
   timerPlayBtn: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: Control.largeCircle,
+    height: Control.largeCircle,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    ...Shadows.fab,
   },
   timerPlayBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
-    shadowOpacity: 0,
-    elevation: 0,
   },
 
   // Bottom navigation
   bottomNav: {
     flexDirection: "row",
     gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
-  // 고정 height 는 큰 글꼴에서 문구가 2줄이 되면 버튼 밖으로 삐져나갔다.
-  // minHeight 로 늘어나게 하고, 텍스트는 maxFontSizeMultiplier 1.3 으로 묶어
-  // 하단 바가 contentArea paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
   navBtn: {
     flex: 1,
-    minHeight: Glass.bottomBarActionHeight,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.xl,
-    gap: Spacing.xs,
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
-  },
-  navBtnPrimary: {
-    backgroundColor: GlassAction.primaryBackground,
-  },
-  navBtnSecondary: {
-    backgroundColor: Colors.secondaryContainer,
-  },
-  navBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  navBtnPrimaryText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
-  navBtnSecondaryText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSecondaryContainer,
-  },
-  navBtnTextDisabled: {
-    color: Colors.outlineVariant,
   },
 });

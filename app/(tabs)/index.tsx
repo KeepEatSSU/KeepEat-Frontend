@@ -1,27 +1,27 @@
 import { AppHeaderLogo } from "@/components/AppHeaderLogo";
 import { AppHeaderRight } from "@/components/AppHeaderRight";
-import {
-  AppSearchChipsHeader,
-  type ChipConfig,
-} from "@/components/AppSearchChipsHeader";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { FridgeCategorySheet } from "@/components/FridgeCategorySheet";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { IngredientIcon } from "@/components/IngredientIcon";
+import { DDayBadge } from "@/components/DDayBadge";
+import { FilterButton, SearchField } from "@/components/SearchField";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { useToast } from "@/components/Toast";
 import {
-  FRIDGE_FILTER_CHIPS,
   type Ingredient,
   type StorageType,
 } from "@/constants/domain";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Glass,
+  Press,
   Radius,
-  Shadows,
   Spacing,
+  TabBar,
 } from "@/constants/theme";
 import {
   deleteIngredient,
@@ -30,21 +30,29 @@ import {
 } from "@/services/userIngredients";
 import { getErrorStatus } from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
+import {
+  useTabBarClearance,
+  useTabBarProgress,
+  useTabBarScroll,
+} from "@/context/TabBarVisibilityContext";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
-import { getDDayBadgeColor, getDDayInfo } from "@/utils/dateUtils";
+import { getDDayInfo } from "@/utils/dateUtils";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  HeaderButton,
+  HeaderTextButton,
+  LargeTitleHeader,
+} from "@/components/ScreenHeader";
+import { Text, TextInput } from "@/components/Text";
+import {
   ActivityIndicator,
   BackHandler,
   Keyboard,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -53,14 +61,24 @@ import Animated, {
   FadeInDown,
   FadeOut,
   FadeOutDown,
+  LinearTransition,
   ReduceMotion,
+  SlideInRight,
+  SlideOutRight,
+  useAnimatedStyle,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // ─── Grid Card ────────────────────────────────────────────────────────────────
 
-const GRID_GAP = Spacing.sm;
-const GRID_PADDING = Spacing.xl;
+// 선택 모드 바가 떠 있는 동안 목록 끝에 더하는 여백.
+const ACTION_BAR_SPACE = 72;
+
+/** 카드 안 식재료 그림. */
+const ICON_SIZE = 112;
+
+const GRID_GAP = Spacing.md;
+const GRID_PADDING = Spacing.lg;
 // 카드 폭은 화면에서 useWindowDimensions 로 계산해 내려준다 — 모듈 스코프
 // Dimensions 는 부팅 시 폭에 고정돼 Android 16 대화면(폴더블/태블릿, 세로 고정
 // 무시)·멀티윈도우에서 회전 뒤에도 옛 폭으로 그렸다.
@@ -75,6 +93,12 @@ function getCardWidth(windowWidth: number): number {
 const ENTER_CARD_CHECK = FadeIn.duration(180).reduceMotion(ReduceMotion.Never);
 const EXIT_CARD_CHECK = FadeOut.duration(120).reduceMotion(ReduceMotion.Never);
 const ENTER_ACTION_BAR = FadeInDown.duration(220).reduceMotion(
+  ReduceMotion.Never,
+);
+const ENTER_SEARCH_ROW = SlideInRight.duration(250).reduceMotion(
+  ReduceMotion.Never,
+);
+const EXIT_SEARCH_ROW = SlideOutRight.duration(180).reduceMotion(
   ReduceMotion.Never,
 );
 const EXIT_ACTION_BAR = FadeOutDown.duration(160).reduceMotion(
@@ -93,18 +117,22 @@ function describeDDayForA11y(daysLeft: number): string {
   return `${daysLeft}일 남음`;
 }
 
-const STORAGE_CHIP_STYLE: Record<
-  StorageType,
-  { label: string; bg: string; text: string }
-> = {
-  fridge: { label: "냉장", bg: "#E8F5E9", text: "#166534" },
-  frozen: { label: "냉동", bg: "#E0F2FE", text: "#0369A1" },
-  room: { label: "실온", bg: "#F5F5F4", text: "#44403C" },
+const STORAGE_LABEL: Record<StorageType, string> = {
+  fridge: "냉장",
+  frozen: "냉동",
+  room: "실온",
 };
+
+type StorageFilter = "전체" | "실온" | "냉장" | "냉동";
+
+const STORAGE_FILTERS = (["전체", "실온", "냉장", "냉동"] as const).map(
+  (label) => ({ value: label, label }),
+);
 
 function IngredientGridCard({
   item,
   cardWidth,
+  showStorage,
   selectMode,
   isSelected,
   onToggle,
@@ -112,6 +140,8 @@ function IngredientGridCard({
 }: {
   item: Ingredient;
   cardWidth: number;
+  /** 보관 장소를 하나 골라 보는 중이면 카드마다 같은 말이라 숨긴다. */
+  showStorage: boolean;
   selectMode: boolean;
   isSelected: boolean;
   onToggle: (id: string) => void;
@@ -120,12 +150,7 @@ function IngredientGridCard({
   const router = useRouter();
   const navigation = useNavigation();
   const ddayInfo = getDDayInfo(item.expirationDate);
-  const badgeColor = getDDayBadgeColor(ddayInfo.status);
-  // 매퍼가 알 수 없는 서버 storageType 을 "fridge" 로 폴백하지만, 여기서도 한 번
-  // 더 막는다 — undefined 면 아래 `storageChip.bg` 가 렌더 중 TypeError 로 죽고
-  // 탭 루트라 루트 ErrorBoundary 재시도로도 못 벗어난다.
-  const storageChip =
-    STORAGE_CHIP_STYLE[item.storageType] ?? STORAGE_CHIP_STYLE.fridge;
+  const storageLabel = STORAGE_LABEL[item.storageType] ?? STORAGE_LABEL.fridge;
   const showNickname = item.nickname !== "" && item.nickname !== item.name;
 
   const handlePress = () => {
@@ -153,7 +178,7 @@ function IngredientGridCard({
       accessibilityRole="button"
       // 라벨이 있으면 자식 텍스트(보관 칩·D-day·별명)는 읽히지 않으므로 여기에
       // 모아 준다. 배지의 "D-3" 대신 "3일 남음" 처럼 말해 준다.
-      accessibilityLabel={`${item.name}${showNickname ? `, ${item.nickname}` : ""}, ${storageChip.label}, ${describeDDayForA11y(ddayInfo.daysLeft)}`}
+      accessibilityLabel={`${item.name}${showNickname ? `, ${item.nickname}` : ""}, ${storageLabel}, ${describeDDayForA11y(ddayInfo.daysLeft)}`}
       accessibilityHint={
         selectMode ? "두 번 탭하면 선택을 바꿔요" : "길게 누르면 선택 모드로 들어가요"
       }
@@ -162,46 +187,31 @@ function IngredientGridCard({
         gridStyles.card,
         { width: cardWidth },
         selectMode && isSelected && gridStyles.cardSelected,
-        pressed && { opacity: 0.95, transform: [{ scale: 0.97 }] },
+        pressed && Press.filled,
       ]}
     >
-      <View style={gridStyles.cardTop}>
-        <View
-          style={[
-            gridStyles.storageChip,
-            { backgroundColor: storageChip.bg },
-          ]}
-        >
-          <Text
-            style={[gridStyles.storageChipText, { color: storageChip.text }]}
-          >
-            {storageChip.label}
-          </Text>
-        </View>
-        <View style={[gridStyles.badge, { backgroundColor: badgeColor }]}>
-          <Text style={gridStyles.badgeText}>{ddayInfo.text}</Text>
-        </View>
-      </View>
-
       <View style={gridStyles.iconSlot}>
         <IngredientIcon
           ingredientId={item.ingredientId}
           isCustom={item.isCustom}
-          size={80}
+          size={ICON_SIZE}
         />
       </View>
 
-      <Text style={gridStyles.heroName} numberOfLines={2}>
+      <Text style={gridStyles.name} numberOfLines={2}>
         {item.name}
       </Text>
+      {showNickname && (
+        <Text style={gridStyles.nickname} numberOfLines={1}>
+          {item.nickname}
+        </Text>
+      )}
 
-      {/* Nickname slot — fixed height so card heights stay identical
-          regardless of whether a nickname exists. */}
-      <View style={gridStyles.nicknameSlot}>
-        {showNickname && (
-          <Text style={gridStyles.nickname} numberOfLines={1}>
-            {item.nickname}
-          </Text>
+      {/* 같은 줄의 카드는 높이가 같다 — 별명이 없는 카드도 이 줄은 바닥에 맞춘다. */}
+      <View style={gridStyles.infoRow}>
+        <DDayBadge info={ddayInfo} />
+        {showStorage && (
+          <Text style={gridStyles.storage}>{storageLabel}</Text>
         )}
       </View>
 
@@ -228,84 +238,53 @@ const gridStyles = StyleSheet.create({
   // `width` 는 화면이 useWindowDimensions 로 계산해 인라인으로 넣는다(getCardWidth).
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    // `stretch` so children fill the card width — lets textAlign:"center"
-    // actually center within the full row instead of around the text's
-    // intrinsic box. cardTop already overrode this; explicit is cleaner.
-    alignItems: "stretch",
-    ...Shadows.floatingCard,
+    borderRadius: Radius.xl,
+    borderCurve: "continuous",
+    paddingHorizontal: Spacing.base,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
-  cardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    // 0 — the ingredient webps have a built-in 6% padding ring (convert
-    // script PADDING_RATIO=0.06), so we let that ring serve as the natural
-    // gap to the chips row instead of stacking margin on top.
-    marginBottom: 0,
-  },
+  // 그림 파일에 6% 여백이 있어 아래 글자와의 간격은 따로 두지 않는다.
   iconSlot: {
     alignItems: "center",
-    // Same reasoning — webp ring absorbs the gap to the heroName below.
-    marginBottom: 0,
   },
-  storageChip: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    borderRadius: Radius.sm,
-  },
-  storageChipText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
-  },
-  badge: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    borderRadius: Radius.full,
-  },
-  badgeText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: "#FFFFFF",
-  },
-  heroName: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.extraBold,
+  name: {
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    textAlign: "center",
-    marginBottom: 2,
   },
   nickname: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSecondaryContainer,
-    textAlign: "center",
-    lineHeight: 14,
+    marginTop: Spacing.xxs,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
-  // Reserves a fixed 16pt row so cards without a nickname keep the same
-  // height as cards with one. Slightly taller than the 14pt lineHeight so
-  // the nickname row gets a hair of breathing space; both empty and text
-  // states render at 16pt → height-stable.
-  nicknameSlot: {
-    minHeight: 16,
-    justifyContent: "center",
+  infoRow: {
+    flexGrow: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    marginTop: Spacing.md,
+  },
+  storage: {
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+    paddingVertical: Spacing.xxs,
   },
   cardSelected: {
     backgroundColor: Colors.secondaryContainer,
   },
-  // Absolute bottom-right inside the card — zero impact on card layout/height.
+  // Absolute top-right inside the card — zero impact on card layout/height.
   // borderWidth is an intentional exception to the "no hard borders" rule
   // (standard checkbox affordance). Active state fills Primary solid.
   checkbox: {
     position: "absolute",
-    bottom: Spacing.md,
+    top: Spacing.md,
     right: Spacing.md,
-    width: 24,
-    height: 24,
-    borderRadius: 999,
+    width: Control.checkbox,
+    height: Control.checkbox,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outline,
     backgroundColor: "transparent",
@@ -324,6 +303,15 @@ export default function FridgeScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = getCardWidth(windowWidth);
+  const { scrollProps, showTabBar } = useTabBarScroll();
+  const tabBarClearance = useTabBarClearance();
+  const tabBarProgress = useTabBarProgress();
+  // 선택 모드 바는 탭 바 위에 있다가 탭 바가 숨으면 그 자리로 내려온다.
+  const actionBarOffsetStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: tabBarProgress.value * (TabBar.height + Spacing.md) },
+    ],
+  }));
   const { showTopToast } = useToast();
   const { isAuthenticated } = useAuth();
   const { snapshot } = useIngredientMaster();
@@ -335,15 +323,12 @@ export default function FridgeScreen() {
   // `ingredients` (see `displayedIngredients`).
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [searchResults, setSearchResults] = useState<Ingredient[] | null>(null);
-  const categories = FRIDGE_FILTER_CHIPS;
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   // 보관위치 단일 선택 — 카테고리와 mutex. 카테고리가 활성이면 storage는
   // 항상 "전체"로 강제 리셋되고, 반대로 storage 선택 시 카테고리는 비워진다.
-  const [selectedFilter, setSelectedFilter] = useState<
-    "전체" | "실온" | "냉장" | "냉동"
-  >("전체");
+  const [selectedFilter, setSelectedFilter] = useState<StorageFilter>("전체");
   // 카테고리 다중 선택 (OR). 빈 배열 = 카테고리 필터 미적용.
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -547,72 +532,17 @@ export default function FridgeScreen() {
     return map;
   }, [ingredients]);
 
-  // 칩 줄을 [전체][실온][냉장][냉동][필터][삭제] 6개로 고정. 카테고리는
-  // mutex로 묶음 — selectedCategories.length>0이면 "필터" 칩만 활성으로 보이고
-  // storage/전체 칩은 모두 unselected로 죽인다 (한 axis만 가시화).
+  // 보관 장소와 카테고리는 함께 쓰지 않는다. 카테고리를 고르면 보관 장소 칸은
+  // 아무것도 선택되지 않은 모양이 되고, 칸을 누르면 카테고리가 풀린다.
   const hasCategoryFilter = selectedCategories.length > 0;
 
-  // "전체" 칩과 필터 0건 빈 상태의 "전체 보기" 가 같은 경로를 탄다 — 보관위치와
-  // 카테고리 두 축을 한 번에 푼다.
-  const handleResetFilters = () => {
-    setSelectedFilter("전체");
+  const handleStorageFilter = (next: StorageFilter) => {
+    setSelectedFilter(next);
     setSelectedCategories([]);
   };
 
-  const fridgeChips = useMemo<ChipConfig[]>(() => {
-    const allChip: ChipConfig = {
-      key: "all",
-      label: "전체",
-      isSelected: selectedFilter === "전체" && !hasCategoryFilter,
-      onPress: handleResetFilters,
-    };
-
-    const storageChips: ChipConfig[] = categories
-      .filter((c) => c.type === "storageType")
-      .map((cat) => ({
-        key: cat.id,
-        label: cat.label,
-        isSelected: selectedFilter === cat.label && !hasCategoryFilter,
-        onPress: () => {
-          // 보관위치 선택 시 카테고리는 비워서 mutex 유지.
-          setSelectedFilter(cat.label as "실온" | "냉장" | "냉동");
-          setSelectedCategories([]);
-        },
-      }));
-
-    const filterChip: ChipConfig = {
-      key: "filter",
-      label: "필터",
-      isSelected: hasCategoryFilter,
-      // 선택된 카테고리 수를 chip의 count 뱃지로 표시 — 0이면 자동 숨김.
-      count: hasCategoryFilter ? selectedCategories.length : undefined,
-      onPress: () => setFilterSheetVisible(true),
-      variant: "trigger",
-      trailingIcon: (
-        <Ionicons
-          name="options-outline"
-          size={14}
-          color={
-            hasCategoryFilter ? Colors.onPrimary : Colors.onSurfaceVariant
-          }
-        />
-      ),
-    };
-
-    const deleteChip: ChipConfig = {
-      key: "delete-mode",
-      label: selectMode ? "취소" : "삭제",
-      isSelected: selectMode,
-      variant: "destructive",
-      onPress: handleToggleSelectMode,
-      trailingIcon: !selectMode ? (
-        <Ionicons name="trash-outline" size={14} color={Colors.primary} />
-      ) : undefined,
-    };
-
-    return [allChip, ...storageChips, filterChip, deleteChip];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categories, selectedFilter, hasCategoryFilter, selectedCategories.length, selectMode]);
+  // 필터 0건 빈 상태의 "전체 보기" — 두 축을 한 번에 푼다.
+  const handleResetFilters = () => handleStorageFilter("전체");
 
   // ── Filtered ingredients (category OR / storage 단일, mutex) ──
   const filteredIngredients = useMemo(() => {
@@ -643,6 +573,12 @@ export default function FridgeScreen() {
         return infoA.daysLeft - infoB.daysLeft;
       });
   }, [displayedIngredients, selectedFilter, selectedCategories]);
+
+  // 결과 0건이면 목록이 언마운트돼 스크롤로 탭 바를 되돌릴 수 없다.
+  const hasVisibleIngredients = filteredIngredients.length > 0;
+  useEffect(() => {
+    if (!hasVisibleIngredients) showTabBar();
+  }, [hasVisibleIngredients, showTabBar]);
 
   // Refetch every time the home tab is focused (covers post-add, post-edit,
   // post-delete flows without a separate event bus).
@@ -741,27 +677,34 @@ export default function FridgeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Header — 로고(좌) / 알림 + 검색 아이콘(우) 한 줄 */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <AppHeaderLogo />
-        </View>
-        <View style={styles.headerRight}>
-          <AppHeaderRight />
-          <Pressable
-            onPress={handleOpenSearch}
-            accessibilityRole="button"
-            accessibilityLabel="검색 열기"
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.headerIconBtn,
-              pressed && { opacity: 0.6 },
-            ]}
-          >
-            <Ionicons name="search" size={22} color={Colors.onSurface} />
-          </Pressable>
-        </View>
-      </View>
+      {/* Header — 로고(좌) / 검색 + 알림(우) 한 줄 */}
+      <LargeTitleHeader
+        title={<AppHeaderLogo />}
+        right={
+          <>
+            <HeaderButton
+              icon="search-outline"
+              onPress={handleOpenSearch}
+              accessibilityLabel="검색 열기"
+            />
+            {selectMode ? (
+              <HeaderTextButton
+                label="취소"
+                onPress={handleToggleSelectMode}
+                accessibilityLabel="선택 취소"
+              />
+            ) : (
+              <HeaderButton
+                icon="trash-outline"
+                onPress={handleToggleSelectMode}
+                testID="home.select-mode-button"
+                accessibilityLabel="삭제할 식재료 선택"
+              />
+            )}
+            <AppHeaderRight />
+          </>
+        }
+      />
 
       {isLoading ? (
         /* ── Loading state ── */
@@ -771,15 +714,18 @@ export default function FridgeScreen() {
         </View>
       ) : (
         <View style={styles.contentArea}>
-          <AppSearchChipsHeader
-            searchPlaceholder="식재료 검색"
-            searchValue={searchQuery}
-            onSearchChange={setSearchQuery}
-            searchInputRef={searchInputRef}
-            showSearch={searchOpen}
-            chips={fridgeChips}
-            chipsLayout="fitted"
-            searchRightSlot={
+          {searchOpen && (
+            <Animated.View
+              entering={ENTER_SEARCH_ROW}
+              exiting={EXIT_SEARCH_ROW}
+              style={styles.searchRow}
+            >
+              <SearchField
+                ref={searchInputRef}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="식재료 검색"
+              />
               <Pressable
                 onPress={handleCloseSearch}
                 accessibilityRole="button"
@@ -787,7 +733,7 @@ export default function FridgeScreen() {
                 hitSlop={8}
                 style={({ pressed }) => [
                   styles.searchCloseBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Ionicons
@@ -796,15 +742,39 @@ export default function FridgeScreen() {
                   color={Colors.onSurfaceVariant}
                 />
               </Pressable>
-            }
-          />
+            </Animated.View>
+          )}
+
+          {/* 무엇을 볼지 고르는 줄. 삭제 같은 동작은 헤더에 둔다. */}
+          <Animated.View
+            layout={LinearTransition.duration(250)}
+            style={styles.filterRow}
+          >
+            <SegmentedControl
+              options={STORAGE_FILTERS}
+              value={hasCategoryFilter ? null : selectedFilter}
+              onChange={handleStorageFilter}
+              style={styles.storageFilter}
+            />
+            <FilterButton
+              activeCount={selectedCategories.length}
+              onPress={() => setFilterSheetVisible(true)}
+            />
+          </Animated.View>
 
           {/* Ingredient Grid or Empty State */}
-          {filteredIngredients.length > 0 ? (
-            <ScrollView
+          {hasVisibleIngredients ? (
+            <Animated.ScrollView
+              {...scrollProps}
               testID="home.ingredient-list"
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.gridContent}
+              contentContainerStyle={[
+                styles.gridContent,
+                {
+                  paddingBottom:
+                    tabBarClearance + (selectMode ? ACTION_BAR_SPACE : 0),
+                },
+              ]}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
             >
@@ -813,15 +783,19 @@ export default function FridgeScreen() {
                   key={item.id}
                   item={item}
                   cardWidth={cardWidth}
+                  showStorage={selectedFilter === "전체"}
                   selectMode={selectMode}
                   isSelected={selectedIds.has(item.id)}
                   onToggle={handleToggleCard}
                   onEnterSelect={handleEnterSelectFromLongPress}
                 />
               ))}
-            </ScrollView>
+            </Animated.ScrollView>
           ) : (
-            <View style={styles.emptyContainer} testID="home.empty-state">
+            <View
+              style={[styles.emptyContainer, { paddingBottom: tabBarClearance }]}
+              testID="home.empty-state"
+            >
               {(() => {
                 // 세 갈래: 검색어 있음 → 검색 0건 / 필터만 있음 → 필터 0건(전체
                 // 보기 유도) / 둘 다 없음 → 진짜 "냉장고 텅 빔". 검색어를 먼저
@@ -861,7 +835,7 @@ export default function FridgeScreen() {
                         hitSlop={8}
                         style={({ pressed }) => [
                           styles.emptyResetBtn,
-                          pressed && { opacity: 0.6 },
+                          pressed && Press.plain,
                         ]}
                       >
                         <Text style={styles.emptyResetText}>전체 보기</Text>
@@ -891,54 +865,60 @@ export default function FridgeScreen() {
       {/* Select-mode bottom action bar */}
       {selectMode && (
         <Animated.View
-          entering={ENTER_ACTION_BAR}
-          exiting={EXIT_ACTION_BAR}
+          pointerEvents="box-none"
           style={[
-            styles.actionBar,
-            { bottom: insets.bottom + 80 },
+            styles.actionBarWrap,
+            { bottom: tabBarClearance - Spacing.sm },
+            actionBarOffsetStyle,
           ]}
         >
-          <Text style={styles.actionCount}>
-            {selectedIds.size}개 선택됨
-          </Text>
-          <Pressable
-            onPress={handleRequestClear}
-            disabled={selectedIds.size === 0 || isDeleting}
-            accessibilityRole="button"
-            accessibilityLabel="선택한 식재료 삭제하기"
-            accessibilityState={{
-              disabled: selectedIds.size === 0 || isDeleting,
-              busy: isDeleting,
-            }}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              selectedIds.size === 0 && styles.actionBtnDisabled,
-              pressed && selectedIds.size > 0 && { opacity: 0.85 },
-            ]}
+          <Animated.View
+            entering={ENTER_ACTION_BAR}
+            exiting={EXIT_ACTION_BAR}
+            style={styles.actionBar}
           >
-            {isDeleting ? (
-              <View style={styles.actionBtnSpinner}>
-                <ActivityIndicator size="small" color={Colors.onPrimary} />
-              </View>
-            ) : (
-              <Ionicons
-                name="trash-outline"
-                size={16}
-                color={
-                  selectedIds.size === 0 ? Colors.outline : Colors.onPrimary
-                }
-                style={{ marginRight: 6 }}
-              />
-            )}
-            <Text
-              style={[
-                styles.actionBtnText,
-                selectedIds.size === 0 && styles.actionBtnTextDisabled,
+            <Text style={styles.actionCount}>
+              {selectedIds.size}개 선택됨
+            </Text>
+            <Pressable
+              onPress={handleRequestClear}
+              disabled={selectedIds.size === 0 || isDeleting}
+              accessibilityRole="button"
+              accessibilityLabel="선택한 식재료 삭제하기"
+              accessibilityState={{
+                disabled: selectedIds.size === 0 || isDeleting,
+                busy: isDeleting,
+              }}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                selectedIds.size === 0 && styles.actionBtnDisabled,
+                pressed && selectedIds.size > 0 && Press.filled,
               ]}
             >
-              삭제하기
-            </Text>
-          </Pressable>
+              {isDeleting ? (
+                <View style={styles.actionBtnSpinner}>
+                  <ActivityIndicator size="small" color={Colors.onPrimary} />
+                </View>
+              ) : (
+                <Ionicons
+                  name="trash-outline"
+                  size={16}
+                  color={
+                    selectedIds.size === 0 ? Colors.outline : Colors.onPrimary
+                  }
+                  style={{ marginRight: 6 }}
+                />
+              )}
+              <Text
+                style={[
+                  styles.actionBtnText,
+                  selectedIds.size === 0 && styles.actionBtnTextDisabled,
+                ]}
+              >
+                삭제하기
+              </Text>
+            </Pressable>
+          </Animated.View>
         </Animated.View>
       )}
 
@@ -958,7 +938,7 @@ export default function FridgeScreen() {
 
       {/* 삭제 확인 — 선택 후 필터/검색을 바꾸면 화면에 안 보이는 항목도
           selectedIds에 남아 있으므로 실제로 지워질 개수를 여기서 보여준다.
-          어휘는 칩 '삭제' → 바 '삭제하기' → 모달 '삭제' → 토스트 '삭제했어요' 로
+          어휘는 헤더 '삭제할 식재료 선택' → 바 '삭제하기' → 모달 '삭제' → 토스트 '삭제했어요' 로
           통일한다('비우기' 는 냉장고 전체 비우기로 읽힌다). */}
       <ConfirmModal
         visible={clearConfirmVisible}
@@ -984,69 +964,68 @@ const styles = StyleSheet.create({
   },
 
   // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.base,
-    paddingBottom: Spacing.sm,
-  },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-  },
-  headerIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 
   // Content area (below header, when loaded)
   contentArea: {
     flex: 1,
   },
 
-  // 최초 로드 실패 ErrorScreen 래퍼. 80 = 선택 모드 액션 바와 같은 탭 바 회피
-  // 높이(ErrorScreen이 insets.bottom은 직접 더한다). 배경은 ErrorScreen과 맞춘다.
+  // 최초 로드 실패 ErrorScreen 래퍼. ErrorScreen이 insets.bottom은 직접 더하므로
+  // 탭 바 점유 높이만 준다. 배경은 ErrorScreen과 맞춘다.
   errorWrap: {
     flex: 1,
-    backgroundColor: Colors.surfaceSubtle,
-    paddingBottom: 80,
+    backgroundColor: Colors.surface,
+    paddingBottom: TabBar.occupiedHeight,
+  },
+
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
+  },
+  storageFilter: {
+    flex: 1,
+    minHeight: Control.searchHeight,
   },
 
   // 검색 닫기 (×) — 펼쳐진 검색 입력창 오른쪽에 붙는 toggle-off.
   searchCloseBtn: {
     marginLeft: Spacing.xs,
     paddingHorizontal: Spacing.xs,
-    minHeight: 44,
+    minHeight: Control.minTouch,
     alignItems: "center",
     justifyContent: "center",
   },
 
   // Bottom action bar (select mode)
-  actionBar: {
+  actionBarWrap: {
     position: "absolute",
-    left: Spacing.xl,
-    right: Spacing.xl,
+    left: TabBar.sideMargin,
+    right: TabBar.sideMargin,
+  },
+  actionBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    minHeight: TabBar.height,
+    borderRadius: Radius.full,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    ...Glass.shadow,
+    // 아래 카드의 글자가 비치지 않도록 불투명으로 둔다.
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    ...Shadows.floatingCard,
   },
   actionCount: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
@@ -1057,6 +1036,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: Radius.full,
     backgroundColor: Colors.primary,
+    minHeight: Control.minTouch,
   },
   actionBtnDisabled: {
     backgroundColor: Colors.surfaceContainerHigh,
@@ -1066,14 +1046,14 @@ const styles = StyleSheet.create({
   actionBtnSpinner: {
     width: 16,
     height: 16,
-    marginRight: 6,
+    marginRight: Spacing.xs,
     alignItems: "center",
     justifyContent: "center",
     transform: [{ scale: 0.8 }],
   },
   actionBtnText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onPrimary,
   },
   actionBtnTextDisabled: {
@@ -1086,15 +1066,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: Spacing.base,
-    paddingBottom: 80,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   emptySubText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
@@ -1107,7 +1086,7 @@ const styles = StyleSheet.create({
     marginTop: -Spacing.xs,
   },
   emptyResetText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -1120,8 +1099,8 @@ const styles = StyleSheet.create({
     gap: Spacing.base,
   },
   loadingText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 
@@ -1133,7 +1112,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     paddingHorizontal: GRID_PADDING,
-    paddingBottom: 120,
     gap: GRID_GAP,
   },
 });

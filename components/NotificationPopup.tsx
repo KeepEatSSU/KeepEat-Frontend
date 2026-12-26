@@ -19,7 +19,22 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  HeaderButton,
+  HeaderSide,
+  HeaderTextButton,
+  HeaderTitle,
+  NavigationHeader,
+} from "@/components/ScreenHeader";
+import { Text } from "@/components/Text";
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,9 +42,11 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
+  Separator,
   Spacing,
+  Control,
 } from "@/constants/theme";
 import type {
   AppNotification,
@@ -55,12 +72,12 @@ const TYPE_VISUAL: Record<
   expiry_soon: {
     icon: "alarm-outline",
     color: Colors.error,
-    bg: "rgba(186, 26, 26, 0.10)",
+    bg: "rgba(201, 0, 15, 0.10)",
   },
   recipe_ready: {
     icon: "restaurant-outline",
-    color: Colors.primaryContainer,
-    bg: "rgba(46, 204, 113, 0.12)",
+    color: Colors.primary,
+    bg: "rgba(46, 204, 113, 0.16)",
   },
 };
 
@@ -207,10 +224,7 @@ export function NotificationPopup({
             onPress={onLoadMore}
             hitSlop={8}
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.retryBtn,
-              pressed && { opacity: 0.6 },
-            ]}
+            style={({ pressed }) => [styles.retryBtn, pressed && Press.plain]}
           >
             <Text style={styles.retryText}>다시 시도하기</Text>
           </Pressable>
@@ -246,113 +260,75 @@ export function NotificationPopup({
         {/* Header row 1: close (left) + title (center) + spacer (right,
             visual balance). Mirrors the [close][title][44 spacer] pattern
             used by detail/cooking-* screens so all left-X headers line up. */}
-        <View style={styles.headerRow}>
-          <Pressable
-            onPress={onClose}
-            testID="notification-popup.close-button"
-            accessibilityRole="button"
-            accessibilityLabel="알림 닫기"
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.closeBtn,
-              pressed && { opacity: 0.6 },
-            ]}
-          >
-            <Ionicons name="close" size={24} color={Colors.onSurface} />
-          </Pressable>
-          <Text style={styles.headerTitle}>알림</Text>
-          <View style={styles.headerSpacer} />
-        </View>
-
-        {/* Header row 2: 모드별 액션. 일반 모드는 [모두 읽음] [삭제],
-            선택 모드는 [취소][전체 선택] [선택 N개 삭제]. */}
-        {notifications.length > 0 && !selectMode && (
-          <View style={styles.actionsRow}>
-            {unreadCount > 0 ? (
-              <Pressable
-                onPress={onMarkAllRead}
-                accessibilityRole="button"
-                accessibilityLabel="모두 읽음으로 표시"
-                hitSlop={6}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  pressed && { opacity: 0.6 },
-                ]}
-              >
-                <Ionicons
-                  name="checkmark-done-outline"
-                  size={16}
-                  color={Colors.primary}
-                />
-                <Text style={styles.actionBtnText}>모두 읽음으로 표시</Text>
-              </Pressable>
+        <NavigationHeader>
+          <HeaderSide align="left">
+            <HeaderButton
+              icon="close"
+              onPress={onClose}
+              testID="notification-popup.close-button"
+              accessibilityLabel="알림 닫기"
+            />
+          </HeaderSide>
+          <HeaderTitle>알림</HeaderTitle>
+          <HeaderSide align="right">
+            {notifications.length === 0 ? null : selectMode ? (
+              <HeaderTextButton label="취소" onPress={handleCancelSelectMode} />
             ) : (
-              <View />
+              // 누르면 바로 지우지 않고 선택 모드로 들어간다.
+              <HeaderButton
+                icon="trash-outline"
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+                    () => {},
+                  );
+                  setSelectMode(true);
+                }}
+                accessibilityLabel="삭제할 알림 선택"
+              />
             )}
+          </HeaderSide>
+        </NavigationHeader>
+
+        {/* 목록 위 한 줄: 평소에는 모두 읽음, 선택 모드에서는 전체 선택과 삭제. */}
+        {!selectMode && unreadCount > 0 && notifications.length > 0 && (
+          <View style={styles.actionsRow}>
             <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
-                  () => {},
-                );
-                setSelectMode(true);
-              }}
+              onPress={onMarkAllRead}
               accessibilityRole="button"
-              accessibilityLabel="삭제할 알림 선택"
-              hitSlop={6}
+              accessibilityLabel="모두 읽음으로 표시"
               style={({ pressed }) => [
                 styles.actionBtn,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
-              <Ionicons
-                name="trash-outline"
-                size={16}
-                color={Colors.onSurfaceVariant}
-              />
-              {/* 누르면 지워지는 게 아니라 선택 모드로 들어간다 — "삭제"만으로는
-                  아무것도 안 지워져 당황하게 했다. */}
-              <Text style={styles.actionBtnTextNeutral}>선택 삭제</Text>
+              <Text style={styles.actionBtnText}>모두 읽음으로 표시</Text>
             </Pressable>
           </View>
         )}
 
         {selectMode && (
           <View style={styles.actionsRow}>
-            <View style={styles.actionsLeftCluster}>
-              <Pressable
-                onPress={handleCancelSelectMode}
-                accessibilityRole="button"
-                hitSlop={6}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  pressed && { opacity: 0.6 },
-                ]}
-              >
-                <Text style={styles.actionBtnTextNeutral}>취소</Text>
-              </Pressable>
-              <Pressable
-                onPress={handleToggleSelectAll}
-                accessibilityRole="button"
-                hitSlop={6}
-                disabled={notifications.length === 0}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  pressed && { opacity: 0.6 },
-                ]}
-              >
-                <Ionicons
-                  name={
-                    selectedIds.size === notifications.length &&
-                    notifications.length > 0
-                      ? "checkbox-outline"
-                      : "square-outline"
-                  }
-                  size={16}
-                  color={Colors.onSurfaceVariant}
-                />
-                <Text style={styles.actionBtnTextNeutral}>전체 선택</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={handleToggleSelectAll}
+              accessibilityRole="button"
+              disabled={notifications.length === 0}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                pressed && Press.plain,
+              ]}
+            >
+              <Ionicons
+                name={
+                  selectedIds.size === notifications.length &&
+                  notifications.length > 0
+                    ? "checkbox-outline"
+                    : "square-outline"
+                }
+                size={16}
+                color={Colors.onSurfaceVariant}
+              />
+              <Text style={styles.actionBtnTextNeutral}>전체 선택</Text>
+            </Pressable>
             <Pressable
               onPress={() => {
                 if (selectedIds.size === 0) return;
@@ -361,11 +337,10 @@ export function NotificationPopup({
               accessibilityRole="button"
               accessibilityLabel={`선택한 ${selectedIds.size}개 삭제`}
               disabled={selectedIds.size === 0}
-              hitSlop={6}
               style={({ pressed }) => [
                 styles.actionBtn,
                 selectedIds.size === 0 && { opacity: 0.4 },
-                pressed && selectedIds.size > 0 && { opacity: 0.6 },
+                pressed && selectedIds.size > 0 && Press.plain,
               ]}
             >
               <Ionicons
@@ -390,8 +365,10 @@ export function NotificationPopup({
         <FlatList
           data={notifications}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <NotificationCard
+              first={index === 0}
+              last={index === notifications.length - 1}
               item={item}
               expanded={expandedIds.has(item.id)}
               onPress={() => handleCardPress(item)}
@@ -428,7 +405,7 @@ export function NotificationPopup({
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
@@ -475,12 +452,17 @@ export function NotificationPopup({
 
 function NotificationCard({
   item,
+  first,
+  last,
   expanded,
   onPress,
   selectMode,
   isSelected,
   onRemove,
 }: {
+  /** 처음·마지막 행. 여러 행이 흰 카드 하나로 보이게 모서리를 정한다. */
+  first: boolean;
+  last: boolean;
   item: AppNotification;
   /**
    * 본문을 다 보여줄지 여부. 목적지 없는 타입(NOTICE)이 카드 탭으로 토글한다.
@@ -506,11 +488,13 @@ function NotificationCard({
       accessibilityState={{ selected: selectMode && isSelected }}
       style={({ pressed }) => [
         styles.card,
-        !item.isRead && styles.cardUnread,
+        first && styles.cardFirst,
+        last && styles.cardLast,
         selectMode && isSelected && styles.cardSelected,
-        pressed && { opacity: 0.85 },
+        pressed && styles.cardPressed,
       ]}
     >
+      {!first && <View style={styles.separator} />}
       <View style={[styles.iconBubble, { backgroundColor: visual.bg }]}>
         <Ionicons name={visual.icon} size={18} color={visual.color} />
       </View>
@@ -555,16 +539,9 @@ function NotificationCard({
           accessibilityRole="button"
           accessibilityLabel="이 알림 삭제"
           hitSlop={8}
-          style={({ pressed }) => [
-            styles.removeBtn,
-            pressed && { opacity: 0.5 },
-          ]}
+          style={({ pressed }) => [styles.removeBtn, pressed && Press.plain]}
         >
-          <Ionicons
-            name="close"
-            size={16}
-            color={Colors.onSurfaceVariant}
-          />
+          <Ionicons name="close" size={16} color={Colors.onSurfaceVariant} />
         </Pressable>
       )}
     </Pressable>
@@ -579,44 +556,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
 
-  // Header — title + close in one row, mark-all in a second compact row
-  // so it has dedicated visual weight without overlapping the title.
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xs,
-  },
-  headerTitle: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Mirrors the closeBtn width so the centered title sits at true mid-screen.
-  headerSpacer: {
-    width: 44,
-  },
-
   actionsRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.sm,
-  },
-  actionsLeftCluster: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
   },
   // 액션 버튼 공통 — primary 톤(모두 읽음), neutral(취소/전체선택/삭제 진입),
   // destructive(선택 N개 삭제)는 텍스트 스타일로 분기.
@@ -624,29 +568,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
+    minHeight: Control.minTouch,
   },
   actionBtnText: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.primary,
   },
   actionBtnTextNeutral: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   actionBtnTextDestructive: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.error,
   },
 
   // List
   listContent: {
-    paddingHorizontal: Spacing.xl,
-    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
     flexGrow: 1,
   },
 
@@ -656,17 +599,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.md,
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.base,
+    borderCurve: "continuous",
     backgroundColor: Colors.surfaceContainerLowest,
   },
-  cardUnread: {
-    // Mid-mint between surfaceSubtle (#F8FAF8) and secondaryContainer (#B5F1C0).
-    // The previous #F0FAF3 was too close to the screen surface (#F8F9FA) and
-    // visually under-weighted next to the white read cards → unread looked
-    // less prominent. Bumping saturation here restores the proper hierarchy
-    // without adding a shadow (No-Line rule).
-    backgroundColor: "#D9F5E0",
+  cardFirst: {
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+  },
+  cardLast: {
+    borderBottomLeftRadius: Radius.xl,
+    borderBottomRightRadius: Radius.xl,
+  },
+  // 화면 배경 위에 바로 놓이는 행이라 반투명 대신 불투명한 회색을 쓴다.
+  cardPressed: {
+    backgroundColor: Colors.buttonDisabled,
+  },
+  // 아이콘 폭만큼 들여 제목 시작 위치에 맞춘다.
+  separator: {
+    ...Separator,
+    position: "absolute",
+    top: 0,
+    left: Spacing.base + Control.iconCircle + Spacing.md,
+    right: Spacing.base,
   },
   // 다중선택 모드 — 선택된 카드 강조.
   cardSelected: {
@@ -674,8 +629,8 @@ const styles = StyleSheet.create({
   },
   // 일반 모드 우측 X 버튼 — 별도 Pressable이라 카드 본문 탭과 분리.
   removeBtn: {
-    width: 28,
-    height: 28,
+    width: Control.iconCircleSmall,
+    height: Control.iconCircleSmall,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -683,9 +638,9 @@ const styles = StyleSheet.create({
   },
   // 다중선택 모드 체크박스 — pointerEvents none, 카드 자체 Pressable이 탭 받음.
   selectCheckbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 999,
+    width: Control.checkbox,
+    height: Control.checkbox,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outline,
     backgroundColor: "transparent",
@@ -698,8 +653,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   iconBubble: {
-    width: 36,
-    height: 36,
+    width: Control.iconCircle,
+    height: Control.iconCircle,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -709,31 +664,30 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   cardTitle: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    marginBottom: 2,
+    marginBottom: Spacing.xxs,
   },
   cardSubtitle: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    lineHeight: 16,
   },
   cardRight: {
     alignItems: "flex-end",
-    gap: 6,
+    gap: Spacing.xs,
   },
   cardTime: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: Radius.full,
-    backgroundColor: Colors.primaryContainer,
+    backgroundColor: Colors.primary,
   },
 
   // Footer (loading / end-of-list)
@@ -742,8 +696,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   footerEnd: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -755,8 +709,8 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 
@@ -767,7 +721,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },

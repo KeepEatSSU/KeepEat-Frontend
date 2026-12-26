@@ -7,10 +7,11 @@ import { useToast } from "@/components/Toast";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
+  Press,
   Radius,
   Spacing,
 } from "@/constants/theme";
@@ -34,13 +35,13 @@ import {
   useLocalSearchParams,
 } from "expo-router";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
 import {
-  ActivityIndicator,
   BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
@@ -290,10 +291,7 @@ export default function AddConfirmScreen() {
     setValidationError("");
 
     const options = snapshot?.optionsByIngredientId.get(entry.id) ?? [];
-    const initial = resolveInitialStorageAndExpiry(
-      options,
-      purchaseDate,
-    );
+    const initial = resolveInitialStorageAndExpiry(options, purchaseDate);
 
     // Picking a new master is treated as a fresh context — reset the
     // manually-edited flag so storage changes can auto-update the expiry
@@ -355,9 +353,11 @@ export default function AddConfirmScreen() {
           // 스크롤. KAV가 영역 제어, 이건 자동 스크롤 — 이중 보강.
           automaticallyAdjustKeyboardInsets
         >
-          {/* Purchase date — compact variant since it's the page anchor. */}
+          {/* 아래 모든 카드에 함께 쓰이는 값이라 재료 카드와 달리 배경 위에 둔다. */}
           <ExpandableDatePicker
             label="구매일자"
+            note="모든 재료에 적용"
+            onPage
             value={purchaseDate}
             // 달력은 maximumDate 로 막히지만 빠른 이동(+1일/+7일)은 상한을 보지
             // 않는다 — 미래 구매일이 등록되지 않게 여기서 한 번 더 자른다 (detail 과 동일).
@@ -376,7 +376,6 @@ export default function AddConfirmScreen() {
               );
             }}
             maximumDate={new Date()}
-            variant="compact"
           />
 
           {/* Ingredient cards */}
@@ -394,14 +393,8 @@ export default function AddConfirmScreen() {
 
           {validationError !== "" && (
             <View style={styles.inlineValidation}>
-              <Ionicons
-                name="alert-circle"
-                size={17}
-                color={Colors.error}
-              />
-              <Text style={styles.inlineValidationText}>
-                {validationError}
-              </Text>
+              <Ionicons name="alert-circle" size={17} color={Colors.error} />
+              <Text style={styles.inlineValidationText}>{validationError}</Text>
             </View>
           )}
 
@@ -410,7 +403,7 @@ export default function AddConfirmScreen() {
             onPress={addEmpty}
             style={({ pressed }) => [
               styles.addMoreBtn,
-              pressed && { opacity: 0.7 },
+              pressed && Press.filled,
             ]}
           >
             <Ionicons name="add-circle" size={24} color={Colors.primary} />
@@ -424,53 +417,32 @@ export default function AddConfirmScreen() {
         contentStyle={styles.bottomBar}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
       >
-        <Pressable
+        <Button
+          label="취소"
           onPress={() => setIsCancelModalVisible(true)}
           disabled={submitting}
-          style={({ pressed }) => [
-            styles.cancelBtn,
-            submitting && styles.cancelBtnDisabled,
-            pressed && { opacity: 0.7, transform: [{ scale: 0.96 }] },
-          ]}
-        >
-          <Text style={styles.cancelBtnText}>취소</Text>
-        </Pressable>
+          variant="gray"
+          style={styles.cancelBtn}
+        />
 
-        <Pressable
+        <Button
+          label="완료"
           onPress={handleConfirm}
           // cannotSubmit 이어도 탭은 받는다(제출은 handleConfirm 이 막고 카드의
           // 숨은 오류만 드러냄). 모양·보조기술 상태는 그대로 비활성.
           disabled={submitting}
-          accessibilityRole="button"
           accessibilityState={{ disabled: cannotSubmit || submitting }}
-          style={({ pressed }) => [
-            styles.confirmBtn,
-            (cannotSubmit || submitting) && styles.confirmBtnDisabled,
-            !cannotSubmit &&
-              !submitting &&
-              pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
-          ]}
-        >
-          {submitting ? (
-            <ActivityIndicator color={Colors.onPrimary} />
-          ) : (
-            <>
-              <Text
-                style={[
-                  styles.confirmBtnText,
-                  cannotSubmit && styles.confirmBtnTextDisabled,
-                ]}
-              >
-                완료
-              </Text>
-              {cannotSubmit && (
-                <Text style={styles.confirmHint}>
-                  {noItems ? "(식재료 추가 필요)" : "(입력 확인 필요)"}
-                </Text>
-              )}
-            </>
-          )}
-        </Pressable>
+          loading={submitting}
+          hint={
+            !cannotSubmit
+              ? undefined
+              : noItems
+                ? "(식재료 추가 필요)"
+                : "(입력 확인 필요)"
+          }
+          dimmed={cannotSubmit}
+          style={styles.confirmBtn}
+        />
       </GlassBottomBar>
 
       {/* ── Cancel Confirm Modal ── */}
@@ -524,27 +496,26 @@ const styles = StyleSheet.create({
 
   // Scroll
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xl,
-    paddingBottom: 120,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.base,
+    paddingBottom: Glass.bottomBarClearance,
     gap: Spacing.xl,
   },
 
   // Add more
   addMoreBtn: {
-    paddingVertical: Spacing.xxl,
+    flexDirection: "row",
+    minHeight: Control.rowHeight,
     borderRadius: Radius.xl,
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: "rgba(187, 203, 187, 0.30)",
+    backgroundColor: Colors.surfaceContainerLowest,
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
   },
   addMoreText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
   },
   inlineValidation: {
     flexDirection: "row",
@@ -556,8 +527,7 @@ const styles = StyleSheet.create({
   },
   inlineValidationText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
@@ -567,55 +537,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   cancelBtn: {
-    height: Glass.bottomBarActionHeight,
-    paddingHorizontal: Spacing.xl,
-    borderRadius: Radius.xl,
-    backgroundColor: Colors.secondaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
-  },
-  cancelBtnDisabled: {
-    opacity: 0.4,
-  },
-  cancelBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSecondaryContainer,
+    alignSelf: "auto",
   },
   confirmBtn: {
     flex: 1,
-    height: Glass.bottomBarActionHeight,
-    borderRadius: Radius.xl,
-    backgroundColor: GlassAction.primaryBackground,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
-  },
-  confirmBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  confirmBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
-  confirmBtnTextDisabled: {
-    color: Colors.onSurfaceVariant,
-    opacity: 0.4,
-  },
-  confirmHint: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
-    opacity: 0.5,
   },
 });

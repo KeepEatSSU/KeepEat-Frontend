@@ -14,36 +14,36 @@
  *   keyboard-controller KAV(recipe-detail 의 부족 재료 시트와 같은 전제).
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/Button";
+import { Text, TextInput } from "@/components/Text";
 import {
-  ActivityIndicator,
   Keyboard,
   Linking,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
+import { SheetHeader } from "@/components/SheetHeader";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import { useToast } from "@/components/Toast";
 import { SUPPORT_EMAIL } from "@/constants/config";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  Shadows,
+  Separator,
+  SheetStyle,
   Spacing,
 } from "@/constants/theme";
 import { createSubmitGuard } from "@/utils/submitGuard";
@@ -229,11 +229,13 @@ export function RecipeReportSheet({
               sheetStyle,
             ]}
           >
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleZone}>
-                <View style={styles.handleBar} />
-              </View>
-            </GestureDetector>
+            <SheetHeader
+              title="레시피 신고하기"
+              onClose={requestClose}
+              closeDisabled={submitting}
+              closeTestID="recipe-report.cancel-button"
+              pan={pan}
+            />
 
             <ScrollView
               ref={scrollRef}
@@ -242,54 +244,45 @@ export function RecipeReportSheet({
               keyboardShouldPersistTaps="handled"
               onContentSizeChange={handleContentSizeChange}
             >
-              <Text style={styles.title} accessibilityRole="header">
-                레시피 신고하기
-              </Text>
               <Text style={styles.recipeName} numberOfLines={2}>
                 {recipeName}
               </Text>
 
               <Text style={styles.sectionLabel}>신고 사유</Text>
               <View accessibilityRole="radiogroup" style={styles.reasonList}>
-                {RECIPE_REPORT_REASONS.map((item) => {
+                {RECIPE_REPORT_REASONS.map((item, index) => {
                   const selected = item.value === reason;
                   return (
-                    <Pressable
-                      key={item.value}
-                      testID={`recipe-report.reason-${item.value.toLowerCase()}`}
-                      onPress={() => {
-                        setReason(item.value);
-                        setValidationMessage(null);
-                      }}
-                      disabled={submitting}
-                      accessibilityRole="radio"
-                      accessibilityLabel={item.label}
-                      accessibilityState={{
-                        checked: selected,
-                        disabled: submitting,
-                      }}
-                      style={({ pressed }) => [
-                        styles.reasonRow,
-                        selected && styles.reasonRowSelected,
-                        pressed && { opacity: 0.7 },
-                      ]}
-                    >
-                      <Ionicons
-                        name={
-                          selected ? "radio-button-on" : "radio-button-off"
-                        }
-                        size={22}
-                        color={selected ? Colors.primary : Colors.outline}
-                      />
-                      <Text
-                        style={[
-                          styles.reasonLabel,
-                          selected && styles.reasonLabelSelected,
+                    <Fragment key={item.value}>
+                      {index > 0 && <View style={styles.reasonSeparator} />}
+                      <Pressable
+                        testID={`recipe-report.reason-${item.value.toLowerCase()}`}
+                        onPress={() => {
+                          setReason(item.value);
+                          setValidationMessage(null);
+                        }}
+                        disabled={submitting}
+                        accessibilityRole="radio"
+                        accessibilityLabel={item.label}
+                        accessibilityState={{
+                          checked: selected,
+                          disabled: submitting,
+                        }}
+                        style={({ pressed }) => [
+                          styles.reasonRow,
+                          pressed && Press.row,
                         ]}
                       >
-                        {item.label}
-                      </Text>
-                    </Pressable>
+                        <Ionicons
+                          name={
+                            selected ? "radio-button-on" : "radio-button-off"
+                          }
+                          size={22}
+                          color={selected ? Colors.primary : Colors.outline}
+                        />
+                        <Text style={styles.reasonLabel}>{item.label}</Text>
+                      </Pressable>
+                    </Fragment>
                   );
                 })}
               </View>
@@ -331,7 +324,11 @@ export function RecipeReportSheet({
                   style={styles.inlineError}
                   accessibilityLiveRegion="polite"
                 >
-                  <Ionicons name="alert-circle" size={17} color={Colors.error} />
+                  <Ionicons
+                    name="alert-circle"
+                    size={17}
+                    color={Colors.error}
+                  />
                   <Text style={styles.inlineErrorText}>{inlineError}</Text>
                 </View>
               )}
@@ -352,7 +349,7 @@ export function RecipeReportSheet({
                       accessibilityLabel="메일 앱으로 신고 내용 보내기"
                       style={({ pressed }) => [
                         styles.supportBtn,
-                        pressed && { opacity: 0.7 },
+                        pressed && Press.filled,
                       ]}
                     >
                       <Ionicons
@@ -375,50 +372,15 @@ export function RecipeReportSheet({
             </ScrollView>
 
             <View style={styles.actions}>
-              <Pressable
-                testID="recipe-report.cancel-button"
-                onPress={requestClose}
-                disabled={submitting}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: submitting }}
-                style={({ pressed }) => [
-                  styles.cancelBtn,
-                  submitting && styles.btnDisabled,
-                  pressed && !submitting && { opacity: 0.7 },
-                ]}
-              >
-                <Text style={styles.cancelText}>취소</Text>
-              </Pressable>
-              <Pressable
+              <Button
+                label="신고하기"
                 testID="recipe-report.submit-button"
                 onPress={handleSubmit}
                 disabled={!canSubmit}
-                accessibilityRole="button"
                 accessibilityLabel="신고하기"
                 accessibilityState={{ disabled: !canSubmit, busy: submitting }}
-                style={({ pressed }) => [
-                  styles.submitBtn,
-                  !canSubmit && !submitting && styles.submitBtnDisabled,
-                  pressed &&
-                    canSubmit && {
-                      opacity: 0.85,
-                      transform: [{ scale: 0.97 }],
-                    },
-                ]}
-              >
-                {submitting ? (
-                  <ActivityIndicator color={Colors.onPrimary} />
-                ) : (
-                  <Text
-                    style={[
-                      styles.submitText,
-                      !canSubmit && styles.submitTextDisabled,
-                    ]}
-                  >
-                    신고하기
-                  </Text>
-                )}
-              </Pressable>
+                loading={submitting}
+              />
             </View>
           </Animated.View>
         </KeyboardAvoidingView>
@@ -437,88 +399,68 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
+    ...SheetStyle.container,
     maxHeight: "88%",
     // 키보드가 KAV padding 으로 공간을 줄이면 시트가 위로 넘치지 않고 줄어든다.
     flexShrink: 1,
-    ...Shadows.ambient,
-  },
-  // 드래그 hit zone — RecipeSortSheet 와 같은 크기.
-  handleZone: {
-    alignItems: "center",
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.base,
-    paddingHorizontal: Spacing.xl,
-  },
-  handleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
   },
   scroll: {
+    paddingHorizontal: Spacing.lg,
     flexGrow: 0,
     // 시트가 줄면 스크롤 영역이 줄고 하단 actions 는 남는다.
     flexShrink: 1,
   },
-  title: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-  },
   recipeName: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    marginTop: Spacing.xs,
+    textAlign: "center",
     marginBottom: Spacing.lg,
   },
   sectionLabel: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+    paddingHorizontal: Spacing.lg,
     marginBottom: Spacing.sm,
   },
   reasonList: {
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.xl,
+    overflow: "hidden",
     marginBottom: Spacing.lg,
   },
   reasonRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    minHeight: 48,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.lg,
+    minHeight: Control.rowHeight,
+    paddingHorizontal: Spacing.lg,
   },
-  reasonRowSelected: {
-    backgroundColor: "rgba(0, 109, 55, 0.07)",
+  reasonSeparator: {
+    ...Separator,
+    // 라디오 아이콘 폭만큼 들여 라벨 시작 위치에 맞춘다.
+    marginLeft: Spacing.lg + Control.rowIcon + Spacing.md,
+    marginRight: Spacing.lg,
   },
   reasonLabel: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
-  },
-  reasonLabelSelected: {
-    color: Colors.primary,
-    fontWeight: FontWeight.bold,
   },
   detailInput: {
     minHeight: 96,
     maxHeight: 160,
-    backgroundColor: Colors.fieldBackground,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
+    backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.md,
-    fontSize: FontSize.bodyMd,
-    lineHeight: 20,
+    fontSize: FontSize.body,
     color: Colors.onSurface,
   },
   detailLabelRow: {
@@ -533,8 +475,8 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   counter: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   inlineError: {
@@ -548,8 +490,7 @@ const styles = StyleSheet.create({
   },
   inlineErrorText: {
     flex: 1,
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
@@ -561,9 +502,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   supportText: {
-    fontSize: FontSize.bodySm,
-    lineHeight: 18,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   // 앱 밖으로 나가는 유일한 대안이라 터치 영역을 Android 최소 48dp 로 둔다
@@ -573,62 +513,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "flex-start",
     gap: Spacing.xs,
-    minHeight: 48,
+    minHeight: Control.minTouch,
     paddingRight: Spacing.md,
   },
   supportBtnText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   supportNote: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   actions: {
-    flexDirection: "row",
-    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
     paddingBottom: Spacing.sm,
-  },
-  cancelBtn: {
-    height: 52,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.xl,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-  },
-  btnDisabled: {
-    opacity: 0.4,
-  },
-  submitBtn: {
-    flex: 1,
-    height: 52,
-    borderRadius: Radius.xl,
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Shadows.fab,
-  },
-  submitBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  submitText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
-  submitTextDisabled: {
-    color: Colors.onSurfaceVariant,
-    opacity: 0.45,
   },
 });

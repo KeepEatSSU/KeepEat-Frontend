@@ -3,9 +3,7 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
-  Radius,
-  Shadows,
+  Press,
   Spacing,
 } from "@/constants/theme";
 import {
@@ -20,13 +18,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  HeaderButton,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { formStyles } from "@/components/formStyles";
+import { Text, TextInput } from "@/components/Text";
+import {
   Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableWithoutFeedback,
   View,
 } from "react-native";
@@ -211,17 +212,11 @@ export default function SignupScreen() {
         >
           {/* Header */}
           <View style={styles.headerRow}>
-            <Pressable
+            <HeaderButton
+              icon="chevron-back"
               onPress={() => router.back()}
-              accessibilityRole="button"
               accessibilityLabel="뒤로 가기"
-              style={({ pressed }) => [
-                styles.backBtn,
-                pressed && { opacity: 0.6 },
-              ]}
-            >
-              <Ionicons name="arrow-back" size={24} color={Colors.onSurface} />
-            </Pressable>
+            />
           </View>
 
           {/* Hero */}
@@ -298,34 +293,14 @@ export default function SignupScreen() {
             {/* Send code button — visible until first send, then replaced
                 by the code input + resend link below. */}
             {!codeSent && (
-              <Pressable
-                onPress={handleSendCode}
-                disabled={!canSendCode}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  !canSendCode && styles.primaryBtnDisabled,
-                  canSendCode &&
-                    pressed && {
-                      opacity: 0.85,
-                      transform: [{ scale: 0.98 }],
-                    },
-                ]}
-              >
-                {sending ? (
-                  <ActivityIndicator color={Colors.onPrimary} />
-                ) : (
-                  <Text
-                    style={[
-                      styles.primaryBtnText,
-                      !canSendCode && styles.primaryBtnTextDisabled,
-                    ]}
-                  >
-                    {sendCooldownActive
+              <Button
+                label={sendCooldownActive
                       ? `인증번호 전송 (${sendCooldown}초 후 가능)`
                       : "인증번호 전송"}
-                  </Text>
-                )}
-              </Pressable>
+                onPress={handleSendCode}
+                disabled={!canSendCode}
+                loading={sending}
+              />
             )}
 
             {codeSent && (
@@ -373,7 +348,7 @@ export default function SignupScreen() {
                     testID="signup.verify-retry-button"
                     style={({ pressed }) => [
                       styles.resendBtn,
-                      pressed && !verifying && { opacity: 0.6 },
+                      pressed && !verifying && Press.plain,
                     ]}
                   >
                     <Text
@@ -389,7 +364,7 @@ export default function SignupScreen() {
                   disabled={!canSendCode}
                   style={({ pressed }) => [
                     styles.resendBtn,
-                    pressed && canSendCode && { opacity: 0.6 },
+                    pressed && canSendCode && Press.plain,
                   ]}
                 >
                   <Text
@@ -419,110 +394,12 @@ export default function SignupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 40,
-  },
-
-  // Header
-  headerRow: {
-    height: 56,
-    justifyContent: "center",
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  // Hero
-  hero: {
-    marginBottom: Spacing.xxl,
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: FontWeight.extraBold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-    marginBottom: Spacing.xs,
-  },
-  heroSubtitle: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.outline,
-  },
-
-  // Form card
-  formCard: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    padding: Spacing.xl,
-    gap: Spacing.lg,
-    ...Shadows.ambient,
-  },
-  inputWrap: {
-    gap: Spacing.sm,
-  },
-  inputLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
-  },
-  inputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-  },
+const ownStyles = StyleSheet.create({
   inputRowError: {
-    backgroundColor: "rgba(186, 26, 26, 0.05)",
-  },
-  input: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
-  },
-  fieldError: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.error,
-    marginTop: -2,
+    backgroundColor: Colors.errorTint,
   },
 
   // Primary button
-  primaryBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.base + 2,
-    alignItems: "center",
-    ...Shadows.fab,
-  },
-  primaryBtnDisabled: {
-    backgroundColor: Colors.surfaceContainerHighest,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  primaryBtnText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
-  primaryBtnTextDisabled: {
-    color: Colors.outline,
-  },
 
   // Resend link
   resendBtn: {
@@ -531,7 +408,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   resendText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
@@ -545,13 +422,15 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xxl,
   },
   footerText: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   footerLink: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
 });
+
+const styles = { ...formStyles, ...ownStyles };
