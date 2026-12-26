@@ -12,9 +12,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
-import { SheetHeader } from "@/components/SheetHeader";
+import { SheetActions } from "@/components/SheetActions";
+import { SheetTop } from "@/components/SheetTop";
 import { Text } from "@/components/Text";
 import { Modal, View, Pressable, ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -93,9 +93,8 @@ export function FridgeCategorySheet({
               sheetStyle,
             ]}
           >
-            <SheetHeader
+            <SheetTop
               title="카테고리 필터"
-              onClose={close}
               action={{
                 label: "초기화",
                 accessibilityLabel: "필터 초기화",
@@ -139,9 +138,7 @@ export function FridgeCategorySheet({
               </View>
             </ScrollView>
 
-            <View style={styles.applyRow}>
-              <Button label="적용하기" onPress={apply} />
-            </View>
+            <SheetActions onCancel={close} label="적용하기" onPress={apply} />
           </Animated.View>
         </View>
       </GestureHandlerRootView>
@@ -162,25 +159,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.scrim,
   },
   sheet: {
-    ...SheetStyle.container,
+    ...SheetStyle.plain,
     maxHeight: "85%",
   },
   body: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
   },
   sectionLabel: {
     fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-    marginBottom: Spacing.sm,
+    fontWeight: FontWeight.bold,
+    color: Colors.primary,
+    marginBottom: Spacing.md,
   },
   chipsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: Spacing.sm,
-  },
-  applyRow: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.base,
   },
 });

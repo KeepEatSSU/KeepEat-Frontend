@@ -14,8 +14,7 @@
  *   keyboard-controller KAV(recipe-detail 의 부족 재료 시트와 같은 전제).
  */
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/Button";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, TextInput } from "@/components/Text";
 import {
   Keyboard,
@@ -31,7 +30,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
-import { SheetHeader } from "@/components/SheetHeader";
+import { SheetActions } from "@/components/SheetActions";
+import { SheetTop } from "@/components/SheetTop";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import { useToast } from "@/components/Toast";
 import { SUPPORT_EMAIL } from "@/constants/config";
@@ -42,7 +42,6 @@ import {
   FontWeight,
   Press,
   Radius,
-  Separator,
   SheetStyle,
   Spacing,
 } from "@/constants/theme";
@@ -229,13 +228,7 @@ export function RecipeReportSheet({
               sheetStyle,
             ]}
           >
-            <SheetHeader
-              title="레시피 신고하기"
-              onClose={requestClose}
-              closeDisabled={submitting}
-              closeTestID="recipe-report.cancel-button"
-              pan={pan}
-            />
+            <SheetTop pan={pan} />
 
             <ScrollView
               ref={scrollRef}
@@ -244,45 +237,54 @@ export function RecipeReportSheet({
               keyboardShouldPersistTaps="handled"
               onContentSizeChange={handleContentSizeChange}
             >
+              <Text style={styles.title} accessibilityRole="header">
+                레시피 신고하기
+              </Text>
               <Text style={styles.recipeName} numberOfLines={2}>
                 {recipeName}
               </Text>
 
               <Text style={styles.sectionLabel}>신고 사유</Text>
               <View accessibilityRole="radiogroup" style={styles.reasonList}>
-                {RECIPE_REPORT_REASONS.map((item, index) => {
+                {RECIPE_REPORT_REASONS.map((item) => {
                   const selected = item.value === reason;
                   return (
-                    <Fragment key={item.value}>
-                      {index > 0 && <View style={styles.reasonSeparator} />}
-                      <Pressable
-                        testID={`recipe-report.reason-${item.value.toLowerCase()}`}
-                        onPress={() => {
-                          setReason(item.value);
-                          setValidationMessage(null);
-                        }}
-                        disabled={submitting}
-                        accessibilityRole="radio"
-                        accessibilityLabel={item.label}
-                        accessibilityState={{
-                          checked: selected,
-                          disabled: submitting,
-                        }}
-                        style={({ pressed }) => [
-                          styles.reasonRow,
-                          pressed && Press.row,
+                    <Pressable
+                      key={item.value}
+                      testID={`recipe-report.reason-${item.value.toLowerCase()}`}
+                      onPress={() => {
+                        setReason(item.value);
+                        setValidationMessage(null);
+                      }}
+                      disabled={submitting}
+                      accessibilityRole="radio"
+                      accessibilityLabel={item.label}
+                      accessibilityState={{
+                        checked: selected,
+                        disabled: submitting,
+                      }}
+                      style={({ pressed }) => [
+                        styles.reasonRow,
+                        selected && styles.reasonRowSelected,
+                        pressed && Press.plain,
+                      ]}
+                    >
+                      <Ionicons
+                        name={
+                          selected ? "radio-button-on" : "radio-button-off"
+                        }
+                        size={22}
+                        color={selected ? Colors.primary : Colors.outline}
+                      />
+                      <Text
+                        style={[
+                          styles.reasonLabel,
+                          selected && styles.reasonLabelSelected,
                         ]}
                       >
-                        <Ionicons
-                          name={
-                            selected ? "radio-button-on" : "radio-button-off"
-                          }
-                          size={22}
-                          color={selected ? Colors.primary : Colors.outline}
-                        />
-                        <Text style={styles.reasonLabel}>{item.label}</Text>
-                      </Pressable>
-                    </Fragment>
+                        {item.label}
+                      </Text>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -371,17 +373,18 @@ export function RecipeReportSheet({
                 )}
             </ScrollView>
 
-            <View style={styles.actions}>
-              <Button
-                label="신고하기"
-                testID="recipe-report.submit-button"
-                onPress={handleSubmit}
-                disabled={!canSubmit}
-                accessibilityLabel="신고하기"
-                accessibilityState={{ disabled: !canSubmit, busy: submitting }}
-                loading={submitting}
-              />
-            </View>
+            <SheetActions
+              compactCancel
+              onCancel={requestClose}
+              cancelTestID="recipe-report.cancel-button"
+              cancelDisabled={submitting}
+              label="신고하기"
+              testID="recipe-report.submit-button"
+              onPress={handleSubmit}
+              disabled={!canSubmit}
+              accessibilityState={{ disabled: !canSubmit, busy: submitting }}
+              loading={submitting}
+            />
           </Animated.View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
@@ -402,49 +405,48 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.scrim,
   },
   sheet: {
-    ...SheetStyle.container,
+    ...SheetStyle.plain,
     maxHeight: "88%",
     // 키보드가 KAV padding 으로 공간을 줄이면 시트가 위로 넘치지 않고 줄어든다.
     flexShrink: 1,
   },
   scroll: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
     flexGrow: 0,
     // 시트가 줄면 스크롤 영역이 줄고 하단 actions 는 남는다.
     flexShrink: 1,
+  },
+  title: {
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
   },
   recipeName: {
     fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    textAlign: "center",
+    marginTop: Spacing.xs,
     marginBottom: Spacing.lg,
   },
   sectionLabel: {
     fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-    paddingHorizontal: Spacing.lg,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurfaceVariant,
     marginBottom: Spacing.sm,
   },
   reasonList: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    overflow: "hidden",
     marginBottom: Spacing.lg,
   },
   reasonRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    minHeight: Control.rowHeight,
-    paddingHorizontal: Spacing.lg,
+    minHeight: 48,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.lg,
   },
-  reasonSeparator: {
-    ...Separator,
-    // 라디오 아이콘 폭만큼 들여 라벨 시작 위치에 맞춘다.
-    marginLeft: Spacing.lg + Control.rowIcon + Spacing.md,
-    marginRight: Spacing.lg,
+  reasonRowSelected: {
+    backgroundColor: Colors.primaryTint,
   },
   reasonLabel: {
     flex: 1,
@@ -452,12 +454,16 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
+  reasonLabelSelected: {
+    color: Colors.primary,
+    fontWeight: FontWeight.bold,
+  },
   detailInput: {
     minHeight: 96,
     maxHeight: 160,
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    paddingHorizontal: Spacing.lg,
+    backgroundColor: Colors.surfaceContainer,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.md,
     fontSize: FontSize.body,
@@ -525,10 +531,5 @@ const styles = StyleSheet.create({
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-  },
-  actions: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.base,
-    paddingBottom: Spacing.sm,
   },
 });

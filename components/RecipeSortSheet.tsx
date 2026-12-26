@@ -15,15 +15,24 @@
  * 닿지 않음.
  */
 
-import { SheetHeader } from "@/components/SheetHeader";
+import { SheetTop } from "@/components/SheetTop";
+import { Text } from "@/components/Text";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
-import { GroupedList, GroupedRow } from "@/components/GroupedList";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
-import { Colors, SheetStyle, Spacing } from "@/constants/theme";
+import {
+  Colors,
+  Control,
+  FontSize,
+  FontWeight,
+  Press,
+  Radius,
+  SheetStyle,
+  Spacing,
+} from "@/constants/theme";
 
 export type RecipeSortKey = "latest" | "mostLiked" | "mostDisliked";
 
@@ -78,30 +87,41 @@ export function RecipeSortSheet({ visible, value, onChange, onClose }: Props) {
               sheetStyle,
             ]}
           >
-            <SheetHeader title="정렬" onClose={close} pan={pan} />
-            <GroupedList style={styles.list}>
+            <SheetTop title="정렬" pan={pan} />
+            <View accessibilityRole="radiogroup" style={styles.list}>
               {OPTIONS.map((opt) => {
                 const isActive = opt.key === value;
                 return (
-                  <GroupedRow
+                  <Pressable
                     key={opt.key}
-                    label={opt.label}
                     onPress={() => handleSelect(opt.key)}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isActive }}
-                    trailing={
-                      isActive ? (
-                        <Ionicons
-                          name="checkmark"
-                          size={22}
-                          color={Colors.primary}
-                        />
-                      ) : null
-                    }
-                  />
+                    style={({ pressed }) => [
+                      styles.option,
+                      isActive && styles.optionActive,
+                      pressed && Press.plain,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.optionLabel,
+                        isActive && styles.optionLabelActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {isActive && (
+                      <Ionicons
+                        name="checkmark"
+                        size={20}
+                        color={Colors.primary}
+                      />
+                    )}
+                  </Pressable>
                 );
               })}
-            </GroupedList>
+            </View>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
@@ -122,9 +142,29 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.scrim,
   },
   sheet: {
-    ...SheetStyle.container,
+    ...SheetStyle.plain,
   },
   list: {
-    marginHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
+  },
+  option: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: Control.rowHeight,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.lg,
+  },
+  optionActive: {
+    backgroundColor: Colors.primaryTint,
+  },
+  optionLabel: {
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
+    color: Colors.onSurface,
+  },
+  optionLabelActive: {
+    color: Colors.primary,
+    fontWeight: FontWeight.bold,
   },
 });
