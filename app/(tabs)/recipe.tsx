@@ -760,7 +760,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.sm,
     paddingLeft: Spacing.lg,
-    paddingRight: Spacing.md,
+    // 정보 아이콘(22)이 터치 영역(44) 가운데 있어 그 차이만큼 덜 띄운다.
+    paddingRight: Spacing.lg - (Control.minTouch - Control.rowIcon) / 2,
     paddingBottom: Spacing.md,
   },
   sortBtn: {
@@ -774,7 +775,7 @@ const styles = StyleSheet.create({
     minHeight: Control.searchHeight,
   },
   sortBtnText: {
-    fontSize: FontSize.footnote,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },

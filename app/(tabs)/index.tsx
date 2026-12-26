@@ -69,7 +69,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // 선택 모드 바가 떠 있는 동안 목록 끝에 더하는 여백.
 const ACTION_BAR_SPACE = 72;
 
-const GRID_GAP = Spacing.sm;
+const GRID_GAP = Spacing.md;
 const GRID_PADDING = Spacing.lg;
 // 카드 폭은 화면에서 useWindowDimensions 로 계산해 내려준다 — 모듈 스코프
 // Dimensions 는 부팅 시 폭에 고정돼 Android 16 대화면(폴더블/태블릿, 세로 고정
@@ -241,6 +241,8 @@ const gridStyles = StyleSheet.create({
     borderRadius: Radius.xl,
     borderCurve: "continuous",
     padding: Spacing.base,
+    // 별명 자리(17)를 항상 비워 두므로 아래 여백은 그만큼 줄인다.
+    paddingBottom: Spacing.md,
     // `stretch` so children fill the card width — lets textAlign:"center"
     // actually center within the full row instead of around the text's
     // intrinsic box. cardTop already overrode this; explicit is cleaner.
@@ -288,17 +290,14 @@ const gridStyles = StyleSheet.create({
     marginBottom: Spacing.xxs,
   },
   nickname: {
-    fontSize: FontSize.caption2,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
   },
-  // Reserves a fixed 16pt row so cards without a nickname keep the same
-  // height as cards with one. Slightly taller than the 14pt lineHeight so
-  // the nickname row gets a hair of breathing space; both empty and text
-  // states render at 16pt → height-stable.
+  // 별명이 없는 카드도 높이가 같도록 caption1 한 줄(17)을 비워 둔다.
   nicknameSlot: {
-    minHeight: 16,
+    minHeight: 17,
     justifyContent: "center",
   },
   cardSelected: {

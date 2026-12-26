@@ -425,6 +425,7 @@ export default function MyPageScreen() {
               </Text>
               <Ionicons
                 name="chevron-forward"
+                style={styles.chevron}
                 size={16}
                 color={Colors.outline}
               />
@@ -463,6 +464,7 @@ export default function MyPageScreen() {
                 <Text style={styles.menuLabel}>비밀번호 변경</Text>
                 <Ionicons
                   name="chevron-forward"
+                  style={styles.chevron}
                   size={16}
                   color={Colors.outline}
                 />
@@ -487,6 +489,7 @@ export default function MyPageScreen() {
                 <Text style={styles.menuLabel}>이용약관</Text>
                 <Ionicons
                   name="chevron-forward"
+                  style={styles.chevron}
                   size={16}
                   color={Colors.outline}
                 />
@@ -508,6 +511,7 @@ export default function MyPageScreen() {
                 <Text style={styles.menuLabel}>개인정보처리방침</Text>
                 <Ionicons
                   name="chevron-forward"
+                  style={styles.chevron}
                   size={16}
                   color={Colors.outline}
                 />
@@ -697,6 +701,10 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
+  // 아이콘 오른쪽의 빈 폭만큼 당겨 옆 행의 글자·스위치 끝과 맞춘다.
+  chevron: {
+    marginRight: -5,
+  },
   menuRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -714,7 +722,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     marginLeft: Spacing.md,
     textAlign: "right",
-    fontSize: FontSize.subheadline,
+    fontSize: FontSize.body,
     color: Colors.outline,
   },
   logoutBtn: {

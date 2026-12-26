@@ -279,7 +279,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     minWidth: 14,
-    textAlign: "right",
   },
   reactionCountActive: {
     color: Colors.primary,
