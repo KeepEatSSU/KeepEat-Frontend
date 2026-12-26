@@ -1,5 +1,4 @@
 import { useCallback, useRef, useState } from "react";
-import { LargeTitleHeader } from "@/components/ScreenHeader";
 import { Toggle } from "@/components/Toggle";
 import { Text } from "@/components/Text";
 import {
@@ -351,7 +350,6 @@ export default function MyPageScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={styles.container}>
-      <LargeTitleHeader title="마이페이지" />
       <Animated.ScrollView
         {...scrollProps}
         contentContainerStyle={[
@@ -360,6 +358,10 @@ export default function MyPageScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          마이페이지
+        </Text>
+
         {/* 프로필 카드 */}
         <View style={[styles.card, styles.profileCard]}>
           <View style={styles.avatarCircle}>
@@ -369,33 +371,31 @@ export default function MyPageScreen() {
               color={Colors.onSecondaryContainer}
             />
           </View>
-          <View style={styles.profileText}>
-            {displayName !== "" && (
-              <Text
-                style={styles.userName}
-                numberOfLines={1}
-                testID="mypage.nickname.text"
-              >
-                {displayName}
-              </Text>
-            )}
-            {emailDisplay !== "" && (
-              <Text
-                style={styles.accountInfo}
-                numberOfLines={1}
-                testID="mypage.email.text"
-              >
-                {emailDisplay}
-              </Text>
-            )}
-            <View style={styles.providerRow}>
-              <Ionicons
-                name={providerDisplay.icon}
-                size={14}
-                color={Colors.onSurfaceVariant}
-              />
-              <Text style={styles.providerText}>{providerDisplay.label}</Text>
-            </View>
+          {displayName !== "" && (
+            <Text
+              style={styles.userName}
+              numberOfLines={1}
+              testID="mypage.nickname.text"
+            >
+              {displayName}
+            </Text>
+          )}
+          {emailDisplay !== "" && (
+            <Text
+              style={styles.accountInfo}
+              numberOfLines={1}
+              testID="mypage.email.text"
+            >
+              {emailDisplay}
+            </Text>
+          )}
+          <View style={styles.providerRow}>
+            <Ionicons
+              name={providerDisplay.icon}
+              size={14}
+              color={Colors.onSurfaceVariant}
+            />
+            <Text style={styles.providerText}>{providerDisplay.label}</Text>
           </View>
         </View>
 
@@ -419,7 +419,7 @@ export default function MyPageScreen() {
             <Text style={styles.menuLabel}>기기 알림</Text>
             <View style={styles.menuRight}>
               <Text
-                style={styles.menuValue}
+                style={[styles.menuValue, osPermDenied && styles.menuValueOff]}
               >
                 {osPermDenied ? "꺼짐" : "켜짐"}
               </Text>
@@ -530,48 +530,45 @@ export default function MyPageScreen() {
         </View>
 
         {/* 로그아웃 */}
-        <View style={styles.card}>
-          <Pressable
-            onPress={handleLogout}
-            disabled={sessionEnding}
-            testID="mypage.logout-button"
-            accessibilityRole="button"
-            accessibilityLabel="로그아웃"
-            accessibilityState={{ disabled: sessionEnding, busy: logoutSubmitting }}
-            style={({ pressed }) => [
-              styles.logoutBtn,
-              sessionEnding && styles.buttonDisabled,
-              pressed && !sessionEnding && Press.row,
-            ]}
-          >
-            {logoutSubmitting ? (
-              <ActivityIndicator color={Colors.onSurface} />
-            ) : (
-              <Text style={styles.logoutText}>로그아웃</Text>
-            )}
-          </Pressable>
+        <Pressable
+          onPress={handleLogout}
+          disabled={sessionEnding}
+          testID="mypage.logout-button"
+          accessibilityRole="button"
+          accessibilityLabel="로그아웃"
+          accessibilityState={{ disabled: sessionEnding, busy: logoutSubmitting }}
+          style={({ pressed }) => [
+            styles.logoutBtn,
+            sessionEnding && styles.buttonDisabled,
+            pressed && !sessionEnding && Press.filled,
+          ]}
+        >
+          {logoutSubmitting ? (
+            <ActivityIndicator color={Colors.onSurface} />
+          ) : (
+            <Text style={styles.logoutText}>로그아웃</Text>
+          )}
+        </Pressable>
 
-          <View style={styles.divider} />
-
-          <Pressable
-            onPress={() => setLogoutAllConfirmVisible(true)}
-            disabled={sessionEnding}
-            accessibilityRole="button"
-            accessibilityLabel="모든 기기에서 로그아웃"
-            accessibilityState={{ disabled: sessionEnding }}
-            style={({ pressed }) => [
-              styles.logoutBtn,
-              sessionEnding && styles.buttonDisabled,
-              pressed && !sessionEnding && Press.row,
-            ]}
-          >
-            {logoutAllSubmitting ? (
-              <ActivityIndicator color={Colors.error} />
-            ) : (
-              <Text style={styles.logoutAllText}>모든 기기에서 로그아웃</Text>
-            )}
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={() => setLogoutAllConfirmVisible(true)}
+          disabled={sessionEnding}
+          accessibilityRole="button"
+          accessibilityLabel="모든 기기에서 로그아웃"
+          accessibilityState={{ disabled: sessionEnding }}
+          style={({ pressed }) => [
+            styles.logoutBtn,
+            styles.logoutAllBtn,
+            sessionEnding && styles.buttonDisabled,
+            pressed && !sessionEnding && Press.filled,
+          ]}
+        >
+          {logoutAllSubmitting ? (
+            <ActivityIndicator color={Colors.error} />
+          ) : (
+            <Text style={styles.logoutAllText}>모든 기기에서 로그아웃</Text>
+          )}
+        </Pressable>
 
         {/* 회원탈퇴 */}
         {SHOW_DELETE_ACCOUNT && (
@@ -639,27 +636,28 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Spacing.lg,
   },
+  headerTitle: {
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.lg,
+    fontSize: FontSize.title1,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+  },
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
     overflow: "hidden",
     borderCurve: "continuous",
-    marginBottom: Spacing.section,
+    marginBottom: Spacing.md,
   },
   profileCard: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.base,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.base,
-  },
-  profileText: {
-    flex: 1,
-    gap: Spacing.xxs,
+    padding: Spacing.lg,
   },
   avatarCircle: {
-    width: 60,
-    height: 60,
+    width: 64,
+    height: 64,
+    marginBottom: Spacing.md,
     borderRadius: Radius.full,
     backgroundColor: Colors.secondaryContainer,
     alignItems: "center",
@@ -667,19 +665,22 @@ const styles = StyleSheet.create({
   },
   userName: {
     fontSize: FontSize.title3,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
+    marginBottom: Spacing.xs,
+    maxWidth: "100%",
   },
   accountInfo: {
-    fontSize: FontSize.subheadline,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
+    marginBottom: Spacing.sm,
+    maxWidth: "100%",
   },
   providerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    marginTop: Spacing.xxs,
   },
   providerText: {
     fontSize: FontSize.footnote,
@@ -697,8 +698,11 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   menuValue: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
+  },
+  menuValueOff: {
     color: Colors.outline,
   },
   // 아이콘 오른쪽의 빈 폭만큼 당겨 옆 행의 글자·스위치 끝과 맞춘다.
@@ -709,12 +713,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: Control.rowHeight,
+    minHeight: Control.largeCircle,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
   },
   menuLabel: {
-    fontSize: FontSize.body,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
@@ -722,35 +726,45 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     marginLeft: Spacing.md,
     textAlign: "right",
-    fontSize: FontSize.body,
+    fontSize: FontSize.footnote,
     color: Colors.outline,
   },
   logoutBtn: {
-    minHeight: Control.rowHeight,
+    minHeight: Control.buttonHeight,
+    marginTop: Spacing.lg,
     paddingVertical: Spacing.md,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.buttonGray,
     alignItems: "center",
     justifyContent: "center",
   },
   logoutText: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
   },
+  logoutAllBtn: {
+    marginTop: Spacing.md,
+    backgroundColor: Colors.errorContainer,
+  },
   logoutAllText: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.bold,
     color: Colors.error,
   },
   buttonDisabled: {
     opacity: 0.55,
   },
   deleteBtn: {
-    paddingVertical: Spacing.sm,
+    marginTop: Spacing.xs,
+    minHeight: Control.minTouch,
+    justifyContent: "center",
     alignItems: "center",
   },
   deleteText: {
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
+    textDecorationLine: "underline",
   },
 });
