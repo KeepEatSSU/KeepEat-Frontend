@@ -68,6 +68,23 @@ export function HeaderSpacer() {
   return <View style={styles.spacer} />;
 }
 
+/**
+ * 글자 버튼이 있는 헤더의 양쪽 자리. 좌우 폭을 같게 잡아 제목이 화면 가운데에 온다.
+ */
+export function HeaderSide({
+  align,
+  children,
+}: {
+  align: "left" | "right";
+  children?: ReactNode;
+}) {
+  return (
+    <View style={[styles.side, align === "right" && styles.sideRight]}>
+      {children}
+    </View>
+  );
+}
+
 /** 글자로 된 헤더 버튼. */
 export function HeaderTextButton({
   label,
@@ -165,6 +182,14 @@ const styles = StyleSheet.create({
     fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
+  },
+  // 두 글자 버튼이 글꼴 1.3 배에서도 들어가는 폭.
+  side: {
+    minWidth: 64,
+    alignItems: "flex-start",
+  },
+  sideRight: {
+    alignItems: "flex-end",
   },
   spacer: {
     width: Control.navButton,

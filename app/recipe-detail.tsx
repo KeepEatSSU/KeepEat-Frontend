@@ -134,6 +134,8 @@ function applyReaction<
 
 /* ── Portions Stepper ── */
 
+const STEPPER_HIT_SLOP = (Control.minTouch - Control.iconCircle) / 2;
+
 function PortionsStepper({
   portions,
   onChange,
@@ -147,6 +149,7 @@ function PortionsStepper({
         onPress={() => onChange(Math.max(1, portions - 1))}
         accessibilityRole="button"
         accessibilityLabel="인분 줄이기"
+        hitSlop={STEPPER_HIT_SLOP}
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -159,6 +162,7 @@ function PortionsStepper({
         onPress={() => onChange(portions + 1)}
         accessibilityRole="button"
         accessibilityLabel="인분 늘리기"
+        hitSlop={STEPPER_HIT_SLOP}
         style={({ pressed }) => [
           styles.stepperBtn,
           pressed && styles.stepperBtnPressed,
@@ -883,7 +887,7 @@ export default function RecipeDetailScreen() {
           )}
 
           {missing.length > 0 && (
-            <View style={{ marginTop: owned.length > 0 ? Spacing.lg : 0 }}>
+            <View style={{ marginTop: owned.length > 0 ? Spacing.xl : 0 }}>
               <Text style={styles.sectionLabel}>없는 재료</Text>
               <View style={styles.ingredientGroup}>
                 {missing.map((item, index) => (
@@ -1201,7 +1205,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     gap: Spacing.md,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   reactionBtn: {
     flex: 1,
@@ -1235,12 +1239,14 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    paddingVertical: Spacing.xs,
-    marginBottom: Spacing.section,
+    minHeight: Control.rowHeight,
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.xl,
   },
+  // 보이는 원은 36, 터치 영역은 hitSlop 으로 44 를 채운다.
   stepperBtn: {
-    width: Control.minTouch,
-    height: Control.minTouch,
+    width: Control.iconCircle,
+    height: Control.iconCircle,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainer,
     alignItems: "center",
@@ -1318,15 +1324,15 @@ const styles = StyleSheet.create({
     color: Colors.outline,
   },
   ingredientAmountMissing: {
-    fontSize: FontSize.footnote,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
-    marginRight: Spacing.sm,
+    marginRight: Spacing.xs,
   },
   actionBtns: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   actionChip: {
     paddingHorizontal: Spacing.md,

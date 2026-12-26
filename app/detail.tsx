@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   HeaderButton,
+  HeaderSide,
   HeaderTextButton,
   HeaderTitle,
   NavigationHeader,
@@ -545,27 +546,31 @@ function DetailEditor({
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
       <NavigationHeader>
-        <HeaderButton
-          icon="close"
-          onPress={tryClose}
-          disabled={submitting}
-          accessibilityLabel="닫기"
-          accessibilityState={{ disabled: submitting }}
-        />
+        <HeaderSide align="left">
+          <HeaderButton
+            icon="close"
+            onPress={tryClose}
+            disabled={submitting}
+            accessibilityLabel="닫기"
+            accessibilityState={{ disabled: submitting }}
+          />
+        </HeaderSide>
 
         {/* Name title — 읽기 전용. 수정 API 가 master ingredientId 변경을
             지원하지 않아 식재료 종류는 여기서 바꿀 수 없다(바꾸려면 삭제 후
             재등록). 지원되기 전까지 선택 UI(chevron/피커)를 두지 않는다. */}
         <HeaderTitle>{name}</HeaderTitle>
 
-        <HeaderTextButton
-          label="삭제"
-          destructive
-          onPress={() => setDeleteModalVisible(true)}
-          disabled={submitting}
-          accessibilityLabel="식재료 삭제"
-          accessibilityState={{ disabled: submitting }}
-        />
+        <HeaderSide align="right">
+          <HeaderTextButton
+            label="삭제"
+            destructive
+            onPress={() => setDeleteModalVisible(true)}
+            disabled={submitting}
+            accessibilityLabel="식재료 삭제"
+            accessibilityState={{ disabled: submitting }}
+          />
+        </HeaderSide>
       </NavigationHeader>
 
       {/* ── Content ── */}
@@ -802,7 +807,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   heroInputWrap: {
-    borderRadius: Radius.lg,
+    borderRadius: Radius.xl,
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
     minWidth: "60%",
@@ -852,7 +857,7 @@ const styles = StyleSheet.create({
   expiryGroup: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    padding: Spacing.base,
+    padding: Spacing.lg,
     gap: Spacing.sm,
   },
   expiryGroupLabel: {

@@ -380,6 +380,7 @@ const styles = StyleSheet.create({
   },
   labelOnPage: {
     paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
   headerOnPage: {
     backgroundColor: Colors.surfaceContainerLowest,

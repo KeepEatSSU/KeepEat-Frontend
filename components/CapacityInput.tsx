@@ -310,11 +310,13 @@ const styles = StyleSheet.create({
   },
   labelOnPage: {
     paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
   // 카드 밖(화면 배경 위)에 놓일 때는 묶음 목록의 한 행과 같은 모양.
   fieldOnPage: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
+    paddingHorizontal: Spacing.md,
   },
   fieldError: {
     backgroundColor: Colors.errorTint,
