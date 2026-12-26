@@ -93,9 +93,9 @@ Android 에뮬레이터(411dp) 화면을 재서 정했다.
 - 묶음 목록 위 라벨은 목록에서 8 띄우고, 라벨이 있는 묶음끼리는 24 띄운다. 라벨 없는 묶음 목록끼리는 `Spacing.section`
 - 화면 배경 위 카드의 안쪽 좌우 여백은 20. 바깥 라벨의 들임과 같아 글자가 한 줄로 선다. 두 칸 격자 카드는 16
 - 글자 버튼이 있는 헤더는 양쪽을 `HeaderSide`로 감싸 제목을 가운데에 둔다
-- 식재료 입력 항목은 `Field`로 쓴다. 이름은 위(footnote semiBold), 조작은 아래, 오류는 그 아래. 글자·수량·단위·날짜 칸은 `fieldBox`(높이 44, 옅은 회색)로 모양이 같고 구분선을 넣지 않는다
-- 원인과 결과인 항목은 위아래로 붙여 둔다(`StorageExpirySection`: 보관 방법 → 기준 기간 → 소비기한)
-- 식재료 등록은 재료마다 카드 하나(`FieldCard`)다. 카드 사이 12는 카드 안쪽 여백 16보다 좁다. 카드 안에서 가장 큰 글자는 재료 이름(20)이고 수량은 17이다. 모든 재료에 적용되는 구매일자는 카드 없이 배경 위에 둔다
+- 식재료 입력 항목은 초록 라벨(`FieldLabel`, footnote semiBold)을 위에, 칸을 아래에 둔다. 오류(`FieldError`)는 칸 바로 아래 가운데 한 줄이고 칸은 옅은 붉은색으로 바꾼다. 글자·수량·날짜 칸은 `fieldBox`(높이 44, 회색 채움, 테두리 없음)로 모양이 같다
+- 원인과 결과인 항목은 위아래로 붙여 둔다(`StorageExpirySection`). 보관 방법을 고르면 바로 아래에 회색 묶음이 나타나 최소·평균·최대(흰 칩)와 소비기한을 함께 담는다. 기준 정보가 없으면 묶음 없이 날짜 칸만 둔다
+- 식재료 등록은 재료마다 카드 하나다. 카드 안쪽 여백 20, 항목 간격 16, 카드 사이 24. 그림(56)과 이름(22)은 가운데 정렬하고, 카드에서 가장 큰 글자는 이름이다(수량 20). 모든 재료에 적용되는 구매일자는 상자 없이 맨 위에 크게 둔다. 고칠 항목이 있는 카드는 전체가 `errorSurface`다
 - 목록이 길어 `FlatList`를 쓰는 묶음 목록은 행마다 처음·마지막 여부를 받아 모서리와 구분선을 그린다(`RecipeListCard`, `NotificationPopup`)
 - 냉장고 카드의 식재료 그림은 112
 - 나란한 버튼의 글자 크기는 같게 둔다(필터·정렬·추천은 15)
@@ -163,14 +163,14 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 - 알림: `NotificationBell`, `NotificationPopup`, `PushPermissionPrompt`
 - 모달: `ConfirmModal`, `InfoModal`, `DeletePasswordModal` (비밀번호 찾기는 모달이 아니라 `app/find-password.tsx` 화면이다)
 - 시트: `SheetHeader`(모든 시트의 머리), `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `RecipeReportSheet`, `IngredientPickerSheet`
-- 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`, `StorageExpirySection`, `ChoiceChips`, `Field`·`FieldCard`, `DDayBadge`
+- 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`, `StorageExpirySection`, `FieldLabel`·`FieldError`, `DDayBadge`
 - 목록: `GroupedList`, `GroupedRow`(흰 카드 하나로 묶은 행과 구분선)
 - 하단: `FloatingTabBar`, `GlassMaterial`, `BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`
 - 피드백: `Toast`, `ErrorScreen`
 
-`ExpandableDatePicker`는 카드 안에서 카드 폭의 날짜 버튼(`Field`)이다. 화면 배경 위에 바로 둘 때는 `onPage`를 준다(왼쪽 이름, 오른쪽 흰 버튼의 한 줄). 날짜 버튼에는 달력 아이콘을 둔다.
+`ExpandableDatePicker`는 가운데 정렬한 날짜 칸이고 오른쪽에 달력 아이콘을 둔다. `compact`는 등록 화면 맨 위 구매일자용으로 상자가 없다. 화면 배경 위에 둘 때는 `onPage`(흰 칸)를 준다.
 
-`CapacityInput`은 수량과 단위 칸을 같은 폭으로 나란히 둔다. 증감 버튼은 수량 칸 안 양 끝에 있고, 한 번에 바뀌는 양(`CAPACITY_STEP`)은 접근성 라벨이 알린다. 보관 방법은 `ChoiceChips`(내용 폭의 칩, 고른 칩만 옅은 강조색)로 고른다.
+`CapacityInput`은 한 칸 안에 `− 증감량`, 수량과 단위, `증감량 +`을 둔다. 한 번에 바뀌는 양(`CAPACITY_STEP`)은 단위마다 달라 늘 보인다. 값은 정보라서 검정, 누를 수 있는 단위만 초록이다. 보관 방법은 같은 폭의 버튼 3개이고 고른 것만 `primary`로 채운다.
 
 ## 피드백 역할
 
