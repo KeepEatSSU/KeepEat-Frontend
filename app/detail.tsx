@@ -7,9 +7,9 @@ import {
   NavigationHeader,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
-import { FormRow, formRowInput, formRowSegmented } from "@/components/FormRow";
+import { FormRow, formRowInput } from "@/components/FormRow";
 import { GroupedList } from "@/components/GroupedList";
-import { SegmentedControl } from "@/components/SegmentedControl";
+import { StorageExpirySection } from "@/components/StorageExpirySection";
 import { TextInput } from "@/components/Text";
 import {
   View,
@@ -28,7 +28,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { ExpandableDatePicker } from "@/components/ExpandableDatePicker";
-import { QuickExpiryPicker } from "@/components/QuickExpiryPicker";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { withParticle } from "@/utils/koreanParticle";
 import { IngredientIcon } from "@/components/IngredientIcon";
@@ -515,10 +514,6 @@ function DetailEditor({
     }
   };
 
-  const cycleUnit = () => {
-    setUnit((prev) => UNITS[(UNITS.indexOf(prev) + 1) % UNITS.length]);
-  };
-
   // 삭제 확인 부제 — 무엇을 지우는지 말한다. 이름이 비어 있는 행(빈 customName)
   // 은 대상 없이 묻는다. `name` 은 이 편집기가 떠 있는 동안 바뀌지 않는다.
   const deleteTarget =
@@ -605,7 +600,7 @@ function DetailEditor({
             value={capacity}
             unit={unit}
             onValueChange={setCapacity}
-            onUnitPress={cycleUnit}
+            onUnitChange={setUnit}
             errorText={quantityError}
           />
           <ExpandableDatePicker
@@ -614,35 +609,19 @@ function DetailEditor({
             onChange={handlePurchaseDateChange}
             maximumDate={today}
           />
-          <FormRow label="보관 방법">
-            <SegmentedControl
-              options={STORAGE_SEGMENTS}
-              value={storage}
-              onChange={handleStorageChange}
-              style={formRowSegmented}
-            />
-          </FormRow>
         </GroupedList>
 
-        <GroupedList style={styles.group}>
-          <ExpandableDatePicker
-            label="소비기한"
-            value={expirationDate}
-            onChange={setExpirationDate}
-            suffix="까지"
-            errorText={expiryError}
-            below={
-              // 식재료 기준 정보가 없으면 스스로 아무것도 그리지 않는다.
-              <QuickExpiryPicker
-                ingredientId={masterIngredientId}
-                storage={storage}
-                purchaseDate={purchaseDate}
-                expirationDate={expirationDate}
-                onPick={setExpirationDate}
-              />
-            }
-          />
-        </GroupedList>
+        <StorageExpirySection
+          storage={storage}
+          storageOptions={STORAGE_SEGMENTS}
+          onStorageChange={handleStorageChange}
+          ingredientId={masterIngredientId}
+          purchaseDate={purchaseDate}
+          expirationDate={expirationDate}
+          onExpirationChange={setExpirationDate}
+          expirationError={expiryError}
+          style={styles.group}
+        />
       </ScrollView>
 
       {/* ── Bottom-fixed save action ── */}

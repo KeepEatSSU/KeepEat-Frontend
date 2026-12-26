@@ -1,6 +1,12 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Text } from "@/components/Text";
 import { View, Pressable, StyleSheet } from "react-native";
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import {
   Colors,
   FontSize,
@@ -61,6 +67,24 @@ export function QuickExpiryPicker({
     return findStorageOptionForStorage(opts, storage);
   }, [ingredientId, storage, snapshot]);
 
+  // 보관 방법이 바뀌면 기준 부분을 짧게 움직여 결과가 달라진 것을 알린다.
+  // 완전히 숨겼다 띄우지 않으므로 움직임이 끊겨도 내용은 보인다.
+  const change = useSharedValue(0);
+  const shownStorage = useRef(storage);
+  useEffect(() => {
+    if (shownStorage.current === storage) return;
+    shownStorage.current = storage;
+    change.set(1);
+    // 시스템의 동작 줄이기가 켜져 있으면 바로 끝난다.
+    change.set(
+      withTiming(0, { duration: 200, reduceMotion: ReduceMotion.System }),
+    );
+  }, [storage, change]);
+  const changedStyle = useAnimatedStyle(() => ({
+    opacity: 1 - change.get() * 0.6,
+    transform: [{ translateY: change.get() * -Spacing.sm }],
+  }));
+
   if (!match) return null;
 
   const apply = (days: number) => {
@@ -90,26 +114,31 @@ export function QuickExpiryPicker({
   })();
 
   return (
-    <View style={styles.buttons}>
-      <Btn
-        prefix="최소"
-        days={minDays}
-        active={activeMetric === "min"}
-        onPress={() => apply(minDays)}
-      />
-      <Btn
-        prefix="평균"
-        days={avgDays}
-        active={activeMetric === "avg"}
-        onPress={() => apply(avgDays)}
-      />
-      <Btn
-        prefix="최대"
-        days={maxDays}
-        active={activeMetric === "max"}
-        onPress={() => apply(maxDays)}
-      />
-    </View>
+    <Animated.View style={[styles.wrap, changedStyle]}>
+      <Text style={styles.basis} accessibilityLiveRegion="polite">
+        {`${match.storageType} 보관 기준 · 구매일부터`}
+      </Text>
+      <View style={styles.buttons}>
+        <Btn
+          prefix="최소"
+          days={minDays}
+          active={activeMetric === "min"}
+          onPress={() => apply(minDays)}
+        />
+        <Btn
+          prefix="평균"
+          days={avgDays}
+          active={activeMetric === "avg"}
+          onPress={() => apply(avgDays)}
+        />
+        <Btn
+          prefix="최대"
+          days={maxDays}
+          active={activeMetric === "max"}
+          onPress={() => apply(maxDays)}
+        />
+      </View>
+    </Animated.View>
   );
 }
 
@@ -157,11 +186,19 @@ function Btn({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  wrap: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  basis: {
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+  },
   buttons: {
     flexDirection: "row",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.base,
   },
   btn: {
     flex: 1,

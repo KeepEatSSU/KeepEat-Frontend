@@ -1,10 +1,9 @@
 // CapacityInput
-// Unified input-field language for Capacity — single rounded-square (radius 16)
-// container with [- stepNum] [value unit ▾] [stepNum +]. Tap-only (no long-press
-// acceleration); step size is driven by unit via CAPACITY_STEP.
+// 카드 폭을 쓰는 수량 조작부. 위 줄은 이름과 단위, 아래 줄은 증감 버튼 사이의
+// 큰 숫자 칸. 증감 폭은 단위마다 다르다(CAPACITY_STEP).
 
 import { useEffect, useRef, useState } from "react";
-import { FormRow } from "@/components/FormRow";
+import { FieldError, FieldLabel } from "@/components/FormRow";
 import { Text, TextInput } from "@/components/Text";
 import { Keyboard, Platform, View, Pressable, StyleSheet } from "react-native";
 import { KeyboardEvents } from "react-native-keyboard-controller";
@@ -19,20 +18,17 @@ import {
   Radius,
   Spacing,
 } from "@/constants/theme";
-import { CAPACITY_STEP, type Unit } from "@/constants/domain";
+import { CAPACITY_STEP, UNITS, type Unit } from "@/constants/domain";
 
 interface CapacityInputProps {
   value: number | null;
   unit: Unit;
   onValueChange: (v: number) => void;
-  onUnitPress?: () => void;
+  onUnitChange: (unit: Unit) => void;
   min?: number;
-  /** 행 이름. */
   label: string;
   errorText?: string;
 }
-
-const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
 // 서버는 수량을 검증하지 않는다(실측 BE-ING-2: 1e9·0·음수 모두 201). 프론트
 // 상한은 정수부 6자리(999,999) — 타이핑·붙여넣기는 이 위로 받지 않고 inline
@@ -45,7 +41,7 @@ export function CapacityInput({
   value,
   unit,
   onValueChange,
-  onUnitPress,
+  onUnitChange,
   min = 0,
   label,
   errorText = "",
@@ -144,27 +140,33 @@ export function CapacityInput({
   const isMax = current >= MAX_QUANTITY;
 
   return (
-    // 상한 초과 안내가 있으면 호출부 오류보다 먼저 보여준다 — 방금 막은 입력의 이유다.
-    <FormRow label={label} errorText={limitHit ? LIMIT_HINT : errorText}>
-      <View style={styles.controls}>
-        <Pressable
-          onPress={() => !isMin && tapAdjust(-1)}
-          hitSlop={HIT_SLOP}
-          disabled={isMin}
-          accessibilityRole="button"
-          accessibilityLabel={`${step}${unit} 줄이기`}
-          accessibilityState={{ disabled: isMin }}
-          style={({ pressed }) => [
-            styles.sideBtn,
-            isMin && styles.sideBtnDisabled,
-            pressed && !isMin && styles.sideBtnPressed,
-          ]}
-        >
-          <Ionicons name="remove" size={18} color={Colors.onSurface} />
-          {step !== 1 && <Text style={styles.stepText}>{step}</Text>}
-        </Pressable>
-
-        <View style={styles.center}>
+    <View>
+      <View style={styles.wrap}>
+        <View style={styles.head}>
+          <FieldLabel label={label} error={hasError} />
+          <Pressable
+            onPress={() =>
+              onUnitChange(UNITS[(UNITS.indexOf(unit) + 1) % UNITS.length])
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`단위 ${unit}, 탭하여 변경`}
+            style={({ pressed }) => [
+              styles.unitButton,
+              pressed && Press.filled,
+            ]}
+          >
+            <Text style={styles.unitText}>{unit}</Text>
+            <Ionicons name="chevron-expand" size={16} color={Colors.primary} />
+          </Pressable>
+        </View>
+        <View style={styles.controls}>
+          <StepButton
+            icon="remove"
+            step={step}
+            label={`${step}${unit} 줄이기`}
+            disabled={isMin}
+            onPress={() => tapAdjust(-1)}
+          />
           <TextInput
             ref={inputRef}
             value={editing ? draft : value != null ? String(value) : ""}
@@ -183,122 +185,145 @@ export function CapacityInput({
             keyboardType="number-pad"
             returnKeyType="done"
             selectTextOnFocus
+            // 6자리가 좁은 화면에서도 칸을 넘지 않게 한다.
+            maxFontSizeMultiplier={1.2}
             accessibilityLabel={
               value == null
                 ? `현재 수량 미입력, 단위 ${unit}`
                 : `현재 수량 ${value} ${unit}`
             }
             style={[
-              styles.valueText,
-              value == null && styles.valuePlaceholder,
-              hasError && { color: Colors.error },
+              styles.value,
+              hasError && styles.valueError,
+              value == null && !editing && styles.valuePlaceholder,
             ]}
           />
-          <Pressable
-            onPress={onUnitPress}
-            disabled={!onUnitPress}
-            accessibilityRole="button"
-            accessibilityLabel={`단위 ${unit}, 탭하여 변경`}
-            style={({ pressed }) => [
-              styles.unitChip,
-              pressed && onUnitPress && Press.plain,
-            ]}
-          >
-            <Text
-              style={[styles.unitText, hasError && { color: Colors.error }]}
-            >
-              {unit}
-            </Text>
-            {onUnitPress && (
-              <Ionicons
-                name="chevron-down"
-                size={14}
-                color={hasError ? Colors.error : Colors.primary}
-                style={{ marginLeft: 2 }}
-              />
-            )}
-          </Pressable>
+          <StepButton
+            icon="add"
+            step={step}
+            label={`${step}${unit} 늘리기`}
+            disabled={isMax}
+            onPress={() => tapAdjust(1)}
+          />
         </View>
-
-        <Pressable
-          onPress={() => !isMax && tapAdjust(1)}
-          hitSlop={HIT_SLOP}
-          disabled={isMax}
-          accessibilityRole="button"
-          accessibilityLabel={`${step}${unit} 늘리기`}
-          accessibilityState={{ disabled: isMax }}
-          style={({ pressed }) => [
-            styles.sideBtn,
-            isMax && styles.sideBtnDisabled,
-            pressed && !isMax && styles.sideBtnPressed,
-          ]}
-        >
-          {step !== 1 && <Text style={styles.stepText}>{step}</Text>}
-          <Ionicons name="add" size={18} color={Colors.onSurface} />
-        </Pressable>
       </View>
-    </FormRow>
+      {/* 상한 초과 안내가 있으면 호출부 오류보다 먼저 보여준다. 방금 막은 입력의 이유다. */}
+      <FieldError text={limitHit ? LIMIT_HINT : errorText} />
+    </View>
+  );
+}
+
+/** 증감 버튼. 한 번에 1이 아닌 단위는 바뀌는 양을 기호 옆에 적는다. */
+function StepButton({
+  icon,
+  step,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: "add" | "remove";
+  step: number;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.step,
+        disabled && styles.stepDisabled,
+        pressed && Press.filled,
+      ]}
+    >
+      <Ionicons name={icon} size={Control.rowIcon} color={Colors.primary} />
+      {step !== 1 && (
+        <Text style={styles.stepText} maxFontSizeMultiplier={1.3}>
+          {step}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  controls: {
+  wrap: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.base,
+  },
+  head: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: Control.minTouch,
+  },
+  controls: {
+    flexDirection: "row",
+    alignItems: "stretch",
     gap: Spacing.sm,
   },
-  // 보이는 원은 36, 터치 영역은 hitSlop 으로 44 를 채운다.
-  sideBtn: {
+  step: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minWidth: Control.iconCircle,
-    minHeight: Control.iconCircle,
+    gap: Spacing.xxs,
+    minWidth: 68,
+    minHeight: Control.rowHeight,
     paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.full,
+    borderRadius: Radius.lg,
     backgroundColor: Colors.surfaceContainer,
   },
-  sideBtnPressed: {
-    opacity: 0.6,
-    transform: [{ scale: 0.94 }],
-  },
-  sideBtnDisabled: {
+  stepDisabled: {
     opacity: 0.4,
   },
   stepText: {
-    fontSize: FontSize.caption1,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurfaceVariant,
-    marginHorizontal: Spacing.xxs,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.primary,
   },
-  center: {
+  // 숫자가 이 카드에서 가장 크다. 테두리로 직접 쓰는 칸임을 보인다.
+  value: {
+    flex: 1,
+    minHeight: Control.rowHeight,
+    padding: 0,
+    margin: 0,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
+    textAlign: "center",
+    textAlignVertical: "center",
+    fontSize: FontSize.title1,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+  },
+  valueError: {
+    borderColor: Colors.error,
+    color: Colors.error,
+  },
+  valuePlaceholder: {
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.regular,
+  },
+  unitButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-  },
-  valueText: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-    textAlign: "right",
-    minWidth: 24,
+    gap: Spacing.xs,
+    minWidth: 72,
     minHeight: Control.minTouch,
-    padding: 0,
-    margin: 0,
-  },
-  valuePlaceholder: {
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  unitChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: Control.minTouch,
-    paddingLeft: Spacing.xs,
+    paddingHorizontal: Spacing.base,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceContainer,
   },
   unitText: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
-    color: Colors.primary,
+    color: Colors.onSurface,
   },
 });

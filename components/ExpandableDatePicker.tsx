@@ -17,6 +17,7 @@ import Animated, {
   FadeOut,
   LinearTransition,
 } from "react-native-reanimated";
+import { Ionicons } from "@expo/vector-icons";
 import { Calendar, LocaleConfig } from "react-native-calendars";
 import type { DateData } from "react-native-calendars";
 import { Pill } from "@/components/Pill";
@@ -136,10 +137,17 @@ const calendarTheme = {
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface ExpandableDatePickerProps {
-  value: Date;
+  /** null 이면 아직 날짜가 없다. */
+  value: Date | null;
   onChange: (date: Date) => void;
   /** 행 이름. */
   label: string;
+  /** 이름 뒤의 옅은 보충 글자. */
+  note?: string;
+  /** 주면 날짜 대신 이 글자를 보이고, 달력에도 고른 날을 표시하지 않는다. */
+  placeholder?: string;
+  /** 흰 카드가 아니라 화면 배경 위에 바로 둘 때. 버튼이 흰색이 된다. */
+  onPage?: boolean;
   minimumDate?: Date;
   maximumDate?: Date;
   disabled?: boolean;
@@ -217,6 +225,9 @@ export function ExpandableDatePicker({
   value,
   onChange,
   label,
+  note,
+  placeholder,
+  onPage = false,
   minimumDate,
   maximumDate,
   disabled = false,
@@ -226,7 +237,10 @@ export function ExpandableDatePicker({
   below,
 }: ExpandableDatePickerProps) {
   const [expanded, setExpanded] = useState(false);
-  const selectedIso = toISODate(value);
+  // 아직 정해지지 않은 날짜는 오늘을 기준으로 달력을 연다.
+  const shown = placeholder === undefined ? value : null;
+  const anchor = shown ?? startOfToday();
+  const selectedIso = toISODate(anchor);
   // Separate state so arrow navigation (onMonthChange) does NOT touch `value`.
   const [currentMonth, setCurrentMonth] = useState(selectedIso);
 
@@ -252,7 +266,7 @@ export function ExpandableDatePicker({
   };
 
   const handleQuickAction = (delta: number | "today") => {
-    const next = delta === "today" ? startOfToday() : addDays(value, delta);
+    const next = delta === "today" ? startOfToday() : addDays(anchor, delta);
     onChange(next);
     setCurrentMonth(toISODate(next));
   };
@@ -261,15 +275,22 @@ export function ExpandableDatePicker({
     setCurrentMonth(month.dateString);
   };
 
+  const hasDate = shown !== null;
+  const dateText = shown
+    ? `${formatDate(shown)}${suffix ? ` ${suffix}` : ""}`
+    : (placeholder ?? "날짜 선택");
   const markedDates = useMemo(
-    () => ({
-      [selectedIso]: {
-        selected: true,
-        selectedColor: Colors.primary,
-        selectedTextColor: Colors.onPrimary,
-      },
-    }),
-    [selectedIso],
+    () =>
+      hasDate
+        ? {
+            [selectedIso]: {
+              selected: true,
+              selectedColor: Colors.primary,
+              selectedTextColor: Colors.onPrimary,
+            },
+          }
+        : {},
+    [hasDate, selectedIso],
   );
 
   const calendarKey = currentMonth.slice(0, 7);
@@ -277,11 +298,12 @@ export function ExpandableDatePicker({
   return (
     <FormRow
       label={label}
+      note={note}
       errorText={errorText}
       pressProps={{
         onPress: toggle,
         disabled,
-        accessibilityLabel: `${label} ${formatDate(value)} 선택`,
+        accessibilityLabel: `${label} ${dateText} 선택`,
         accessibilityState: { disabled, expanded },
       }}
       below={
@@ -331,11 +353,23 @@ export function ExpandableDatePicker({
         </>
       }
     >
-      <View style={[styles.dateButton, disabled && styles.dateButtonDisabled]}>
-        <Text style={[styles.dateText, expanded && styles.dateTextExpanded]}>
-          {disabled
-            ? (disabledText ?? formatDate(value))
-            : `${formatDate(value)}${suffix ? ` ${suffix}` : ""}`}
+      <View
+        style={[
+          styles.dateButton,
+          !hasDate && styles.dateButtonShrink,
+          onPage && styles.dateButtonOnPage,
+          disabled && styles.dateButtonDisabled,
+        ]}
+      >
+        <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
+        <Text
+          style={[
+            styles.dateText,
+            !hasDate && styles.datePlaceholder,
+            expanded && styles.dateTextExpanded,
+          ]}
+        >
+          {disabled ? (disabledText ?? dateText) : dateText}
         </Text>
       </View>
     </FormRow>
@@ -347,20 +381,35 @@ export function ExpandableDatePicker({
 const CELL_SIZE = 36;
 
 const styles = StyleSheet.create({
+  // 안내 글자만 줄을 바꾼다. 날짜는 한 줄로 둔다.
+  dateButtonShrink: {
+    flexShrink: 1,
+  },
   dateButton: {
-    minHeight: Control.iconCircle,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    minHeight: Control.minTouch,
+    paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceContainer,
+  },
+  dateButtonOnPage: {
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   dateButtonDisabled: {
     opacity: 0.6,
   },
   dateText: {
+    flexShrink: 1,
     fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
+  },
+  datePlaceholder: {
+    fontSize: FontSize.subheadline,
+    color: Colors.outline,
   },
   dateTextExpanded: {
     color: Colors.primary,

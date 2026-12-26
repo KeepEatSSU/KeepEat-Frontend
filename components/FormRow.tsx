@@ -16,6 +16,43 @@ import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+/** 입력 이름. `note`는 이름 뒤의 옅은 보충 글자("필수" 등). */
+export function FieldLabel({
+  label,
+  note,
+  error = false,
+}: {
+  label: string;
+  note?: string;
+  error?: boolean;
+}) {
+  return (
+    <View style={[styles.labelWrap, note !== undefined && styles.labelShrink]}>
+      <Text style={[styles.label, error && styles.labelError]}>{label}</Text>
+      {note !== undefined && (
+        <Text style={[styles.note, error && styles.labelError]}>{note}</Text>
+      )}
+    </View>
+  );
+}
+
+/** 입력 아래의 오류 한 줄. 비어 있으면 그리지 않는다. */
+export function FieldError({ text }: { text: string }) {
+  if (text === "") return null;
+  return (
+    <View style={styles.error}>
+      <Ionicons
+        name="information-circle"
+        size={Control.inlineIcon}
+        color={Colors.error}
+      />
+      <Text style={styles.errorText} accessibilityLiveRegion="polite">
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 export function FormRow({
   label,
   note,
@@ -36,14 +73,7 @@ export function FormRow({
   const hasError = errorText !== "";
   const content = (
     <>
-      <Text style={[styles.label, hasError && styles.labelError]}>
-        {label}
-        {note !== undefined && (
-          <Text style={[styles.note, hasError && styles.labelError]}>
-            {`  ${note}`}
-          </Text>
-        )}
-      </Text>
+      <FieldLabel label={label} note={note} error={hasError} />
       {children}
     </>
   );
@@ -60,18 +90,7 @@ export function FormRow({
       ) : (
         <View style={styles.row}>{content}</View>
       )}
-      {hasError && (
-        <View style={styles.error}>
-          <Ionicons
-            name="information-circle"
-            size={Control.inlineIcon}
-            color={Colors.error}
-          />
-          <Text style={styles.errorText} accessibilityLiveRegion="polite">
-            {errorText}
-          </Text>
-        </View>
-      )}
+      <FieldError text={errorText} />
       {below}
     </View>
   );
@@ -87,8 +106,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.xs,
   },
-  label: {
+  // 좁으면 보충 글자가 통째로 다음 줄로 내려간다.
+  labelWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: Spacing.sm,
+  },
+  labelShrink: {
     flexShrink: 1,
+  },
+  label: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.regular,
     color: Colors.onSurface,
@@ -127,6 +155,3 @@ export const formRowInput = {
   padding: 0,
   margin: 0,
 } as const;
-
-/** 행 오른쪽의 분할 컨트롤 폭. */
-export const formRowSegmented = { width: 180 } as const;
