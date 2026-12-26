@@ -29,7 +29,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LargeTitleHeader } from "@/components/ScreenHeader";
+import { SearchHeader } from "@/components/ScreenHeader";
 import { FilterButton, SearchField } from "@/components/SearchField";
 import { Text } from "@/components/Text";
 import {
@@ -486,19 +486,22 @@ export default function ExploreScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <LargeTitleHeader title="탐색" right={<AppHeaderRight />} />
-
-      {/* 검색 + 필터. 정렬은 없다 — 서버가 항상 최신순으로 준다. */}
-      <View style={styles.searchRow}>
+      {/* 검색창이 첫 줄을 채우고 알림은 오른쪽에 둔다. */}
+      <SearchHeader>
         <SearchField
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="레시피를 검색해 보세요"
-            />
-            <FilterButton
-              activeCount={hasActiveFilters ? activeFilterCount : 0}
-              onPress={() => setFilterSheetVisible(true)}
-            />
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="레시피를 검색해 보세요"
+        />
+        <AppHeaderRight />
+      </SearchHeader>
+
+      {/* 필터만 둔다. 정렬은 서버가 항상 최신순으로 준다. */}
+      <View style={styles.controlsRow}>
+        <FilterButton
+          activeCount={hasActiveFilters ? activeFilterCount : 0}
+          onPress={() => setFilterSheetVisible(true)}
+        />
       </View>
 
       {loading && !hasLoadedOnce ? (
@@ -510,11 +513,9 @@ export default function ExploreScreen() {
           {...scrollProps}
           data={displayedRecipes}
           keyExtractor={(item) => String(item.recipeId)}
-          renderItem={({ item, index }) => (
+          renderItem={({ item }) => (
             <RecipeListCard
               item={item}
-              first={index === 0}
-              last={index === displayedRecipes.length - 1}
               onReact={handleReact}
               onPress={() => handleCardPress(item.recipeId)}
             />
@@ -690,15 +691,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     paddingBottom: TabBar.occupiedHeight,
   },
-  searchRow: {
+  controlsRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
+    justifyContent: "flex-end",
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xs,
     paddingBottom: Spacing.md,
   },
-
   centered: {
     flex: 1,
     alignItems: "center",
@@ -706,6 +704,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: Spacing.lg,
+    gap: Spacing.base,
   },
   footerLoader: {
     paddingVertical: Spacing.xl,

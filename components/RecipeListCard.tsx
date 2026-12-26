@@ -21,7 +21,6 @@ import {
   FontWeight,
   Press,
   Radius,
-  Separator,
   Spacing,
 } from "@/constants/theme";
 import type { ReactionType } from "@/constants/domain";
@@ -48,9 +47,6 @@ interface Props {
   onLongPress?: () => void;
   /** 선택 모드에서의 선택 여부(스크린 리더 상태용). 선택 모드가 아니면 생략. */
   selected?: boolean;
-  /** 목록의 처음·마지막 행. 여러 행이 흰 카드 하나로 보이게 모서리를 정한다. */
-  first: boolean;
-  last: boolean;
 }
 
 export function RecipeListCard({
@@ -59,8 +55,6 @@ export function RecipeListCard({
   onReact,
   onLongPress,
   selected,
-  first,
-  last,
 }: Props) {
   const liked = item.myReaction === "LIKE";
   const disliked = item.myReaction === "DISLIKE";
@@ -77,13 +71,10 @@ export function RecipeListCard({
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected }}
       style={({ pressed }) => [
-        styles.row,
-        first && styles.first,
-        last && styles.last,
-        pressed && styles.rowPressed,
+        styles.card,
+        pressed && styles.cardPressed,
       ]}
     >
-      {!first && <View style={styles.separator} />}
       <Text
         style={[
           styles.cardTitle,
@@ -94,17 +85,35 @@ export function RecipeListCard({
         {item.recipeName}
       </Text>
 
+      <View style={styles.metaRow}>
+        <View style={styles.metaItem}>
+          <Ionicons
+            name="speedometer-outline"
+            size={14}
+            color={Colors.outline}
+          />
+          <Text style={styles.metaText}>{mapDifficulty(item.difficulty)}</Text>
+        </View>
+        <View style={styles.metaDot} />
+        <View style={styles.metaItem}>
+          <Ionicons name="time-outline" size={14} color={Colors.outline} />
+          <Text style={styles.metaText}>{item.cookingTime}</Text>
+        </View>
+        <View style={styles.metaDot} />
+        <View style={styles.metaItem}>
+          <Ionicons name="flame-outline" size={14} color={Colors.outline} />
+          <Text style={styles.metaText}>{item.calories}kcal</Text>
+        </View>
+      </View>
+
       <View style={styles.bottomRow}>
-        <Text style={styles.metaText}>
-          {[
-            mapDifficulty(item.difficulty),
-            item.cookingTime,
-            `${item.calories}kcal`,
-            item.cookingMethod,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
+        {item.cookingMethod ? (
+          <View style={styles.methodPill}>
+            <Text style={styles.methodPillText}>{item.cookingMethod}</Text>
+          </View>
+        ) : (
+          <View />
+        )}
 
         <View style={styles.reactionRow}>
           <Pressable
@@ -209,31 +218,16 @@ export function applyReaction<
 }
 
 const styles = StyleSheet.create({
-  row: {
+  card: {
     backgroundColor: Colors.surfaceContainerLowest,
+    borderRadius: Radius.xl,
     borderCurve: "continuous",
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xs,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
-  first: {
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-  },
-  last: {
-    borderBottomLeftRadius: Radius.xl,
-    borderBottomRightRadius: Radius.xl,
-  },
-  // 행 배경이 화면 배경 위에 바로 놓이므로 반투명 대신 불투명한 회색을 쓴다.
-  rowPressed: {
-    backgroundColor: Colors.buttonDisabled,
-  },
-  separator: {
-    ...Separator,
-    position: "absolute",
-    top: 0,
-    left: Spacing.lg,
-    right: Spacing.lg,
+  cardPressed: {
+    ...Press.filled,
+    transform: [{ scale: 0.985 }],
   },
   // 선택 모드의 체크 원과 겹치지 않게 비운다.
   titleSelecting: {
@@ -241,8 +235,30 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
+  },
+  metaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  metaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  metaText: {
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+  },
+  metaDot: {
+    width: 3,
+    height: 3,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.outlineVariant,
   },
   bottomRow: {
     flexDirection: "row",
@@ -250,11 +266,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.md,
   },
-  metaText: {
-    flex: 1,
-    fontSize: FontSize.footnote,
+  methodPill: {
+    flexShrink: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceContainer,
+  },
+  methodPillText: {
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
-    color: Colors.outline,
+    color: Colors.onSurfaceVariant,
   },
   reactionRow: {
     flexDirection: "row",
@@ -265,7 +287,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    minHeight: Control.iconCircle,
+    paddingVertical: Spacing.xs,
   },
   reactionCount: {
     fontSize: FontSize.footnote,
