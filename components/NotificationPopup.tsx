@@ -21,7 +21,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   HeaderButton,
-  HeaderSpacer,
+  HeaderSide,
+  HeaderTextButton,
   HeaderTitle,
   NavigationHeader,
 } from "@/components/ScreenHeader";
@@ -43,6 +44,7 @@ import {
   FontWeight,
   Press,
   Radius,
+  Separator,
   Spacing,
   Control,
 } from "@/constants/theme";
@@ -222,10 +224,7 @@ export function NotificationPopup({
             onPress={onLoadMore}
             hitSlop={8}
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.retryBtn,
-              pressed && Press.plain,
-            ]}
+            style={({ pressed }) => [styles.retryBtn, pressed && Press.plain]}
           >
             <Text style={styles.retryText}>다시 시도하기</Text>
           </Pressable>
@@ -262,105 +261,74 @@ export function NotificationPopup({
             visual balance). Mirrors the [close][title][44 spacer] pattern
             used by detail/cooking-* screens so all left-X headers line up. */}
         <NavigationHeader>
-          <HeaderButton
-            icon="close"
-            onPress={onClose}
-            testID="notification-popup.close-button"
-            accessibilityLabel="알림 닫기"
-          />
+          <HeaderSide align="left">
+            <HeaderButton
+              icon="close"
+              onPress={onClose}
+              testID="notification-popup.close-button"
+              accessibilityLabel="알림 닫기"
+            />
+          </HeaderSide>
           <HeaderTitle>알림</HeaderTitle>
-          <HeaderSpacer />
+          <HeaderSide align="right">
+            {notifications.length === 0 ? null : selectMode ? (
+              <HeaderTextButton label="취소" onPress={handleCancelSelectMode} />
+            ) : (
+              // 누르면 바로 지우지 않고 선택 모드로 들어간다.
+              <HeaderButton
+                icon="trash-outline"
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+                    () => {},
+                  );
+                  setSelectMode(true);
+                }}
+                accessibilityLabel="삭제할 알림 선택"
+              />
+            )}
+          </HeaderSide>
         </NavigationHeader>
 
-        {/* Header row 2: 모드별 액션. 일반 모드는 [모두 읽음] [삭제],
-            선택 모드는 [취소][전체 선택] [선택 N개 삭제]. */}
-        {notifications.length > 0 && !selectMode && (
+        {/* 목록 위 한 줄: 평소에는 모두 읽음, 선택 모드에서는 전체 선택과 삭제. */}
+        {!selectMode && unreadCount > 0 && notifications.length > 0 && (
           <View style={styles.actionsRow}>
-            {unreadCount > 0 ? (
-              <Pressable
-                onPress={onMarkAllRead}
-                accessibilityRole="button"
-                accessibilityLabel="모두 읽음으로 표시"
-                hitSlop={6}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  pressed && Press.plain,
-                ]}
-              >
-                <Ionicons
-                  name="checkmark-done-outline"
-                  size={16}
-                  color={Colors.primary}
-                />
-                <Text style={styles.actionBtnText}>모두 읽음으로 표시</Text>
-              </Pressable>
-            ) : (
-              <View />
-            )}
             <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
-                  () => {},
-                );
-                setSelectMode(true);
-              }}
+              onPress={onMarkAllRead}
               accessibilityRole="button"
-              accessibilityLabel="삭제할 알림 선택"
-              hitSlop={6}
+              accessibilityLabel="모두 읽음으로 표시"
               style={({ pressed }) => [
                 styles.actionBtn,
                 pressed && Press.plain,
               ]}
             >
-              <Ionicons
-                name="trash-outline"
-                size={16}
-                color={Colors.onSurfaceVariant}
-              />
-              {/* 누르면 지워지는 게 아니라 선택 모드로 들어간다 — "삭제"만으로는
-                  아무것도 안 지워져 당황하게 했다. */}
-              <Text style={styles.actionBtnTextNeutral}>선택 삭제</Text>
+              <Text style={styles.actionBtnText}>모두 읽음으로 표시</Text>
             </Pressable>
           </View>
         )}
 
         {selectMode && (
           <View style={styles.actionsRow}>
-            <View style={styles.actionsLeftCluster}>
-              <Pressable
-                onPress={handleCancelSelectMode}
-                accessibilityRole="button"
-                hitSlop={6}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  pressed && Press.plain,
-                ]}
-              >
-                <Text style={styles.actionBtnTextNeutral}>취소</Text>
-              </Pressable>
-              <Pressable
-                onPress={handleToggleSelectAll}
-                accessibilityRole="button"
-                hitSlop={6}
-                disabled={notifications.length === 0}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  pressed && Press.plain,
-                ]}
-              >
-                <Ionicons
-                  name={
-                    selectedIds.size === notifications.length &&
-                    notifications.length > 0
-                      ? "checkbox-outline"
-                      : "square-outline"
-                  }
-                  size={16}
-                  color={Colors.onSurfaceVariant}
-                />
-                <Text style={styles.actionBtnTextNeutral}>전체 선택</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={handleToggleSelectAll}
+              accessibilityRole="button"
+              disabled={notifications.length === 0}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                pressed && Press.plain,
+              ]}
+            >
+              <Ionicons
+                name={
+                  selectedIds.size === notifications.length &&
+                  notifications.length > 0
+                    ? "checkbox-outline"
+                    : "square-outline"
+                }
+                size={16}
+                color={Colors.onSurfaceVariant}
+              />
+              <Text style={styles.actionBtnTextNeutral}>전체 선택</Text>
+            </Pressable>
             <Pressable
               onPress={() => {
                 if (selectedIds.size === 0) return;
@@ -369,7 +337,6 @@ export function NotificationPopup({
               accessibilityRole="button"
               accessibilityLabel={`선택한 ${selectedIds.size}개 삭제`}
               disabled={selectedIds.size === 0}
-              hitSlop={6}
               style={({ pressed }) => [
                 styles.actionBtn,
                 selectedIds.size === 0 && { opacity: 0.4 },
@@ -398,8 +365,10 @@ export function NotificationPopup({
         <FlatList
           data={notifications}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <NotificationCard
+              first={index === 0}
+              last={index === notifications.length - 1}
               item={item}
               expanded={expandedIds.has(item.id)}
               onPress={() => handleCardPress(item)}
@@ -483,12 +452,17 @@ export function NotificationPopup({
 
 function NotificationCard({
   item,
+  first,
+  last,
   expanded,
   onPress,
   selectMode,
   isSelected,
   onRemove,
 }: {
+  /** 처음·마지막 행. 여러 행이 흰 카드 하나로 보이게 모서리를 정한다. */
+  first: boolean;
+  last: boolean;
   item: AppNotification;
   /**
    * 본문을 다 보여줄지 여부. 목적지 없는 타입(NOTICE)이 카드 탭으로 토글한다.
@@ -514,11 +488,13 @@ function NotificationCard({
       accessibilityState={{ selected: selectMode && isSelected }}
       style={({ pressed }) => [
         styles.card,
-        !item.isRead && styles.cardUnread,
+        first && styles.cardFirst,
+        last && styles.cardLast,
         selectMode && isSelected && styles.cardSelected,
-        pressed && Press.filled,
+        pressed && styles.cardPressed,
       ]}
     >
+      {!first && <View style={styles.separator} />}
       <View style={[styles.iconBubble, { backgroundColor: visual.bg }]}>
         <Ionicons name={visual.icon} size={18} color={visual.color} />
       </View>
@@ -563,16 +539,9 @@ function NotificationCard({
           accessibilityRole="button"
           accessibilityLabel="이 알림 삭제"
           hitSlop={8}
-          style={({ pressed }) => [
-            styles.removeBtn,
-            pressed && Press.plain,
-          ]}
+          style={({ pressed }) => [styles.removeBtn, pressed && Press.plain]}
         >
-          <Ionicons
-            name="close"
-            size={16}
-            color={Colors.onSurfaceVariant}
-          />
+          <Ionicons name="close" size={16} color={Colors.onSurfaceVariant} />
         </Pressable>
       )}
     </Pressable>
@@ -592,12 +561,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-  },
-  actionsLeftCluster: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
   },
   // 액션 버튼 공통 — primary 톤(모두 읽음), neutral(취소/전체선택/삭제 진입),
   // destructive(선택 N개 삭제)는 텍스트 스타일로 분기.
@@ -605,8 +568,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
+    minHeight: Control.minTouch,
   },
   actionBtnText: {
     fontSize: FontSize.subheadline,
@@ -627,7 +589,7 @@ const styles = StyleSheet.create({
   // List
   listContent: {
     paddingHorizontal: Spacing.lg,
-    gap: Spacing.sm,
+    paddingTop: Spacing.sm,
     flexGrow: 1,
   },
 
@@ -638,12 +600,28 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.base,
-    borderRadius: Radius.xl,
+    borderCurve: "continuous",
     backgroundColor: Colors.surfaceContainerLowest,
   },
-  cardUnread: {
-    // 읽은 카드(흰색)와 구분되는 옅은 녹색. outline 보조 텍스트 대비 4.5:1 이상.
-    backgroundColor: "#E3F5E9",
+  cardFirst: {
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+  },
+  cardLast: {
+    borderBottomLeftRadius: Radius.xl,
+    borderBottomRightRadius: Radius.xl,
+  },
+  // 화면 배경 위에 바로 놓이는 행이라 반투명 대신 불투명한 회색을 쓴다.
+  cardPressed: {
+    backgroundColor: Colors.buttonDisabled,
+  },
+  // 아이콘 폭만큼 들여 제목 시작 위치에 맞춘다.
+  separator: {
+    ...Separator,
+    position: "absolute",
+    top: 0,
+    left: Spacing.base + Control.iconCircle + Spacing.md,
+    right: Spacing.base,
   },
   // 다중선택 모드 — 선택된 카드 강조.
   cardSelected: {

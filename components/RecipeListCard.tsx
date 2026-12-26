@@ -85,7 +85,10 @@ export function RecipeListCard({
     >
       {!first && <View style={styles.separator} />}
       <Text
-        style={[styles.cardTitle, selected !== undefined && styles.titleSelecting]}
+        style={[
+          styles.cardTitle,
+          selected !== undefined && styles.titleSelecting,
+        ]}
         numberOfLines={2}
       >
         {item.recipeName}
