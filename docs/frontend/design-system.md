@@ -93,7 +93,9 @@ Android 에뮬레이터(411dp) 화면을 재서 정했다.
 - 묶음 목록 위 라벨은 목록에서 8 띄우고, 라벨이 있는 묶음끼리는 24 띄운다. 라벨 없는 묶음 목록끼리는 `Spacing.section`
 - 화면 배경 위 카드의 안쪽 좌우 여백은 20. 바깥 라벨의 들임과 같아 글자가 한 줄로 선다. 두 칸 격자 카드는 16
 - 글자 버튼이 있는 헤더는 양쪽을 `HeaderSide`로 감싸 제목을 가운데에 둔다
-- 이름과 값이 있는 항목은 `FormRow`로 쓴다. 이름은 왼쪽, 값과 조작은 오른쪽, 오류는 같은 행 아래
+- 짧은 값 하나를 쓰거나 고르는 항목만 `FormRow`로 쓴다(별명, 날짜). 이름은 왼쪽, 값은 오른쪽, 오류는 같은 행 아래. 조작이 여러 개인 항목은 행에 넣지 않고 카드 폭을 쓴다(수량, 보관 방법)
+- 원인과 결과인 항목은 한 카드에 구분선 없이 위에서 아래로 잇는다(`StorageExpirySection`: 보관 방법 → 기준 → 소비기한)
+- 식재료 등록은 재료마다 카드 두 장이다. 두 장 사이는 8, 재료 사이는 24. 모든 재료에 적용되는 구매일자는 카드 없이 배경 위에 둔다
 - 목록이 길어 `FlatList`를 쓰는 묶음 목록은 행마다 처음·마지막 여부를 받아 모서리와 구분선을 그린다(`RecipeListCard`, `NotificationPopup`)
 - 냉장고 카드의 식재료 그림은 112
 - 나란한 버튼의 글자 크기는 같게 둔다(필터·정렬·추천은 15)
@@ -161,12 +163,14 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 - 알림: `NotificationBell`, `NotificationPopup`, `PushPermissionPrompt`
 - 모달: `ConfirmModal`, `InfoModal`, `DeletePasswordModal` (비밀번호 찾기는 모달이 아니라 `app/find-password.tsx` 화면이다)
 - 시트: `SheetHeader`(모든 시트의 머리), `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `RecipeReportSheet`, `IngredientPickerSheet`
-- 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`, `DDayBadge`
+- 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`, `StorageExpirySection`, `DDayBadge`
 - 목록: `GroupedList`, `GroupedRow`(흰 카드 하나로 묶은 행과 구분선), `FormRow`(이름과 값·조작이 있는 행)
 - 하단: `FloatingTabBar`, `GlassMaterial`, `BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`
 - 피드백: `Toast`, `ErrorScreen`
 
-`CapacityInput`, `ExpandableDatePicker`는 `FormRow`로 그려진다. `GroupedList` 안에만 둔다.
+`ExpandableDatePicker`는 `FormRow`로 그려진다. 흰 카드가 아니라 화면 배경 위에 바로 둘 때는 `onPage`를 준다(버튼이 흰색이 된다). 날짜 버튼에는 달력 아이콘을 둔다.
+
+`CapacityInput`은 카드 폭을 쓴다. 위 줄은 이름과 단위 버튼, 아래 줄은 증감 버튼과 숫자 칸이다. 한 번에 바뀌는 양(`CAPACITY_STEP`)이 1이 아니면 버튼에 적는다.
 
 ## 피드백 역할
 
