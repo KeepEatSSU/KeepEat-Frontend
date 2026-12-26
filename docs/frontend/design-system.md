@@ -52,7 +52,9 @@ iOS와 Android는 토큰과 컴포넌트를 같이 쓴다. 플랫폼별 화면�
 | `caption1` | 12 | 16 | 17 | -0.1 |
 | `caption2` | 11 | 13 | 15 | 0 |
 | `tabLabel` | 10(UIKit) | 13(앱) | 14 | 0 |
+| `stepNumber` | 48(앱) | 56(앱) | 58 | -1 |
 | `display` | 56(앱) | 64(앱) | 66 | -1 |
+| `errorCode` | 96(앱) | 106(앱) | 110 | -2 |
 
 - 글꼴: 두 플랫폼 모두 시스템 글꼴. 글꼴 파일을 넣지 않고 `fontFamily`도 정하지 않는다. Android의 글꼴은 기기마다 다를 수 있다(에뮬레이터는 Roboto와 Noto Sans CJK)
 - iOS 자간은 시스템 글꼴이 크기에 맞춰 스스로 적용하므로 정하지 않는다
@@ -75,14 +77,14 @@ iOS와 Android는 토큰과 컴포넌트를 같이 쓴다. 플랫폼별 화면�
 | `Control.chipHeight` | 34 | UIKit medium 버튼 34.5 |
 | `Control.navBarHeight` | 54 | UIKit |
 | `Control.searchHeight` | 44 | UIKit 검색 필드의 터치 영역. 필드만은 36 |
-| `Control.segmentedHeight`, `segmentedInset` | 32, 2 | UIKit |
+| `Control.fittedChipHeight` | 36 | 앱. 냉장고 칩 한 줄 |
 | 스위치(`Toggle`) | 63x28, 손잡이 37x24 | UIKit |
-| 알림 배지(`NotificationBell`) | 높이 19, 글자 12 | UIKit |
+| 알림 배지(`NotificationBell`) | 높이 16, 글자 10 | 앱. 배경 없는 종 아이콘에 맞춘 크기 |
 | `Radius.xxl`, `SheetStyle.handle` | 38, 36x5 | UIKit 시트 |
 | `AlertStyle` 폭 | 320 | UIKit |
-| `AlertStyle` 버튼 높이·간격 | 48, 8 | 외부([PlatformMetricsIOS](https://github.com/iamcgn/swiftui-web/blob/main/Sources/SwiftUIWebCore/Platform/PlatformMetricsIOS.swift), iOS 27 기준) |
-| `Radius.alert`, `AlertStyle` 안쪽 여백 | 38, 14 | 앱. 반경은 시트(38)와 같고, 버튼 반경 24 + 여백 14 = 38이라 버튼과 창의 모서리가 같은 중심으로 휜다 |
-| `AlertStyle` 글자 시작, 위 여백 | 24, 24 | 앱. 왼쪽과 위 여백을 같게 둔다. 제목과 본문 사이는 4 |
+| `AlertStyle` 버튼 높이 | 48 | 외부([PlatformMetricsIOS](https://github.com/iamcgn/swiftui-web/blob/main/Sources/SwiftUIWebCore/Platform/PlatformMetricsIOS.swift), iOS 27 기준) |
+| `Radius.alert` | 38 | 앱. 시트와 같다 |
+| `AlertStyle` 위 여백, 옆·아래 여백, 버튼 간격 | 40, 24, 12 | 앱 |
 | `Control.checkbox`, `iconCircle*`, `largeCircle` | 24, 28·36, 64 | 앱 |
 
 ### 정렬 규칙
@@ -96,9 +98,10 @@ Android 에뮬레이터(411dp) 화면을 재서 정했다.
 - 식재료 입력 항목은 초록 라벨(`FieldLabel`, footnote semiBold)을 위에, 칸을 아래에 둔다. 오류(`FieldError`)는 칸 바로 아래 가운데 한 줄이고 칸은 옅은 붉은색으로 바꾼다. 글자·수량·날짜 칸은 `fieldBox`(높이 44, 회색 채움, 테두리 없음)로 모양이 같다
 - 원인과 결과인 항목은 위아래로 붙여 둔다(`StorageExpirySection`). 보관 방법을 고르면 바로 아래에 회색 묶음이 나타나 최소·평균·최대(흰 칩)와 소비기한을 함께 담는다. 기준 정보가 없으면 묶음 없이 날짜 칸만 둔다
 - 식재료 등록은 재료마다 카드 하나다. 카드 안쪽 여백 20, 항목 간격 16, 카드 사이 24. 그림(56)과 이름(22)은 가운데 정렬하고, 카드에서 가장 큰 글자는 이름이다(수량 20). 모든 재료에 적용되는 구매일자는 상자 없이 맨 위에 크게 둔다. 고칠 항목이 있는 카드는 전체가 `errorSurface`다
-- 목록이 길어 `FlatList`를 쓰는 묶음 목록은 행마다 처음·마지막 여부를 받아 모서리와 구분선을 그린다(`RecipeListCard`, `NotificationPopup`)
-- 냉장고 카드의 식재료 그림은 112
-- 나란한 버튼의 글자 크기는 같게 둔다(필터·정렬·추천은 15)
+- 레시피 카드 사이는 16, 알림 카드 사이는 8
+- 로그인·가입·비밀번호 화면은 라벨, 회색 입력칸, 버튼을 흰 카드 하나에 담는다(`formStyles`)
+- 냉장고 카드의 식재료 그림은 80
+- 나란한 버튼의 글자 크기는 같게 둔다(필터·정렬은 13)
 - 행 끝의 화살표는 아이콘의 빈 폭만큼 당겨 글자·스위치 끝과 맞춘다
 - 행 안의 원형 버튼은 36으로 그리고 `hitSlop`으로 터치 영역 44를 채운다
 
@@ -125,6 +128,9 @@ Android 에뮬레이터(411dp) 화면을 재서 정했다.
 | `outline` | `#636366` | 앱. iOS secondaryLabel은 흰색 위 대비가 3.6:1이라 HIG 권장 4.5:1에 못 미친다 |
 | `primary` | `#006D37` | 앱 브랜드 색 |
 | `error` | `#C9000F` | 앱. HIG Red는 글자색으로 대비가 부족하다 |
+| `StorageColors` | 냉장 초록, 냉동 파랑, 실온 회색 | 앱. 보관 장소 칩의 배경과 글자 |
+| `DDayColors` | 빨강, `#F9A825`, `primary` | 앱. 노랑 위의 흰 글자는 대비가 1.9:1이라 검은 글자를 쓴다 |
+| `CookingColors` | `#F0FDF4` 등 | 앱. 조리 화면 배경과 장식 |
 | `buttonGray`, `buttonDisabled` | `#E3E3E8`, `#E9E9ED` | 앱. 시스템 fill을 화면 배경에 얹은 색에 가깝게 맞춘 불투명 값. 하단 바에서 뒤 글자가 비치지 않는다 |
 
 ## 플로팅 탭 바
@@ -147,7 +153,7 @@ Android 에뮬레이터(411dp) 화면을 재서 정했다.
   - 스크린 리더 사용 중에는 숨기지 않는다
 - 새 탭 화면은 목록에 `useTabBarScroll()`의 `scrollProps`를 붙이고, 하단 여백에 `useTabBarClearance()`를 쓴다. 숫자를 직접 적지 않는다
 
-하단 액션 바(`BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`)는 배경 판 없이 그라데이션(`Glass.bottomBarFade`) 위에 캡슐 버튼을 둔다.
+하단 액션 바(`BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`)는 배경 판 없이 그라데이션(`Glass.bottomBarFade`) 위에 캡슐 버튼을 둔다. 배경색이 다른 조리 화면은 `fadeColors`로 같은 단계의 초록을 넘긴다.
 
 Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigation-bar`로 배경색을 설정하지 않는다(`setBackgroundColorAsync`는 no-op + 부팅마다 경고). `app/_layout.tsx`는 버튼 스타일 `dark`만 설정한다.
 
@@ -157,14 +163,13 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 
 확인된 주요 컴포넌트:
 
-- 기본: `Text`(글자), `Button`(화면·시트·알림창 버튼), `Chip`, `SegmentedControl`, `Toggle`, `SearchField`·`FilterButton`
-- 헤더: `ScreenHeader`(`LargeTitleHeader`, `NavigationHeader`, `HeaderButton`, `HeaderTextButton`), `AppHeaderLogo`, `AppHeaderRight`
+- 기본: `Text`(글자), `Button`(화면·시트·알림창 버튼), `Chip`, `FilterChipRow`, `StorageChip`, `Toggle`, `SearchField`·`FilterButton`
+- 헤더: `ScreenHeader`(`SearchHeader`, `PlainHeader`, `HeaderIcon`, `HeaderLogo`, `NavigationHeader`, `HeaderButton`, `HeaderTextButton`), `AppHeaderLogo`, `AppHeaderRight`
 - 인증·계정 화면 폼 스타일: `formStyles`
 - 알림: `NotificationBell`, `NotificationPopup`, `PushPermissionPrompt`
 - 모달: `ConfirmModal`, `InfoModal`, `DeletePasswordModal` (비밀번호 찾기는 모달이 아니라 `app/find-password.tsx` 화면이다)
-- 시트: `SheetHeader`(모든 시트의 머리), `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `RecipeReportSheet`, `IngredientPickerSheet`
+- 시트: `SheetTop`(제목 줄), `SheetActions`(취소와 주 동작), `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `RecipeReportSheet`, `IngredientPickerSheet`
 - 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`, `StorageExpirySection`, `FieldLabel`·`FieldError`, `DDayBadge`
-- 목록: `GroupedList`, `GroupedRow`(흰 카드 하나로 묶은 행과 구분선)
 - 하단: `FloatingTabBar`, `GlassMaterial`, `BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`
 - 피드백: `Toast`, `ErrorScreen`
 
@@ -217,7 +222,7 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 
 ## 아이콘
 
-현재 앱은 `@expo/vector-icons`의 `Ionicons` 사용이 많이 확인된다. 새 아이콘도 기존 화면 패턴과 맞춰 우선 `Ionicons`를 쓴다. SF Symbols와 선 굵기가 비슷하다. 탭 바만 `MaterialCommunityIcons`다. 크기는 `Control.navIcon`(22), `rowIcon`(22), `inlineIcon`(14)을 쓴다.
+현재 앱은 `@expo/vector-icons`의 `Ionicons` 사용이 많이 확인된다. 새 아이콘도 기존 화면 패턴과 맞춰 우선 `Ionicons`를 쓴다. SF Symbols와 선 굵기가 비슷하다. 탭 바는 `MaterialCommunityIcons`, 추가 시트는 `MaterialIcons`다. 크기는 `Control.navIcon`(22), `rowIcon`(22), `inlineIcon`(14)을 쓴다.
 
 ## TODO / 확인 필요
 
