@@ -16,10 +16,12 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   Press,
   Radius,
+  Separator,
   Spacing,
 } from "@/constants/theme";
 import type { ReactionType } from "@/constants/domain";
@@ -46,6 +48,9 @@ interface Props {
   onLongPress?: () => void;
   /** 선택 모드에서의 선택 여부(스크린 리더 상태용). 선택 모드가 아니면 생략. */
   selected?: boolean;
+  /** 목록의 처음·마지막 행. 여러 행이 흰 카드 하나로 보이게 모서리를 정한다. */
+  first: boolean;
+  last: boolean;
 }
 
 export function RecipeListCard({
@@ -54,6 +59,8 @@ export function RecipeListCard({
   onReact,
   onLongPress,
   selected,
+  first,
+  last,
 }: Props) {
   const liked = item.myReaction === "LIKE";
   const disliked = item.myReaction === "DISLIKE";
@@ -69,41 +76,32 @@ export function RecipeListCard({
       testID="recipe-list.card"
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected }}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.row,
+        first && styles.first,
+        last && styles.last,
+        pressed && styles.rowPressed,
+      ]}
     >
-      <Text style={styles.cardTitle} numberOfLines={2}>
+      {!first && <View style={styles.separator} />}
+      <Text
+        style={[styles.cardTitle, selected !== undefined && styles.titleSelecting]}
+        numberOfLines={2}
+      >
         {item.recipeName}
       </Text>
 
-      <View style={styles.metaRow}>
-        <View style={styles.metaItem}>
-          <Ionicons
-            name="speedometer-outline"
-            size={14}
-            color={Colors.outline}
-          />
-          <Text style={styles.metaText}>{mapDifficulty(item.difficulty)}</Text>
-        </View>
-        <View style={styles.metaDot} />
-        <View style={styles.metaItem}>
-          <Ionicons name="time-outline" size={14} color={Colors.outline} />
-          <Text style={styles.metaText}>{item.cookingTime}</Text>
-        </View>
-        <View style={styles.metaDot} />
-        <View style={styles.metaItem}>
-          <Ionicons name="flame-outline" size={14} color={Colors.outline} />
-          <Text style={styles.metaText}>{item.calories}kcal</Text>
-        </View>
-      </View>
-
       <View style={styles.bottomRow}>
-        {item.cookingMethod ? (
-          <View style={styles.methodPill}>
-            <Text style={styles.methodPillText}>{item.cookingMethod}</Text>
-          </View>
-        ) : (
-          <View />
-        )}
+        <Text style={styles.metaText}>
+          {[
+            mapDifficulty(item.difficulty),
+            item.cookingTime,
+            `${item.calories}kcal`,
+            item.cookingMethod,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
 
         <View style={styles.reactionRow}>
           <Pressable
@@ -208,60 +206,52 @@ export function applyReaction<
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
     borderCurve: "continuous",
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.base,
-    gap: Spacing.sm,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xs,
   },
-  cardPressed: {
-    ...Press.filled,
+  first: {
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+  },
+  last: {
+    borderBottomLeftRadius: Radius.xl,
+    borderBottomRightRadius: Radius.xl,
+  },
+  // 행 배경이 화면 배경 위에 바로 놓이므로 반투명 대신 불투명한 회색을 쓴다.
+  rowPressed: {
+    backgroundColor: Colors.buttonDisabled,
+  },
+  separator: {
+    ...Separator,
+    position: "absolute",
+    top: 0,
+    left: Spacing.lg,
+    right: Spacing.lg,
+  },
+  // 선택 모드의 체크 원과 겹치지 않게 비운다.
+  titleSelecting: {
+    marginRight: Control.checkbox + Spacing.sm,
   },
   cardTitle: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  // 묶음을 풀어 아이콘·글자를 metaRow 에 바로 놓는다. 한글과 숫자는 글꼴이 달라
-  // 가운데 정렬로는 높이가 어긋나므로 글자끼리 기준선을 맞춘다.
-  metaItem: {
-    display: "contents",
-  },
-  metaText: {
-    alignSelf: "baseline",
-    marginLeft: Spacing.xs - Spacing.sm,
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  metaDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: Colors.outlineVariant,
-  },
   bottomRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: Spacing.md,
   },
-  methodPill: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  methodPillText: {
-    fontSize: FontSize.caption1,
+  metaText: {
+    flex: 1,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
-    color: Colors.onSurfaceVariant,
+    color: Colors.outline,
   },
   reactionRow: {
     flexDirection: "row",
@@ -272,7 +262,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
+    minHeight: Control.iconCircle,
   },
   reactionCount: {
     fontSize: FontSize.footnote,

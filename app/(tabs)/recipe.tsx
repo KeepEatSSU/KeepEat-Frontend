@@ -467,7 +467,7 @@ export default function RecipeScreen() {
               accessibilityLabel={`정렬, ${SORT_LABELS[sortBy]}`}
               style={({ pressed }) => [
                 styles.sortBtn,
-                pressed && Press.filled,
+                pressed && Press.plain,
               ]}
             >
               <Text style={styles.sortBtnText}>{SORT_LABELS[sortBy]}</Text>
@@ -539,7 +539,7 @@ export default function RecipeScreen() {
           {...scrollProps}
           data={displayedRecipes}
           keyExtractor={(item) => String(item.recipeId)}
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const isSelected =
               selectionMode && selectedIds.has(item.recipeId);
             return (
@@ -550,6 +550,8 @@ export default function RecipeScreen() {
                   onPress={() => handleCardPress(item.recipeId)}
                   onLongPress={() => handleCardLongPress(item.recipeId)}
                   selected={selectionMode ? isSelected : undefined}
+                  first={index === 0}
+                  last={index === displayedRecipes.length - 1}
                 />
                 {selectionMode && (
                   <View
@@ -764,14 +766,11 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.lg - (Control.minTouch - Control.rowIcon) / 2,
     paddingBottom: Spacing.md,
   },
+  // 배경 없는 글자 버튼. 채운 버튼은 추천 하나만 둔다.
   sortBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
     minHeight: Control.searchHeight,
   },
   sortBtnText: {
@@ -825,7 +824,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: Spacing.lg,
-    gap: Spacing.md,
   },
 
   // Empty

@@ -510,9 +510,11 @@ export default function ExploreScreen() {
           {...scrollProps}
           data={displayedRecipes}
           keyExtractor={(item) => String(item.recipeId)}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <RecipeListCard
               item={item}
+              first={index === 0}
+              last={index === displayedRecipes.length - 1}
               onReact={handleReact}
               onPress={() => handleCardPress(item.recipeId)}
             />
@@ -704,7 +706,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: Spacing.lg,
-    gap: Spacing.md,
   },
   footerLoader: {
     paddingVertical: Spacing.xl,
