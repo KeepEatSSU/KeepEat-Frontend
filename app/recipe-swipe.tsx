@@ -29,10 +29,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
+  HeaderLogo,
   HeaderSpacer,
-  HeaderTitle,
-  NavigationHeader,
+  PlainHeader,
 } from "@/components/ScreenHeader";
 import { Text } from "@/components/Text";
 import {
@@ -985,18 +985,18 @@ export default function RecipeSwipeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* Header */}
-      <NavigationHeader>
-        <HeaderButton
+      <PlainHeader>
+        <HeaderIcon
           icon="close"
           onPress={handleCloseRequest}
           accessibilityLabel="닫기"
         />
-        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderLogo />
         {/* AI 생성 콘텐츠 신고(Play 정책). 카드 안에 두면 탭·팬 제스처와 겹쳐
             헤더 오른쪽 자리(닫기 버튼과 대칭)에 둔다. 신고는 카드를 넘기거나
             저장하지 않는다 — 다음 동작은 사용자가 고른다. */}
         {currentReportable ? (
-          <HeaderButton
+          <HeaderIcon
             icon="flag-outline"
             testID="recipe-swipe.report-button"
             onPress={() => setReportTarget(currentReportable)}
@@ -1005,7 +1005,7 @@ export default function RecipeSwipeScreen() {
         ) : (
           <HeaderSpacer />
         )}
-      </NavigationHeader>
+      </PlainHeader>
 
       {viewState === "loading" ? (
         <View style={styles.completionArea}>
@@ -1146,11 +1146,14 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   screenTitle: {
+    // 큰 글꼴에서 제목이 두 줄이 되어도 순번이 화면 밖으로 밀리지 않게 한다.
+    flexShrink: 1,
     fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
   },
   counter: {
+    marginLeft: Spacing.sm,
     fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
@@ -1180,9 +1183,9 @@ const styles = StyleSheet.create({
     width: "100%",
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xxl,
-    paddingBottom: Spacing.xxl,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.section,
+    paddingBottom: Spacing.section,
     justifyContent: "flex-start",
     ...Shadows.floating,
   },
@@ -1247,7 +1250,7 @@ const styles = StyleSheet.create({
     alignSelf: "baseline",
     marginLeft: Spacing.xs,
     fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
   },
 
@@ -1258,9 +1261,9 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.base,
   },
   ingredientLabel: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurfaceVariant,
     marginBottom: Spacing.sm,
   },
   ingredientWrap: {
@@ -1293,15 +1296,15 @@ const styles = StyleSheet.create({
 
   // ── Flip back face — cooking steps ──
   backTitle: {
-    fontSize: FontSize.headline,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
     marginBottom: Spacing.xs,
   },
   backSubtitle: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
     textAlign: "center",
     marginBottom: Spacing.lg,
@@ -1333,7 +1336,7 @@ const styles = StyleSheet.create({
   },
   stepNumberText: {
     fontSize: FontSize.caption1,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
   },
   stepText: {
@@ -1357,7 +1360,7 @@ const styles = StyleSheet.create({
   bottomBtns: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: Spacing.xxl,
+    gap: Spacing.xxl + Spacing.sm,
     paddingTop: Spacing.md,
   },
   roundBtn: {
@@ -1384,8 +1387,8 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   completionTitle: {
-    fontSize: FontSize.title3,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.title2,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
   },
@@ -1404,7 +1407,7 @@ const styles = StyleSheet.create({
   },
   completionBtnText: {
     fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onPrimary,
   },
   completionTextBtn: {
