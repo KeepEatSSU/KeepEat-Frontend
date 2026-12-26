@@ -42,20 +42,11 @@ import {
 import {
   formatDDay,
   formatKoreanShortDate,
-  getDDayBadgeColor,
+  getDDayColor,
 } from "@/utils/dateUtils";
 import { createSubmitGuard } from "@/utils/submitGuard";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const STORAGE_CHIP: Record<
-  NonNullable<OwnedRecipeIngredientDto["storageType"]>,
-  { bg: string; text: string; label: string }
-> = {
-  냉장: { bg: "#E8F5E9", text: "#166534", label: "냉장" },
-  냉동: { bg: "#E0F2FE", text: "#0369A1", label: "냉동" },
-  실온: { bg: "#F5F5F4", text: "#44403C", label: "실온" },
-};
 
 // 실측(BE-RCP-5): 일괄 삭제는 all-or-nothing. 이미 지워진 id 가 하나라도 섞이면
 // 404 + code USER_INGREDIENT_NOT_FOUND 로 전체가 실패하고 나머지도 지워지지
@@ -376,18 +367,16 @@ export default function CookingCompleteScreen() {
         <View style={styles.cardList}>
           {ingredients.map((item) => {
             const isSelected = selectedIds.has(item.id);
-            const storageStyle = item.storageType
-              ? STORAGE_CHIP[item.storageType]
-              : null;
+            const storageText = item.storageType ?? "";
             const hasNickname =
               !!item.customName && item.customName !== item.name;
             const showDaysLeft = typeof item.daysLeft === "number";
             // 냉장고 탭과 동일한 D-N/D-Day/D+N 텍스트 + 4단계 status 색상.
-            // formatDDay/getDDayBadgeColor는 utils/dateUtils.ts에서 공유.
+            // formatDDay/getDDayColor는 utils/dateUtils.ts에서 공유.
             const dday = showDaysLeft
               ? formatDDay(item.daysLeft as number)
               : null;
-            const ddayColor = dday ? getDDayBadgeColor(dday.status) : undefined;
+            const ddayColor = dday ? getDDayColor(dday.status) : undefined;
             const purchaseText = item.purchaseDate
               ? `${formatKoreanShortDate(item.purchaseDate)} 구매`
               : "";
@@ -438,30 +427,12 @@ export default function CookingCompleteScreen() {
                       </Text>
                     )}
                   </View>
-
-                  {storageStyle && (
-                    <View
-                      style={[
-                        styles.storageChip,
-                        { backgroundColor: storageStyle.bg },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.storageChipText,
-                          { color: storageStyle.text },
-                        ]}
-                      >
-                        {storageStyle.label}
-                      </Text>
-                    </View>
-                  )}
                 </View>
 
-                {(purchaseText || dday) && (
+                {(storageText || purchaseText || dday) && (
                   <Text style={styles.toggleMeta}>
-                    {purchaseText}
-                    {purchaseText && dday ? " · " : ""}
+                    {[storageText, purchaseText].filter(Boolean).join(" · ")}
+                    {(storageText || purchaseText) && dday ? " · " : ""}
                     {dday && (
                       <Text style={[styles.toggleMeta, { color: ddayColor }]}>
                         {dday.text}
@@ -647,15 +618,6 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     flexShrink: 1,
-  },
-  storageChip: {
-    paddingHorizontal: Spacing.xs,
-    paddingVertical: Spacing.xxs,
-    borderRadius: 10,
-  },
-  storageChipText: {
-    fontSize: FontSize.caption2,
-    fontWeight: FontWeight.semiBold,
   },
   toggleMeta: {
     fontSize: FontSize.footnote,
