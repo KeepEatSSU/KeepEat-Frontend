@@ -5,8 +5,12 @@ import { FridgeCategorySheet } from "@/components/FridgeCategorySheet";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { IngredientIcon } from "@/components/IngredientIcon";
 import { DDayBadge } from "@/components/DDayBadge";
-import { FilterButton, SearchField } from "@/components/SearchField";
-import { SegmentedControl } from "@/components/SegmentedControl";
+import {
+  FilterChipRow,
+  type FilterChipConfig,
+} from "@/components/FilterChipRow";
+import { SearchField } from "@/components/SearchField";
+import { STORAGE_LABEL, StorageChip } from "@/components/StorageChip";
 import { useToast } from "@/components/Toast";
 import {
   type Ingredient,
@@ -41,11 +45,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  HeaderButton,
-  HeaderTextButton,
-  LargeTitleHeader,
-} from "@/components/ScreenHeader";
+import { HeaderIcon } from "@/components/ScreenHeader";
 import { Text, TextInput } from "@/components/Text";
 import {
   ActivityIndicator,
@@ -75,7 +75,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const ACTION_BAR_SPACE = 72;
 
 /** 카드 안 식재료 그림. */
-const ICON_SIZE = 112;
+const ICON_SIZE = 80;
 
 const GRID_GAP = Spacing.md;
 const GRID_PADDING = Spacing.lg;
@@ -117,22 +117,13 @@ function describeDDayForA11y(daysLeft: number): string {
   return `${daysLeft}일 남음`;
 }
 
-const STORAGE_LABEL: Record<StorageType, string> = {
-  fridge: "냉장",
-  frozen: "냉동",
-  room: "실온",
-};
-
 type StorageFilter = "전체" | "실온" | "냉장" | "냉동";
 
-const STORAGE_FILTERS = (["전체", "실온", "냉장", "냉동"] as const).map(
-  (label) => ({ value: label, label }),
-);
+const STORAGE_FILTERS = ["전체", "실온", "냉장", "냉동"] as const;
 
 function IngredientGridCard({
   item,
   cardWidth,
-  showStorage,
   selectMode,
   isSelected,
   onToggle,
@@ -140,8 +131,6 @@ function IngredientGridCard({
 }: {
   item: Ingredient;
   cardWidth: number;
-  /** 보관 장소를 하나 골라 보는 중이면 카드마다 같은 말이라 숨긴다. */
-  showStorage: boolean;
   selectMode: boolean;
   isSelected: boolean;
   onToggle: (id: string) => void;
@@ -150,7 +139,9 @@ function IngredientGridCard({
   const router = useRouter();
   const navigation = useNavigation();
   const ddayInfo = getDDayInfo(item.expirationDate);
-  const storageLabel = STORAGE_LABEL[item.storageType] ?? STORAGE_LABEL.fridge;
+  // 매퍼가 모르는 서버 storageType 을 "fridge" 로 바꾸지만 여기서도 한 번 더
+  // 막는다. 색을 못 찾아 렌더 중 죽으면 탭 루트라 재시도로도 벗어나지 못한다.
+  const storageType = item.storageType in STORAGE_LABEL ? item.storageType : "fridge";
   const showNickname = item.nickname !== "" && item.nickname !== item.name;
 
   const handlePress = () => {
@@ -178,7 +169,7 @@ function IngredientGridCard({
       accessibilityRole="button"
       // 라벨이 있으면 자식 텍스트(보관 칩·D-day·별명)는 읽히지 않으므로 여기에
       // 모아 준다. 배지의 "D-3" 대신 "3일 남음" 처럼 말해 준다.
-      accessibilityLabel={`${item.name}${showNickname ? `, ${item.nickname}` : ""}, ${storageLabel}, ${describeDDayForA11y(ddayInfo.daysLeft)}`}
+      accessibilityLabel={`${item.name}${showNickname ? `, ${item.nickname}` : ""}, ${STORAGE_LABEL[storageType]}, ${describeDDayForA11y(ddayInfo.daysLeft)}`}
       accessibilityHint={
         selectMode ? "두 번 탭하면 선택을 바꿔요" : "길게 누르면 선택 모드로 들어가요"
       }
@@ -190,6 +181,11 @@ function IngredientGridCard({
         pressed && Press.filled,
       ]}
     >
+      <View style={gridStyles.cardTop}>
+        <StorageChip type={storageType} />
+        <DDayBadge info={ddayInfo} />
+      </View>
+
       <View style={gridStyles.iconSlot}>
         <IngredientIcon
           ingredientId={item.ingredientId}
@@ -201,17 +197,13 @@ function IngredientGridCard({
       <Text style={gridStyles.name} numberOfLines={2}>
         {item.name}
       </Text>
-      {showNickname && (
-        <Text style={gridStyles.nickname} numberOfLines={1}>
-          {item.nickname}
-        </Text>
-      )}
 
-      {/* 같은 줄의 카드는 높이가 같다 — 별명이 없는 카드도 이 줄은 바닥에 맞춘다. */}
-      <View style={gridStyles.infoRow}>
-        <DDayBadge info={ddayInfo} />
-        {showStorage && (
-          <Text style={gridStyles.storage}>{storageLabel}</Text>
+      {/* 별명이 없어도 자리를 남겨 카드 높이를 같게 한다. */}
+      <View style={gridStyles.nicknameSlot}>
+        {showNickname && (
+          <Text style={gridStyles.nickname} numberOfLines={1}>
+            {item.nickname}
+          </Text>
         )}
       </View>
 
@@ -238,49 +230,44 @@ const gridStyles = StyleSheet.create({
   // `width` 는 화면이 useWindowDimensions 로 계산해 인라인으로 넣는다(getCardWidth).
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     borderCurve: "continuous",
-    paddingHorizontal: Spacing.base,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.md,
+    padding: Spacing.md,
   },
-  // 그림 파일에 6% 여백이 있어 아래 글자와의 간격은 따로 두지 않는다.
+  // 그림 파일에 6% 여백이 있어 위아래 간격을 따로 두지 않는다.
+  cardTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
   iconSlot: {
     alignItems: "center",
   },
   name: {
     fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
+    textAlign: "center",
+  },
+  nicknameSlot: {
+    minHeight: 18,
+    justifyContent: "center",
   },
   nickname: {
-    marginTop: Spacing.xxs,
-    fontSize: FontSize.footnote,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  infoRow: {
-    flexGrow: 1,
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    marginTop: Spacing.md,
-  },
-  storage: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-    paddingVertical: Spacing.xxs,
+    color: Colors.onSecondaryContainer,
+    textAlign: "center",
   },
   cardSelected: {
     backgroundColor: Colors.secondaryContainer,
   },
-  // Absolute top-right inside the card — zero impact on card layout/height.
+  // Absolute bottom-right inside the card — zero impact on card layout/height.
   // borderWidth is an intentional exception to the "no hard borders" rule
   // (standard checkbox affordance). Active state fills Primary solid.
   checkbox: {
     position: "absolute",
-    top: Spacing.md,
+    bottom: Spacing.md,
     right: Spacing.md,
     width: Control.checkbox,
     height: Control.checkbox,
@@ -544,6 +531,38 @@ export default function FridgeScreen() {
   // 필터 0건 빈 상태의 "전체 보기" — 두 축을 한 번에 푼다.
   const handleResetFilters = () => handleStorageFilter("전체");
 
+  // 칩 줄은 [전체][실온][냉장][냉동][필터][삭제] 여섯 개로 고정한다. 앞의 다섯은
+  // 볼 조건이고, 삭제는 선택 모드를 여닫는 동작이라 테두리 칩으로 구분한다.
+  const fridgeChips: FilterChipConfig[] = [
+    ...STORAGE_FILTERS.map((label) => ({
+      key: label,
+      label,
+      selected: !hasCategoryFilter && selectedFilter === label,
+      onPress: () => handleStorageFilter(label),
+    })),
+    {
+      key: "filter",
+      label: "필터",
+      count: selectedCategories.length,
+      icon: "options-outline",
+      selected: hasCategoryFilter,
+      onPress: () => setFilterSheetVisible(true),
+      accessibilityLabel: hasCategoryFilter
+        ? `필터, ${selectedCategories.length}개 적용됨`
+        : "필터",
+    },
+    {
+      key: "delete-mode",
+      label: selectMode ? "취소" : "삭제",
+      icon: selectMode ? undefined : "trash-outline",
+      variant: "outlined",
+      selected: selectMode,
+      onPress: handleToggleSelectMode,
+      testID: "home.select-mode-button",
+      accessibilityLabel: selectMode ? "선택 취소" : "삭제할 식재료 선택",
+    },
+  ];
+
   // ── Filtered ingredients (category OR / storage 단일, mutex) ──
   const filteredIngredients = useMemo(() => {
     const storageMap: Record<string, StorageType> = {
@@ -677,34 +696,18 @@ export default function FridgeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Header — 로고(좌) / 검색 + 알림(우) 한 줄 */}
-      <LargeTitleHeader
-        title={<AppHeaderLogo />}
-        right={
-          <>
-            <HeaderButton
-              icon="search-outline"
-              onPress={handleOpenSearch}
-              accessibilityLabel="검색 열기"
-            />
-            {selectMode ? (
-              <HeaderTextButton
-                label="취소"
-                onPress={handleToggleSelectMode}
-                accessibilityLabel="선택 취소"
-              />
-            ) : (
-              <HeaderButton
-                icon="trash-outline"
-                onPress={handleToggleSelectMode}
-                testID="home.select-mode-button"
-                accessibilityLabel="삭제할 식재료 선택"
-              />
-            )}
-            <AppHeaderRight />
-          </>
-        }
-      />
+      {/* Header — 로고(좌) / 알림 + 검색 아이콘(우) 한 줄 */}
+      <View style={styles.header}>
+        <AppHeaderLogo />
+        <View style={styles.headerRight}>
+          <AppHeaderRight />
+          <HeaderIcon
+            icon="search"
+            onPress={handleOpenSearch}
+            accessibilityLabel="검색 열기"
+          />
+        </View>
+      </View>
 
       {isLoading ? (
         /* ── Loading state ── */
@@ -745,21 +748,8 @@ export default function FridgeScreen() {
             </Animated.View>
           )}
 
-          {/* 무엇을 볼지 고르는 줄. 삭제 같은 동작은 헤더에 둔다. */}
-          <Animated.View
-            layout={LinearTransition.duration(250)}
-            style={styles.filterRow}
-          >
-            <SegmentedControl
-              options={STORAGE_FILTERS}
-              value={hasCategoryFilter ? null : selectedFilter}
-              onChange={handleStorageFilter}
-              style={styles.storageFilter}
-            />
-            <FilterButton
-              activeCount={selectedCategories.length}
-              onPress={() => setFilterSheetVisible(true)}
-            />
+          <Animated.View layout={LinearTransition.duration(250)}>
+            <FilterChipRow chips={fridgeChips} />
           </Animated.View>
 
           {/* Ingredient Grid or Empty State */}
@@ -783,7 +773,6 @@ export default function FridgeScreen() {
                   key={item.id}
                   item={item}
                   cardWidth={cardWidth}
-                  showStorage={selectedFilter === "전체"}
                   selectMode={selectMode}
                   isSelected={selectedIds.has(item.id)}
                   onToggle={handleToggleCard}
@@ -938,7 +927,7 @@ export default function FridgeScreen() {
 
       {/* 삭제 확인 — 선택 후 필터/검색을 바꾸면 화면에 안 보이는 항목도
           selectedIds에 남아 있으므로 실제로 지워질 개수를 여기서 보여준다.
-          어휘는 헤더 '삭제할 식재료 선택' → 바 '삭제하기' → 모달 '삭제' → 토스트 '삭제했어요' 로
+          어휘는 칩 '삭제' → 바 '삭제하기' → 모달 '삭제' → 토스트 '삭제했어요' 로
           통일한다('비우기' 는 냉장고 전체 비우기로 읽힌다). */}
       <ConfirmModal
         visible={clearConfirmVisible}
@@ -964,6 +953,20 @@ const styles = StyleSheet.create({
   },
 
   // Header
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    minHeight: Control.navBarHeight,
+    paddingHorizontal: Spacing.lg,
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    // 아이콘의 빈 폭만큼 당겨 오른쪽 끝을 카드와 맞춘다.
+    marginRight: -(Control.minTouch - Control.navIcon) / 2,
+  },
 
   // Content area (below header, when loaded)
   contentArea: {
@@ -982,20 +985,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.xs,
+    marginTop: Spacing.xs,
   },
-  filterRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
-  },
-  storageFilter: {
-    flex: 1,
-    minHeight: Control.searchHeight,
-  },
-
   // 검색 닫기 (×) — 펼쳐진 검색 입력창 오른쪽에 붙는 toggle-off.
   searchCloseBtn: {
     marginLeft: Spacing.xs,
