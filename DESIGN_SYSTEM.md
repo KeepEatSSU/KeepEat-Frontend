@@ -3,7 +3,8 @@
 iOS HIG를 기준으로 한 KeepEat 앱의 시각 규칙이다. 토큰 값은 `constants/theme.ts`가 기준이고, 이 문서는 쓰는 방법을 정한다. 구현 위치와 운용 규칙은 `docs/frontend/design-system.md`에 있다.
 
 - 라이트 전용. 다크 토큰 없음
-- 1.0은 Android 우선. iOS 전용 효과에는 Android 대체를 둔다
+- iOS와 Android는 디자인 하나를 같이 쓴다. 플랫폼별로 배치·크기·색을 나누지 않는다. 예외는 `docs/frontend/design-system.md`의 "플랫폼 공통 디자인"에 적는다
+- 1.0은 Android에 먼저 출시하므로 화면 확인은 Android를 기준으로 한다
 - 브랜드 색은 녹색 하나(`primary` #006D37)
 
 ## 1. 배경과 구분

@@ -9,6 +9,19 @@
 
 UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.ts`, 사용 규칙은 `DESIGN_SYSTEM.md`를 확인한다.
 
+## 플랫폼 공통 디자인
+
+iOS와 Android는 토큰과 컴포넌트를 같이 쓴다. 플랫폼별 화면이나 스타일 파일을 만들지 않는다.
+
+코드에 있는 예외는 아래뿐이다. 새 예외는 이유와 함께 여기에 추가한다.
+
+| 예외 | 위치 | 이유 |
+| --- | --- | --- |
+| 글자 행간·자간 | `constants/theme.ts`, `components/Text.tsx` | 시스템 글꼴이 다르다. 크기 단계는 같다 |
+| 탭 바 아래 여백 | `context/TabBarVisibilityContext.tsx` | 홈 인디케이터와 시스템 내비게이션 버튼의 자리가 다르다 |
+| 탭 바 재질 | `components/GlassMaterial.tsx` | Android 11 이하는 블러 대신 반투명 흰색을 쓴다 |
+| 스위치 구현 | `components/Toggle.tsx` | iOS는 시스템 스위치, Android는 같은 모양으로 그린 스위치 |
+
 ## 수치 표
 
 토큰 값은 아래 표와 같다. 값을 바꿀 때는 표와 `constants/theme.ts`를 함께 고친다.
