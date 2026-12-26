@@ -20,7 +20,7 @@ UI 작업 전에는 이 문서를 읽은 뒤, 세부 토큰은 `constants/theme.
 - **외부**: 공개 저장소에 남은 측정값. HIG와 UIKit으로 확인하지 못한 값에만 쓴다. 정확도는 앞의 둘보다 낮다
 - **앱**: 공식 값이 없거나 일부러 다르게 둔 값. 이유를 함께 적는다
 
-Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 못했다. 파일을 열려면 계정에서 약관 동의가 필요하다.
+Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 않는다. 키트 약관이 용도를 Apple 운영체제용 소프트웨어의 시안으로 한정하고, 이 앱은 Android에 출시한다.
 
 ### 글자
 
@@ -67,8 +67,22 @@ Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 못했다. 파일을 열려�
 | 알림 배지(`NotificationBell`) | 높이 19, 글자 12 | UIKit |
 | `Radius.xxl`, `SheetStyle.handle` | 38, 36x5 | UIKit 시트 |
 | `AlertStyle` 폭 | 320 | UIKit |
-| `AlertStyle` 반경, 위 여백, 버튼 높이·간격 | 34, 26, 48·8 | 외부([PlatformMetricsIOS](https://github.com/iamcgn/swiftui-web/blob/main/Sources/SwiftUIWebCore/Platform/PlatformMetricsIOS.swift), iOS 27 기준) |
+| `AlertStyle` 버튼 높이·간격 | 48, 8 | 외부([PlatformMetricsIOS](https://github.com/iamcgn/swiftui-web/blob/main/Sources/SwiftUIWebCore/Platform/PlatformMetricsIOS.swift), iOS 27 기준) |
+| `Radius.alert`, `AlertStyle` 안쪽 여백 | 38, 14 | 앱. 반경은 시트(38)와 같고, 버튼 반경 24 + 여백 14 = 38이라 버튼과 창의 모서리가 같은 중심으로 휜다 |
+| `AlertStyle` 글자 시작, 위 여백 | 24, 24 | 앱. 왼쪽과 위 여백을 같게 둔다. 제목과 본문 사이는 4 |
 | `Control.checkbox`, `iconCircle*`, `largeCircle` | 24, 28·36, 64 | 앱 |
+
+### 정렬 규칙
+
+Android 에뮬레이터(411dp) 화면을 재서 정했다.
+
+- 카드 사이, 냉장고 격자 사이는 12
+- 묶음 목록 위 라벨은 목록에서 8 띄우고, 라벨이 있는 묶음끼리는 24 띄운다. 라벨 없는 묶음 목록끼리는 `Spacing.section`
+- 화면 배경 위 카드의 안쪽 좌우 여백은 20. 바깥 라벨의 들임과 같아 글자가 한 줄로 선다. 두 칸 격자 카드는 16
+- 글자 버튼이 있는 헤더는 양쪽을 `HeaderSide`로 감싸 제목을 가운데에 둔다
+- 나란한 버튼의 글자 크기는 같게 둔다(필터·정렬·추천은 15)
+- 행 끝의 화살표는 아이콘의 빈 폭만큼 당겨 글자·스위치 끝과 맞춘다
+- 행 안의 원형 버튼은 36으로 그리고 `hitSlop`으로 터치 영역 44를 채운다
 
 ### 탭 바
 
@@ -77,7 +91,8 @@ Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 못했다. 파일을 열려�
 | `height`, `maxWidth` | 62, 336 | UIKit |
 | `itemInset`, `iconBox` | 4, 28 | UIKit |
 | 라벨 | 10pt | UIKit |
-| `sideMargin`, `bottomIOS` | 21 | 외부([FabBar](https://github.com/ryanashcraft/FabBar/blob/main/Sources/FabBar/Internal/Constants.swift)) |
+| `sideMargin` | 20 | 앱. 화면 좌우 여백(`Spacing.lg`)과 같게 두어 카드·헤더 끝과 맞춘다 |
+| `bottomIOS` | 21 | 외부([FabBar](https://github.com/ryanashcraft/FabBar/blob/main/Sources/FabBar/Internal/Constants.swift)) |
 | `bottomIOSNoInset` | 10 | UIKit |
 | `accessoryGap`, `contentGap`, `bottomGap`, `minBottomInset` | 8, 16, 4, 16 | 앱 |
 
