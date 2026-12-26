@@ -255,24 +255,23 @@ function MissingRow({
           accessibilityRole="button"
           accessibilityLabel={`${item.name} 구매`}
           style={({ pressed }) => [
-            styles.actionChip,
-            styles.buyChip,
-            pressed && Press.filled,
+            styles.actionBtn,
+            pressed && Press.plain,
           ]}
         >
-          <Text style={styles.buyChipText}>구매</Text>
+          <Text style={styles.actionText}>구매</Text>
         </Pressable>
         {!isPending &&
           (isAdded ? (
             // View 그대로(Pressable 로 바꾸면 중복 등록 방지 의도가 깨진다) —
             // 스크린리더에는 비활성 버튼으로 읽히게 role/state 만 준다.
             <View
-              style={[styles.actionChip, styles.addedChip]}
+              style={styles.actionBtn}
               accessibilityRole="button"
               accessibilityState={{ disabled: true }}
               accessibilityLabel={`${item.name} 냉장고에 추가됨`}
             >
-              <Text style={styles.addedChipText}>추가됨</Text>
+              <Text style={styles.actionTextDone}>추가됨</Text>
             </View>
           ) : (
             <Pressable
@@ -280,12 +279,11 @@ function MissingRow({
               accessibilityRole="button"
               accessibilityLabel={`${item.name} 냉장고에 추가`}
               style={({ pressed }) => [
-                styles.actionChip,
-                styles.addChip,
-                pressed && Press.filled,
+                styles.actionBtn,
+                pressed && Press.plain,
               ]}
             >
-              <Text style={styles.addChipText}>추가</Text>
+              <Text style={styles.actionText}>추가</Text>
             </Pressable>
           ))}
       </View>
@@ -336,7 +334,7 @@ function StepRow({
         <Text style={styles.stepText}>{instruction}</Text>
         {timerLabel && (
           <View style={styles.timerBadge}>
-            <Ionicons name="timer-outline" size={13} color={Colors.primary} />
+            <Ionicons name="timer-outline" size={13} color={Colors.outline} />
             <Text style={styles.timerText}>{timerLabel}</Text>
           </View>
         )}
@@ -767,38 +765,18 @@ export default function RecipeDetailScreen() {
           { paddingBottom: SCROLL_BOTTOM_PADDING_BASE + insets.bottom },
         ]}
       >
-        {/* ── Hero ── */}
-        <View style={styles.hero}>
-          <Text style={styles.heroTitle}>{recipe.name}</Text>
-        </View>
-
-        {/* ── Meta Chips ──
-            Calories chip only renders when the DTO has a real positive
-            value; the previous "적당량 kcal" placeholder was a hardcoded
-            string that survived even when the field was a number. */}
-        <View style={styles.metaRow}>
-          <View style={styles.metaChip}>
-            <Ionicons name="nutrition-outline" size={15} color={Colors.primary} />
-            <Text style={styles.metaChipHighlight}>
-              {matchCount}/{totalIngredients}
-            </Text>
-            <Text style={styles.metaChipLabel}>보유</Text>
-          </View>
-          {recipe.calories > 0 && (
-            <View style={styles.metaChip}>
-              <Ionicons name="flame-outline" size={15} color={Colors.outline} />
-              <Text style={styles.metaChipText}>{recipe.calories}kcal</Text>
-            </View>
-          )}
-          <View style={styles.metaChip}>
-            <Ionicons name="speedometer-outline" size={15} color={Colors.outline} />
-            <Text style={styles.metaChipText}>{recipe.difficulty}</Text>
-          </View>
-          <View style={styles.metaChip}>
-            <Ionicons name="time-outline" size={15} color={Colors.outline} />
-            <Text style={styles.metaChipText}>{recipe.time}</Text>
-          </View>
-        </View>
+        <Text style={styles.heroTitle}>{recipe.name}</Text>
+        {/* 열량은 값이 있을 때만 넣는다. */}
+        <Text style={styles.meta}>
+          {[
+            `재료 ${matchCount}/${totalIngredients} 보유`,
+            recipe.calories > 0 ? `${recipe.calories}kcal` : null,
+            recipe.difficulty,
+            recipe.time,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
 
         {/* ── Reactions ── */}
         <View style={styles.reactionRow}>
@@ -815,7 +793,7 @@ export default function RecipeDetailScreen() {
           >
             <Ionicons
               name={recipe.myReaction === "LIKE" ? "heart" : "heart-outline"}
-              size={24}
+              size={Control.rowIcon}
               color={
                 recipe.myReaction === "LIKE"
                   ? Colors.primary
@@ -848,7 +826,7 @@ export default function RecipeDetailScreen() {
                   ? "thumbs-down"
                   : "thumbs-down-outline"
               }
-              size={24}
+              size={Control.rowIcon}
               color={
                 recipe.myReaction === "DISLIKE"
                   ? Colors.error
@@ -867,11 +845,12 @@ export default function RecipeDetailScreen() {
           </Pressable>
         </View>
 
-        {/* ── Portions Stepper ── */}
-        <PortionsStepper portions={portions} onChange={setPortions} />
-
         {/* ── Ingredients ── */}
         <View style={styles.section}>
+          <View style={styles.ingredientHeader}>
+            <Text style={styles.ingredientTitle}>재료</Text>
+            <PortionsStepper portions={portions} onChange={setPortions} />
+          </View>
           {owned.length > 0 && (
             <>
               <Text style={styles.sectionLabel}>있는 재료</Text>
@@ -1155,70 +1134,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
 
-  // Hero
-  hero: {
-    marginTop: Spacing.md,
-    marginBottom: Spacing.base,
-  },
   heroTitle: {
+    marginTop: Spacing.md,
     fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
   },
+  meta: {
+    marginTop: Spacing.xs,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+  },
 
-  // Meta chips
-  metaRow: {
+  // Reactions — 배경 없는 작은 버튼. 터치 영역은 44.
+  reactionRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
+    gap: Spacing.lg,
     marginBottom: Spacing.base,
   },
-  metaChip: {
+  reactionBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    backgroundColor: Colors.surfaceContainerLowest,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-  },
-  metaChipHighlight: {
-    alignSelf: "baseline",
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.primary,
-  },
-  metaChipLabel: {
-    alignSelf: "baseline",
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurfaceVariant,
-  },
-  metaChipText: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurfaceVariant,
-  },
-
-  // Reactions — 흰 카드 두 칸.
-  reactionRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  reactionBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    minHeight: Control.buttonHeight,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
+    minWidth: Control.minTouch,
+    minHeight: Control.minTouch,
   },
   reactionCount: {
-    fontSize: FontSize.body,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
@@ -1235,20 +1178,14 @@ const styles = StyleSheet.create({
   stepperTrack: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.lg,
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    minHeight: Control.rowHeight,
-    paddingVertical: Spacing.sm,
-    marginBottom: Spacing.xl,
+    gap: Spacing.xs,
   },
   // 보이는 원은 36, 터치 영역은 hitSlop 으로 44 를 채운다.
   stepperBtn: {
     width: Control.iconCircle,
     height: Control.iconCircle,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainer,
+    backgroundColor: Colors.surfaceContainerLowest,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1257,7 +1194,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   stepperValue: {
-    fontSize: FontSize.headline,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     minWidth: 60,
@@ -1274,6 +1211,19 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
     marginBottom: Spacing.md,
   },
+  // 재료 제목과 인분 조절을 한 줄에 둔다.
+  ingredientHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: Control.minTouch,
+    marginBottom: Spacing.sm,
+  },
+  ingredientTitle: {
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+  },
   sectionLabel: {
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
@@ -1287,7 +1237,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
     minHeight: Control.rowHeight,
     paddingHorizontal: Spacing.lg,
   },
@@ -1332,37 +1282,25 @@ const styles = StyleSheet.create({
   actionBtns: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.xs,
+    // 글자 버튼(폭 44)의 빈 폭만큼 당겨 글자 끝을 위 수량 끝과 맞춘다.
+    marginRight: -Spacing.sm,
   },
-  actionChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.full,
-    minHeight: Control.chipHeight,
+  // 행 안의 글자 버튼.
+  actionBtn: {
+    minWidth: Control.minTouch,
+    minHeight: Control.minTouch,
+    alignItems: "center",
     justifyContent: "center",
   },
-  buyChip: {
-    backgroundColor: Colors.surfaceContainerHigh,
+  actionText: {
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.primary,
   },
-  buyChipText: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurfaceVariant,
-  },
-  addChip: {
-    backgroundColor: Colors.secondaryContainer,
-  },
-  addChipText: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSecondaryContainer,
-  },
-  addedChip: {
-    backgroundColor: Colors.surfaceContainerLow,
-  },
-  addedChipText: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
+  actionTextDone: {
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -1407,17 +1345,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    marginTop: Spacing.sm,
-    backgroundColor: Colors.surfaceContainerLowest,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.full,
-    alignSelf: "flex-start",
+    marginTop: Spacing.xs,
   },
   timerText: {
     fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.primary,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
 
   // Report link — 조리 순서 아래, 하단 CTA(glass overlay) 보호 여백 안쪽.
