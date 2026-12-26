@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.headline,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   subtitle: {
     paddingHorizontal: AlertStyle.textInset,

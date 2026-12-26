@@ -152,7 +152,7 @@ export const Radius = {
   md: 10,
   lg: 16, // 카드 안쪽 요소(카드 반경 26 - 안쪽 여백 10)
   xl: 26, // 묶음 목록, 카드, 입력 필드
-  alert: 34, // 가운데 뜨는 알림창
+  alert: 38, // 가운데 뜨는 알림창(버튼 반경 24 + 안쪽 여백 14)
   xxl: 38, // 시트
   full: 9999, // 버튼, 칩, 검색 필드, 탭 바
 } as const;
@@ -268,13 +268,13 @@ export const AlertStyle = {
     maxWidth: 320,
     borderRadius: Radius.alert,
     backgroundColor: Colors.surfaceContainerLowest,
-    paddingTop: 26,
-    paddingHorizontal: Spacing.base,
-    paddingBottom: Spacing.base,
+    paddingTop: Spacing.xl,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
     ...Shadows.floating,
   },
-  /** 글자는 버튼보다 14 더 들여 시작한다. */
-  textInset: 14,
+  /** 글자는 버튼보다 10 더 들여, 위 여백과 같은 24 에서 시작한다. */
+  textInset: 10,
   buttonHeight: 48,
   buttonGap: Spacing.sm,
 } as const;
@@ -327,8 +327,8 @@ const TAB_BAR_CONTENT_GAP = 16;
 
 export const TabBar = {
   height: TAB_BAR_HEIGHT,
-  /** 화면 옆에서 띄우는 간격. */
-  sideMargin: 21,
+  /** 화면 옆에서 띄우는 간격. 카드·헤더의 좌우 끝과 맞춘다. */
+  sideMargin: Spacing.lg,
   /** 탭 캡슐과 추가 버튼 사이. */
   accessoryGap: 8,
   /** 탭 4개 캡슐의 최대 폭. */
