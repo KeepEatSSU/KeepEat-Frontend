@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/Button";
-import { HeaderTextButton, NavigationHeader } from "@/components/ScreenHeader";
+import { NavigationHeader } from "@/components/ScreenHeader";
 import { Text } from "@/components/Text";
 import {
   View,
@@ -485,13 +485,16 @@ export default function CropScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Top Bar ── */}
       <NavigationHeader>
-        <HeaderTextButton
-          label="취소"
+        <Pressable
           onPress={() => {
             if (isProcessing) cancelProcessing();
             router.back();
           }}
-        />
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.cancelBtn, pressed && Press.plain]}
+        >
+          <Text style={styles.cancelText}>취소</Text>
+        </Pressable>
       </NavigationHeader>
 
       {/* ── Main area ── */}
@@ -600,6 +603,16 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: Colors.surface,
+  },
+  cancelBtn: {
+    minHeight: Control.minTouch,
+    paddingRight: Spacing.base,
+    justifyContent: "center",
+  },
+  cancelText: {
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
+    color: Colors.primary,
   },
   mainArea: {
     flex: 1,
@@ -790,7 +803,7 @@ const styles = StyleSheet.create({
   },
   tipTitle: {
     fontSize: FontSize.subheadline,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onPhotoVariant,
   },
   tipBody: {
@@ -818,7 +831,7 @@ const styles = StyleSheet.create({
   },
   overlayCancelText: {
     fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
   },
 });
