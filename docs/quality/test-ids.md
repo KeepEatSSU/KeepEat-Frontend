@@ -3,7 +3,7 @@
 ## 현재 상태
 
 - E2E 도구는 Maestro다(`e2e/maestro/`). flow는 `testID`를 우선 셀렉터로 쓰고, `testID`가 없는 곳만 화면 텍스트로 찾는다(`e2e/maestro/README.md`).
-- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가, 같은 날 `signup.verify-retry-button` 노출 조건 변경 — `432603c`, 2026-12-24 `tabbar.*-tab` 추가). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
+- 아래 표는 2026-09-21 기준 `app/`, `components/`의 `testID` 전수다(2026-09-25 `login.apple-button`, 2026-10-24 레시피 신고 `recipe-detail.report-button`·`recipe-swipe.report-button`·`recipe-report.*` 추가, 같은 날 `signup.verify-retry-button` 노출 조건 변경 — `432603c`, 2026-12-24 `tabbar.*-tab`, 2026-12-26 `home.select-mode-button` 추가). `testID`를 바꾸거나 지우기 전에 `e2e/maestro/`에서 해당 id를 grep한다.
 - `BottomGlassSurface`, `BottomGlassActions`, `GlassBottomBar`는 `testID` prop을 받아 그대로 전달하지만 현재 값을 넘기는 호출부는 없다.
 
 확인 명령:
@@ -65,6 +65,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `add-menu.manual-button` | `components/AddMenuSheet.tsx` | 추가 메뉴 "수동 입력" | - |
 | `home.ingredient-list` | `app/(tabs)/index.tsx` | 냉장고 목록 ScrollView | 사용 |
 | `home.ingredient-card` | `app/(tabs)/index.tsx` | 식재료 카드(여러 개가 같은 id) | 사용 |
+| `home.select-mode-button` | `app/(tabs)/index.tsx` | 헤더 휴지통. 선택 삭제 모드 시작(선택 모드에서는 "취소" 글자 버튼으로 바뀌며 id 없음) | - |
 | `home.empty-state` | `app/(tabs)/index.tsx` | 빈 냉장고 상태 | - |
 | `header.notification-bell` | `components/NotificationBell.tsx` | 헤더 알림 벨 | 사용 |
 | `notification-popup.root` | `components/NotificationPopup.tsx` | 알림함 루트 | 사용 |
@@ -107,7 +108,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `recipe-report.detail.input` | `components/RecipeReportSheet.tsx` | 자세한 내용 입력(최대 500자) | - |
 | `recipe-report.error` | `components/RecipeReportSheet.tsx` | 시트 안 inline 오류(미배포·거절·재시도 가능 실패, 입력 검증) | - |
 | `recipe-report.mail-button` | `components/RecipeReportSheet.tsx` | "메일 보내기"(mailto). `EXPO_PUBLIC_SUPPORT_EMAIL`이 있고 미배포·재시도 가능 실패일 때만 렌더된다 | - |
-| `recipe-report.cancel-button` | `components/RecipeReportSheet.tsx` | 취소. 제출 중 비활성 | - |
+| `recipe-report.cancel-button` | `components/RecipeReportSheet.tsx` | 시트 왼쪽 위 닫기(X). 제출 중 비활성 | - |
 | `recipe-report.submit-button` | `components/RecipeReportSheet.tsx` | 신고하기. 사유를 고르기 전·제출 중 비활성(접근성 라벨 "신고하기") | - |
 
 현재 백엔드에는 신고 API 가 없어(`docs/decisions/2026-10-24-recipe-content-report.md`) e2e 로 성공 토스트까지 가려면 백엔드 배포나 로컬 stub 이 필요하다. 지금 실행하면 `recipe-report.error`에 서버 오류 문구가 보이는 것이 정상이다.

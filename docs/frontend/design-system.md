@@ -33,7 +33,7 @@ iOS와 Android는 토큰과 컴포넌트를 같이 쓴다. 플랫폼별 화면�
 - **외부**: 공개 저장소에 남은 측정값. HIG와 UIKit으로 확인하지 못한 값에만 쓴다. 정확도는 앞의 둘보다 낮다
 - **앱**: 공식 값이 없거나 일부러 다르게 둔 값. 이유를 함께 적는다
 
-Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 않는다. 키트 약관이 용도를 Apple 운영체제용 소프트웨어의 시안으로 한정하고, 이 앱은 Android에 출시한다.
+애플 키트의 화면 구성을 참고함(부품·수치 미사용).
 
 ### 글자
 
@@ -89,10 +89,13 @@ Apple의 Figma 키트(iOS and iPadOS 26)는 쓰지 않는다. 키트 약관이 �
 
 Android 에뮬레이터(411dp) 화면을 재서 정했다.
 
-- 카드 사이, 냉장고 격자 사이는 12
+- 냉장고 격자 사이는 12
 - 묶음 목록 위 라벨은 목록에서 8 띄우고, 라벨이 있는 묶음끼리는 24 띄운다. 라벨 없는 묶음 목록끼리는 `Spacing.section`
 - 화면 배경 위 카드의 안쪽 좌우 여백은 20. 바깥 라벨의 들임과 같아 글자가 한 줄로 선다. 두 칸 격자 카드는 16
 - 글자 버튼이 있는 헤더는 양쪽을 `HeaderSide`로 감싸 제목을 가운데에 둔다
+- 이름과 값이 있는 항목은 `FormRow`로 쓴다. 이름은 왼쪽, 값과 조작은 오른쪽, 오류는 같은 행 아래
+- 목록이 길어 `FlatList`를 쓰는 묶음 목록은 행마다 처음·마지막 여부를 받아 모서리와 구분선을 그린다(`RecipeListCard`, `NotificationPopup`)
+- 냉장고 카드의 식재료 그림은 112
 - 나란한 버튼의 글자 크기는 같게 둔다(필터·정렬·추천은 15)
 - 행 끝의 화살표는 아이콘의 빈 폭만큼 당겨 글자·스위치 끝과 맞춘다
 - 행 안의 원형 버튼은 36으로 그리고 `hitSlop`으로 터치 영역 44를 채운다
@@ -124,7 +127,7 @@ Android 에뮬레이터(411dp) 화면을 재서 정했다.
 
 ## 플로팅 탭 바
 
-- `components/FloatingTabBar.tsx`: 탭 4개를 담은 캡슐과 오른쪽 원형 추가 버튼. 탭에는 아이콘과 라벨을 함께 둔다(HIG 권장, UITabBar 기본). 추가 버튼은 화면 이동이 아니라 동작이라 캡슐에서 분리했다
+- `components/FloatingTabBar.tsx`: 탭 4개를 담은 캡슐과 오른쪽 원형 추가 버튼. 탭에는 아이콘과 라벨을 함께 둔다(HIG 권장, UITabBar 기본). 네 아이콘은 `MaterialCommunityIcons`의 채운 모양으로 통일하고, 선택은 색과 뒤의 옅은 면으로 구분한다. 추가 버튼은 화면 이동이 아니라 동작이라 캡슐에서 분리했다
 - 재질은 `components/GlassMaterial.tsx`가 고른다
 
 | 환경 | 재질 |
@@ -153,17 +156,17 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 확인된 주요 컴포넌트:
 
 - 기본: `Text`(글자), `Button`(화면·시트·알림창 버튼), `Chip`, `SegmentedControl`, `Toggle`, `SearchField`·`FilterButton`
-- 헤더: `ScreenHeader`(`LargeTitleHeader`, `NavigationHeader`, `HeaderButton`, `HeaderTextButton`), `AppHeaderLogo`, `AppHeaderRight`, `AppSearchChipsHeader`
+- 헤더: `ScreenHeader`(`LargeTitleHeader`, `NavigationHeader`, `HeaderButton`, `HeaderTextButton`), `AppHeaderLogo`, `AppHeaderRight`
 - 인증·계정 화면 폼 스타일: `formStyles`
 - 알림: `NotificationBell`, `NotificationPopup`, `PushPermissionPrompt`
 - 모달: `ConfirmModal`, `InfoModal`, `DeletePasswordModal` (비밀번호 찾기는 모달이 아니라 `app/find-password.tsx` 화면이다)
-- 시트: `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `IngredientPickerSheet`
-- 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`
-- 목록: `GroupedList`, `GroupedRow`(흰 카드 하나로 묶은 행과 구분선)
+- 시트: `SheetHeader`(모든 시트의 머리), `AddMenuSheet`, `RecipeFilterSheet`, `RecipeSortSheet`, `FridgeCategorySheet`, `RecipeReportSheet`, `IngredientPickerSheet`
+- 카드/입력: `RecipeListCard`, `IngredientEditCard`, `CapacityInput`, `ExpandableDatePicker`, `QuickExpiryPicker`, `DDayBadge`
+- 목록: `GroupedList`, `GroupedRow`(흰 카드 하나로 묶은 행과 구분선), `FormRow`(이름과 값·조작이 있는 행)
 - 하단: `FloatingTabBar`, `GlassMaterial`, `BottomGlassSurface`, `GlassBottomBar`, `BottomGlassActions`
 - 피드백: `Toast`, `ErrorScreen`
 
-`CapacityInput`, `ExpandableDatePicker`는 흰 카드가 아니라 화면 배경 위에 바로 둘 때 `onPage`를 준다(필드가 흰색이 된다).
+`CapacityInput`, `ExpandableDatePicker`는 `FormRow`로 그려진다. `GroupedList` 안에만 둔다.
 
 ## 피드백 역할
 
@@ -210,7 +213,7 @@ Android 시스템 내비게이션 바: edge-to-edge(`app.json`)라 `expo-navigat
 
 ## 아이콘
 
-현재 앱은 `@expo/vector-icons`의 `Ionicons` 사용이 많이 확인된다. 새 아이콘도 기존 화면 패턴과 맞춰 우선 `Ionicons`를 쓴다. SF Symbols와 선 굵기가 비슷하다. 냉장고 아이콘만 `MaterialCommunityIcons`다. 크기는 `Control.navIcon`(22), `rowIcon`(22), `inlineIcon`(14)을 쓴다.
+현재 앱은 `@expo/vector-icons`의 `Ionicons` 사용이 많이 확인된다. 새 아이콘도 기존 화면 패턴과 맞춰 우선 `Ionicons`를 쓴다. SF Symbols와 선 굵기가 비슷하다. 탭 바만 `MaterialCommunityIcons`다. 크기는 `Control.navIcon`(22), `rowIcon`(22), `inlineIcon`(14)을 쓴다.
 
 ## TODO / 확인 필요
 
