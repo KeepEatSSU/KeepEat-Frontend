@@ -21,7 +21,7 @@ import {
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -34,59 +34,27 @@ const ICON_SIZE = TabBar.iconSize;
 const LABEL_MAX_FONT_SCALE = 1.2;
 const SELECTION_SPRING = { damping: 26, stiffness: 320 } as const;
 
-type TabIconProps = { focused: boolean; color: string };
-
+// 네 아이콘을 한 아이콘 묶음의 채운 모양으로 통일한다. 고른 탭은 뒤의 옅은 면과
+// 색으로 구분한다.
 const TAB_CONFIG: Record<
   string,
   {
     label: string;
     testID: string;
-    Icon: (props: TabIconProps) => React.ReactNode;
+    icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
   }
 > = {
-  index: {
-    label: "냉장고",
-    testID: "tabbar.home-tab",
-    Icon: ({ focused, color }) => (
-      <MaterialCommunityIcons
-        name={focused ? "fridge" : "fridge-outline"}
-        size={ICON_SIZE}
-        color={color}
-      />
-    ),
-  },
-  explore: {
-    label: "탐색",
-    testID: "tabbar.explore-tab",
-    Icon: ({ focused, color }) => (
-      <Ionicons
-        name={focused ? "compass" : "compass-outline"}
-        size={ICON_SIZE}
-        color={color}
-      />
-    ),
-  },
+  index: { label: "냉장고", testID: "tabbar.home-tab", icon: "fridge" },
+  explore: { label: "탐색", testID: "tabbar.explore-tab", icon: "compass" },
   recipe: {
     label: "내 레시피",
     testID: "tabbar.recipe-tab",
-    Icon: ({ focused, color }) => (
-      <Ionicons
-        name={focused ? "book" : "book-outline"}
-        size={ICON_SIZE}
-        color={color}
-      />
-    ),
+    icon: "book-open-variant",
   },
   mypage: {
     label: "마이",
     testID: "tabbar.mypage-tab",
-    Icon: ({ focused, color }) => (
-      <Ionicons
-        name={focused ? "person-circle" : "person-circle-outline"}
-        size={ICON_SIZE}
-        color={color}
-      />
-    ),
+    icon: "account-circle",
   },
 };
 
@@ -180,7 +148,11 @@ export function FloatingTabBar({
                   ]}
                 >
                   <View style={styles.iconBox}>
-                    <tab.Icon focused={focused} color={color} />
+                    <MaterialCommunityIcons
+                      name={tab.icon}
+                      size={ICON_SIZE}
+                      color={color}
+                    />
                   </View>
                   <Text
                     style={[styles.label, { color }]}
