@@ -4,7 +4,7 @@ import { View, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { StorageExpirySection } from "@/components/StorageExpirySection";
 import { CapacityInput } from "@/components/CapacityInput";
-import { Field, FieldCard, fieldInput } from "@/components/Field";
+import { FieldError, fieldBox } from "@/components/Field";
 import { InfoModal } from "@/components/InfoModal";
 import { IngredientIcon } from "@/components/IngredientIcon";
 import {
@@ -13,13 +13,10 @@ import {
   FontSize,
   FontWeight,
   Press,
+  Radius,
   Spacing,
 } from "@/constants/theme";
-import {
-  STORAGE_OPTIONS,
-  type IngredientDraft,
-  type StorageType,
-} from "@/constants/domain";
+import { type IngredientDraft, type StorageType } from "@/constants/domain";
 import type { StorageOptionEntry } from "@/constants/ingredients-master";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import {
@@ -109,6 +106,11 @@ export function IngredientEditCard({
     : "";
   const [infoOpen, setInfoOpen] = useState(false);
   const nameNeedsAction = nameErrorText !== "";
+  const cardNeedsAction =
+    nameNeedsAction ||
+    quantityErrorText !== "" ||
+    storageErrorText !== "" ||
+    expiryErrorText !== "";
 
   // Master storage options for the currently picked ingredient (if any).
   const masterOptions = useMemo<StorageOptionEntry[] | undefined>(() => {
@@ -144,162 +146,170 @@ export function IngredientEditCard({
 
   return (
     <>
-      <FieldCard>
-        <View style={styles.header}>
-          {/* 내 재료를 켜거나 식재료를 고르기 전에는 연필 그림이 나온다. */}
-          <IngredientIcon
-            ingredientId={item.ingredientId}
-            isCustom={item.isCustom}
-            size={72}
-          />
-          <View style={styles.headerName}>
-            {item.isCustom ? (
-              <TextInput
-                testID="ingredient-registration.custom-name.input"
-                value={item.name}
-                onChangeText={(v) => {
-                  markTouched("name");
-                  onUpdate({ name: v });
-                }}
-                onBlur={() => markTouched("name")}
-                // 서버 customName 상한(100자 초과 시 등록 400 / 수정 409).
-                maxLength={100}
-                placeholder="재료 이름 입력"
-                placeholderTextColor={Colors.outline}
-                style={styles.name}
-              />
-            ) : (
-              <Pressable
-                onPress={() => {
-                  markTouched("name");
-                  onCategoryPress?.();
-                }}
-                disabled={!onCategoryPress}
-                accessibilityRole={onCategoryPress ? "button" : undefined}
-                style={({ pressed }) => [
-                  styles.nameButton,
-                  pressed && onCategoryPress && Press.plain,
-                ]}
+      <View style={[styles.card, cardNeedsAction && styles.cardError]}>
+        <View style={styles.topRow}>
+          <View style={styles.toggleGroup}>
+            <Pressable
+              onPress={() => {
+                const next = !item.isCustom;
+                if (next) {
+                  // ON: back up current master link + nickname + name so OFF can
+                  // restore them. Custom name lives in `name` while toggled on.
+                  onUpdate({
+                    isCustom: true,
+                    _backupIngredientId: item.ingredientId,
+                    _backupNickname: item.nickname,
+                    _backupName: item.name,
+                    ingredientId: undefined,
+                    nickname: "",
+                  });
+                } else {
+                  // OFF: restore backup only if name is unchanged. If the user
+                  // edited the name in custom mode, the prior match is no longer
+                  // valid — force a fresh picker selection.
+                  const nameUnchanged = item.name === item._backupName;
+                  onUpdate({
+                    isCustom: false,
+                    ingredientId: nameUnchanged
+                      ? item._backupIngredientId
+                      : undefined,
+                    nickname: nameUnchanged ? (item._backupNickname ?? "") : "",
+                    _backupIngredientId: undefined,
+                    _backupNickname: undefined,
+                    _backupName: undefined,
+                  });
+                }
+              }}
+              hitSlop={{ top: 10, bottom: 10, left: 10 }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: item.isCustom === true }}
+              style={({ pressed }) => [
+                styles.customToggle,
+                pressed && Press.plain,
+              ]}
+            >
+              <View
+                style={[styles.checkbox, item.isCustom && styles.checkboxOn]}
               >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.nameText,
-                    item.name === "" && styles.namePlaceholder,
-                    nameNeedsAction && styles.nameError,
-                  ]}
-                >
-                  {item.name || "식재료 선택"}
-                </Text>
-                {onCategoryPress && (
+                {item.isCustom && (
                   <Ionicons
-                    name="chevron-down"
-                    size={16}
-                    color={nameNeedsAction ? Colors.error : Colors.outline}
+                    name="checkmark"
+                    size={Control.inlineIcon}
+                    color={Colors.onPrimary}
                   />
                 )}
-              </Pressable>
-            )}
-            {nameNeedsAction && (
-              <Text style={styles.nameErrorText}>{nameErrorText}</Text>
-            )}
-            {/* 이름을 목록에서 고를지 직접 쓸지 정하는 선택이라 이름에 붙인다. */}
-            <View style={styles.customRow}>
-              <Pressable
-                onPress={() => {
-                  const next = !item.isCustom;
-                  if (next) {
-                    // ON: back up current master link + nickname + name so OFF can
-                    // restore them. Custom name lives in `name` while toggled on.
-                    onUpdate({
-                      isCustom: true,
-                      _backupIngredientId: item.ingredientId,
-                      _backupNickname: item.nickname,
-                      _backupName: item.name,
-                      ingredientId: undefined,
-                      nickname: "",
-                    });
-                  } else {
-                    // OFF: restore backup only if name is unchanged. If the user
-                    // edited the name in custom mode, the prior match is no longer
-                    // valid — force a fresh picker selection.
-                    const nameUnchanged = item.name === item._backupName;
-                    onUpdate({
-                      isCustom: false,
-                      ingredientId: nameUnchanged
-                        ? item._backupIngredientId
-                        : undefined,
-                      nickname: nameUnchanged
-                        ? (item._backupNickname ?? "")
-                        : "",
-                      _backupIngredientId: undefined,
-                      _backupNickname: undefined,
-                      _backupName: undefined,
-                    });
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.customToggle,
-                  pressed && Press.plain,
-                ]}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: item.isCustom === true }}
-              >
-                <Ionicons
-                  name={item.isCustom ? "checkmark-circle" : "ellipse-outline"}
-                  size={Control.rowIcon}
-                  color={item.isCustom ? Colors.primary : Colors.outline}
-                />
-                <Text style={styles.customLabel}>내 재료</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setInfoOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="내 재료 안내"
-                style={({ pressed }) => [
-                  styles.infoButton,
-                  pressed && Press.plain,
+              </View>
+              <Text
+                style={[
+                  styles.customLabel,
+                  item.isCustom && styles.customLabelOn,
                 ]}
               >
-                <Ionicons
-                  name="information-circle-outline"
-                  size={Control.rowIcon}
-                  color={Colors.outline}
-                />
-              </Pressable>
-            </View>
+                내 재료
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setInfoOpen(true)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="내 재료 안내"
+              style={({ pressed }) => pressed && Press.plain}
+            >
+              <Ionicons
+                name="information-circle-outline"
+                size={18}
+                color={Colors.outline}
+              />
+            </Pressable>
           </View>
           {!hideDelete && onDelete && (
             <Pressable
               onPress={onDelete}
+              hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={
                 item.name ? `${item.name} 삭제하기` : "삭제하기"
               }
-              style={({ pressed }) => [styles.delete, pressed && Press.plain]}
+              style={({ pressed }) => pressed && Press.plain}
             >
-              <Ionicons
-                name="trash-outline"
-                size={Control.rowIcon}
-                color={Colors.outline}
-              />
+              <Text style={styles.deleteText}>삭제하기</Text>
             </Pressable>
           )}
         </View>
 
-        {!item.isCustom && (
-          <Field label="상세 이름">
+        {/* 내 재료를 켜거나 식재료를 고르기 전에는 연필 그림이 나온다. */}
+        <View style={styles.iconSlot}>
+          <IngredientIcon
+            ingredientId={item.ingredientId}
+            isCustom={item.isCustom}
+            size={56}
+          />
+        </View>
+
+        <View style={styles.nameGroup}>
+          {item.isCustom ? (
             <TextInput
-              value={item.nickname}
-              onChangeText={(v) => onUpdate({ nickname: v })}
-              // 별명도 서버 customName 으로 저장된다 — 같은 100자 상한.
+              testID="ingredient-registration.custom-name.input"
+              value={item.name}
+              onChangeText={(v) => {
+                markTouched("name");
+                onUpdate({ name: v });
+              }}
+              onBlur={() => markTouched("name")}
+              // 서버 customName 상한(100자 초과 시 등록 400 / 수정 409).
               maxLength={100}
-              placeholder="선택"
+              placeholder="재료 이름 입력"
               placeholderTextColor={Colors.outline}
-              accessibilityLabel="상세 이름 (선택)"
-              style={fieldInput}
+              style={[
+                styles.customName,
+                nameNeedsAction && styles.customNameError,
+              ]}
             />
-          </Field>
+          ) : (
+            <Pressable
+              onPress={() => {
+                markTouched("name");
+                onCategoryPress?.();
+              }}
+              disabled={!onCategoryPress}
+              accessibilityRole={onCategoryPress ? "button" : undefined}
+              style={({ pressed }) => [
+                styles.nameButton,
+                nameNeedsAction && styles.nameButtonError,
+                pressed && onCategoryPress && Press.plain,
+              ]}
+            >
+              {/* 오른쪽 화살표와 같은 폭을 왼쪽에 두어 이름이 정확히 가운데 온다. */}
+              {onCategoryPress && <View style={styles.chevronSpacer} />}
+              <Text
+                numberOfLines={1}
+                style={[styles.name, nameNeedsAction && styles.namePlaceholder]}
+              >
+                {item.name || "식재료 선택"}
+              </Text>
+              {onCategoryPress && (
+                <Ionicons
+                  name="chevron-down"
+                  size={CHEVRON_SIZE}
+                  color={nameNeedsAction ? Colors.error : Colors.outline}
+                />
+              )}
+            </Pressable>
+          )}
+          <FieldError text={nameErrorText} />
+        </View>
+
+        {!item.isCustom && (
+          <TextInput
+            value={item.nickname}
+            onChangeText={(v) => onUpdate({ nickname: v })}
+            // 별명도 서버 customName 으로 저장된다 — 같은 100자 상한.
+            maxLength={100}
+            placeholder="(선택) 상세 이름 입력"
+            placeholderTextColor={Colors.outline}
+            accessibilityLabel="상세 이름 (선택)"
+            style={styles.nickname}
+          />
         )}
 
         <CapacityInput
@@ -313,27 +323,11 @@ export function IngredientEditCard({
           onUnitChange={(unit) => onUpdate({ unit })}
           errorText={quantityErrorText}
         />
+
         <StorageExpirySection
           storage={item.storage}
-          storageOptions={STORAGE_OPTIONS.map(({ key, label }) => {
-            const supported = storageHasOption(key);
-            let accessibilityHint: string | undefined;
-            if (!supported) {
-              accessibilityHint =
-                "선택한 식재료에서는 지원하지 않는 보관 방법이에요";
-            } else if (storageErrorText !== "") {
-              accessibilityHint = "꼭 선택해야 해요";
-            }
-            return {
-              value: key,
-              label,
-              disabled: !supported,
-              accessibilityLabel: `${label} 보관 방법`,
-              accessibilityHint,
-            };
-          })}
           onStorageChange={handleStorageChange}
-          storageRequired
+          isStorageSupported={storageHasOption}
           storageError={storageErrorText}
           ingredientId={item.isCustom ? undefined : item.ingredientId}
           purchaseDate={purchaseDate ?? new Date()}
@@ -347,7 +341,7 @@ export function IngredientEditCard({
               : undefined
           }
         />
-      </FieldCard>
+      </View>
       <InfoModal
         visible={infoOpen}
         title="내 재료란?"
@@ -360,73 +354,111 @@ export function IngredientEditCard({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
+const CHEVRON_SIZE = 16;
+
 const styles = StyleSheet.create({
-  header: {
+  card: {
+    gap: Spacing.base,
+    padding: Spacing.lg,
+    borderRadius: Radius.xl,
+    borderCurve: "continuous",
+    backgroundColor: Colors.surfaceContainerLowest,
+  },
+  cardError: {
+    backgroundColor: Colors.errorSurface,
+  },
+  topRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  toggleGroup: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.md,
-  },
-  headerName: {
-    flex: 1,
-  },
-  nameButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    minHeight: Control.minTouch,
-  },
-  nameText: {
-    flexShrink: 1,
-    fontSize: FontSize.title3,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  namePlaceholder: {
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  nameError: {
-    color: Colors.error,
-  },
-  name: {
-    minHeight: Control.minTouch,
-    padding: 0,
-    fontSize: FontSize.title3,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  nameErrorText: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.error,
-  },
-  // 아이콘 끝이 아래 칸의 오른쪽 끝과 맞는다.
-  delete: {
-    alignSelf: "flex-start",
-    alignItems: "flex-end",
-    justifyContent: "center",
-    width: Control.minTouch,
-    height: Control.minTouch,
-  },
-  customRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    gap: Spacing.sm,
   },
   customToggle: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.xs,
-    minHeight: Control.minTouch,
+    gap: Spacing.sm,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.surfaceContainerHigh,
+  },
+  checkboxOn: {
+    backgroundColor: Colors.primary,
   },
   customLabel: {
     fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
+    color: Colors.onSurfaceVariant,
   },
-  infoButton: {
-    width: Control.minTouch,
-    height: Control.minTouch,
+  customLabelOn: {
+    color: Colors.primary,
+  },
+  deleteText: {
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.error,
+  },
+  iconSlot: {
+    alignItems: "center",
+  },
+  nameGroup: {
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  nameButton: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: Spacing.xs,
+    minHeight: Control.minTouch,
+    paddingHorizontal: Spacing.base,
+    borderRadius: Radius.lg,
+  },
+  nameButtonError: {
+    backgroundColor: Colors.errorTint,
+  },
+  chevronSpacer: {
+    width: CHEVRON_SIZE,
+  },
+  name: {
+    flexShrink: 1,
+    textAlign: "center",
+    fontSize: FontSize.title2,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+  },
+  namePlaceholder: {
+    fontWeight: FontWeight.regular,
+    color: Colors.error,
+  },
+  customName: {
+    ...fieldBox,
+    alignSelf: "stretch",
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
+    textAlign: "center",
+    fontSize: FontSize.title2,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+  },
+  customNameError: {
+    backgroundColor: Colors.errorTint,
+    color: Colors.error,
+  },
+  nickname: {
+    ...fieldBox,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.onSurface,
   },
 });

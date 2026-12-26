@@ -48,6 +48,8 @@ export const Colors = {
   errorContainer: "#FFE5E3",
   onError: "#FFFFFF",
   errorTint: "rgba(201, 0, 15, 0.07)",
+  /** 고칠 항목이 있는 카드. 흰 카드보다 아주 옅게 붉다. */
+  errorSurface: "#FFF7F6",
 
   // Text
   onSurface: "#000000",

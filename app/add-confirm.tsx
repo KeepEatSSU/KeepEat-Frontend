@@ -7,7 +7,6 @@ import { useToast } from "@/components/Toast";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
   Glass,
@@ -353,11 +352,10 @@ export default function AddConfirmScreen() {
           // 스크롤. KAV가 영역 제어, 이건 자동 스크롤 — 이중 보강.
           automaticallyAdjustKeyboardInsets
         >
-          {/* 아래 모든 카드에 함께 쓰이는 값이라 재료 카드와 달리 배경 위에 둔다. */}
+          {/* 아래 모든 카드에 함께 쓰이는 값이라 카드 밖 맨 위에 크게 둔다. */}
           <ExpandableDatePicker
             label="구매일자"
-            note="모든 재료에 적용"
-            onPage
+            variant="compact"
             value={purchaseDate}
             // 달력은 maximumDate 로 막히지만 빠른 이동(+1일/+7일)은 상한을 보지
             // 않는다 — 미래 구매일이 등록되지 않게 여기서 한 번 더 자른다 (detail 과 동일).
@@ -499,15 +497,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
     paddingBottom: Glass.bottomBarClearance,
-    gap: Spacing.md,
+    gap: Spacing.xl,
   },
 
   // Add more
   addMoreBtn: {
-    flexDirection: "row",
-    minHeight: Control.rowHeight,
+    paddingVertical: Spacing.xxl,
     borderRadius: Radius.xl,
-    backgroundColor: Colors.surfaceContainerLowest,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: Colors.outlineVariant,
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
@@ -515,7 +514,7 @@ const styles = StyleSheet.create({
   addMoreText: {
     fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    color: Colors.primary,
+    color: Colors.onSurfaceVariant,
   },
   inlineValidation: {
     flexDirection: "row",

@@ -7,7 +7,7 @@ import {
   NavigationHeader,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
-import { Field, FieldCard, fieldInput } from "@/components/Field";
+import { FieldError } from "@/components/Field";
 import { StorageExpirySection } from "@/components/StorageExpirySection";
 import { TextInput } from "@/components/Text";
 import {
@@ -31,10 +31,16 @@ import { ErrorScreen } from "@/components/ErrorScreen";
 import { withParticle } from "@/utils/koreanParticle";
 import { IngredientIcon } from "@/components/IngredientIcon";
 import { useToast } from "@/components/Toast";
-import { Colors, Glass, Spacing } from "@/constants/theme";
+import {
+  Colors,
+  FontSize,
+  FontWeight,
+  Glass,
+  Radius,
+  Spacing,
+} from "@/constants/theme";
 import {
   UNITS,
-  STORAGE_OPTIONS,
   type Ingredient,
   type Unit,
   type StorageType,
@@ -64,16 +70,6 @@ function sameDay(a: Date, b: Date): boolean {
     a.getDate() === b.getDate()
   );
 }
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-/* ── Storage Chips ── */
-
-const STORAGE_SEGMENTS = STORAGE_OPTIONS.map(({ key, label }) => ({
-  value: key,
-  label,
-  accessibilityLabel: `${label} 보관 방법`,
-}));
 
 // ─── Detail Screen ────────────────────────────────────────────────────────────
 
@@ -274,6 +270,7 @@ function DetailEditor({
   // ── State ──
   const [name] = useState(init.name);
   const [nickname, setNickname] = useState(init.nickname);
+  const [nicknameFocused, setNicknameFocused] = useState(false);
   const [capacity, setCapacity] = useState(init.capacity);
   const [unit, setUnit] = useState<Unit>(init.unit);
   const [purchaseDate, setPurchaseDate] = useState(init.purchaseDate);
@@ -565,37 +562,49 @@ function DetailEditor({
           <IngredientIcon
             ingredientId={masterIngredientId}
             isCustom={isCustom}
-            size={104}
+            size={88}
           />
         </View>
 
-        <FieldCard style={styles.group}>
-          {/* 마스터 항목의 별명은 선택 입력이고 이름은 헤더에 있다. 커스텀 항목은
-              이 칸이 곧 표시 이름이라 필수. 서버 customName 상한은 100자 —
-              초과하면 PATCH 가 409 DATA_CONFLICT 로 실패해 원인을 알 수 없다. */}
-          <Field
-            label={nicknameIsDisplayName ? "이름" : "별명"}
-            errorText={nameError}
+        {/* 별명은 이 화면의 큰 제목이다. 누르면 옅은 초록 배경이 깔린다. */}
+        <View style={styles.hero}>
+          <View
+            style={[
+              styles.heroInputWrap,
+              nicknameFocused && styles.heroInputWrapFocused,
+            ]}
           >
             <TextInput
               value={nickname}
               onChangeText={setNickname}
-              style={fieldInput}
+              onFocus={() => setNicknameFocused(true)}
+              onBlur={() => setNicknameFocused(false)}
+              style={styles.heroInput}
               multiline
               returnKeyType="done"
               blurOnSubmit
+              // 서버 customName 상한 — 초과하면 PATCH 가 409 DATA_CONFLICT 로
+              // 실패해 원인을 알 수 없다.
               maxLength={100}
+              // 마스터 항목의 별명은 선택 입력이고 이름은 이미 헤더에 있다.
+              // 커스텀 항목은 이 칸이 곧 표시 이름이라 필수.
               placeholder={
-                nicknameIsDisplayName ? "이름을 입력해주세요" : "선택"
+                nicknameIsDisplayName ? "이름을 입력해주세요" : "별명 (선택)"
               }
               placeholderTextColor={Colors.outline}
               accessibilityLabel={
                 nicknameIsDisplayName ? "이름" : "별명 (선택)"
               }
             />
-          </Field>
+          </View>
+          <View style={styles.heroUnderline} />
+          <FieldError text={nameError} />
+        </View>
+
+        <View style={styles.controls}>
           <CapacityInput
             label="수량"
+            onPage
             value={capacity}
             unit={unit}
             onValueChange={setCapacity}
@@ -604,13 +613,15 @@ function DetailEditor({
           />
           <ExpandableDatePicker
             label="구매일자"
+            onPage
             value={purchaseDate}
             onChange={handlePurchaseDateChange}
             maximumDate={today}
+            suffix="구매"
           />
           <StorageExpirySection
+            onPage
             storage={storage}
-            storageOptions={STORAGE_SEGMENTS}
             onStorageChange={handleStorageChange}
             ingredientId={masterIngredientId}
             purchaseDate={purchaseDate}
@@ -618,7 +629,7 @@ function DetailEditor({
             onExpirationChange={setExpirationDate}
             expirationError={expiryError}
           />
-        </FieldCard>
+        </View>
       </ScrollView>
 
       {/* ── Bottom-fixed save action ── */}
@@ -701,7 +712,36 @@ const styles = StyleSheet.create({
     marginTop: Spacing.base,
   },
 
-  group: {
-    marginTop: Spacing.lg,
+  hero: {
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginTop: Spacing.base,
+    marginBottom: Spacing.xxl,
+  },
+  heroInputWrap: {
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  heroInputWrapFocused: {
+    backgroundColor: Colors.primaryTint,
+  },
+  heroInput: {
+    fontSize: FontSize.title1,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+    textAlign: "center",
+    padding: 0,
+    margin: 0,
+  },
+  heroUnderline: {
+    height: 4,
+    width: "80%",
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primaryContainer,
+    opacity: 0.25,
+  },
+  controls: {
+    gap: Spacing.xl,
   },
 });

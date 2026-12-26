@@ -1,9 +1,9 @@
 // ExpandableDatePicker
-// 날짜 입력. 날짜 버튼을 누르면 바로 아래로 달력이 펼쳐진다. 카드 안에서는 카드 폭의
-// 버튼이고, 화면 배경 위(`onPage`)에서는 왼쪽 이름과 오른쪽 버튼의 한 줄이다.
+// 날짜 입력. 누르면 바로 아래로 달력이 펼쳐진다. 기본은 가운데 정렬한 입력 칸이고,
+// `compact`는 화면 맨 위 기준 날짜용으로 상자 없이 라벨 위, 큰 날짜 아래로 쌓는다.
 
-import { useState, useEffect, useMemo, type ReactNode } from "react";
-import { Field, FieldError, fieldBox } from "@/components/Field";
+import { useState, useEffect, useMemo } from "react";
+import { FieldLabel, fieldBox, fieldBoxOnPage } from "@/components/Field";
 import { Text } from "@/components/Text";
 import {
   View,
@@ -24,6 +24,7 @@ import type { DateData } from "react-native-calendars";
 import { Pill } from "@/components/Pill";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
   Press,
@@ -140,24 +141,21 @@ interface ExpandableDatePickerProps {
   /** null 이면 아직 날짜가 없다. */
   value: Date | null;
   onChange: (date: Date) => void;
-  /** 입력 이름. */
+  /** 라벨. 묶음에 이미 라벨이 있으면 `hideLabel`로 화면에서만 뺀다. */
   label: string;
-  /** 이름 뒤의 옅은 보충 글자. */
-  note?: string;
+  hideLabel?: boolean;
+  /** 이미 회색 묶음 안이라 칸을 다시 칠하지 않는다. */
+  inGroup?: boolean;
   /** 주면 날짜 대신 이 글자를 보이고, 달력에도 고른 날을 표시하지 않는다. */
   placeholder?: string;
-  /** 카드가 아니라 화면 배경 위에 바로 둘 때. */
+  variant?: "default" | "compact";
+  /** 카드가 아니라 화면 배경 위에 둘 때. */
   onPage?: boolean;
   minimumDate?: Date;
   maximumDate?: Date;
   disabled?: boolean;
   disabledText?: string;
   suffix?: string;
-  errorText?: string;
-  /** 이름과 날짜 버튼 사이(빠른 선택). */
-  above?: ReactNode;
-  /** 날짜 버튼 아래의 옅은 설명. */
-  helper?: string;
 }
 
 // ─── Custom day renderer (Task 2: today vs selected hierarchy) ────────────────
@@ -227,17 +225,16 @@ export function ExpandableDatePicker({
   value,
   onChange,
   label,
-  note,
+  hideLabel = false,
+  inGroup = false,
   placeholder,
+  variant = "default",
   onPage = false,
   minimumDate,
   maximumDate,
   disabled = false,
   disabledText,
   suffix,
-  errorText = "",
-  above,
-  helper,
 }: ExpandableDatePickerProps) {
   const [expanded, setExpanded] = useState(false);
   // 아직 정해지지 않은 날짜는 오늘을 기준으로 달력을 연다.
@@ -298,35 +295,44 @@ export function ExpandableDatePicker({
 
   const calendarKey = currentMonth.slice(0, 7);
 
-  const button = (
-    <Pressable
-      onPress={toggle}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={`${label} ${dateText} 선택`}
-      accessibilityState={{ disabled, expanded }}
-      style={({ pressed }) => [
-        styles.dateButton,
-        onPage && styles.dateButtonOnPage,
-        disabled && styles.dateButtonDisabled,
-        pressed && Press.filled,
-      ]}
-    >
-      <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
-      <Text
-        style={[
-          styles.dateText,
-          !hasDate && styles.datePlaceholder,
-          expanded && styles.dateTextExpanded,
+  const isCompact = variant === "compact";
+  const text = disabled ? (disabledText ?? dateText) : dateText;
+
+  return (
+    <View style={styles.container}>
+      {!isCompact && !hideLabel && <FieldLabel label={label} />}
+      <Pressable
+        onPress={toggle}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${dateText} 선택`}
+        accessibilityState={{ disabled, expanded }}
+        style={({ pressed }) => [
+          isCompact ? styles.headerCompact : styles.header,
+          onPage && !isCompact && fieldBoxOnPage,
+          inGroup && styles.headerInGroup,
+          disabled && styles.headerDisabled,
+          pressed && Press.plain,
         ]}
       >
-        {disabled ? (disabledText ?? dateText) : dateText}
-      </Text>
-    </Pressable>
-  );
-
-  const calendar = (
-    <>
+        {isCompact ? (
+          <View style={styles.compactText}>
+            <FieldLabel label={label} />
+            <Text style={styles.compactDate}>{text}</Text>
+          </View>
+        ) : (
+          <Text style={[styles.dateText, !hasDate && styles.datePlaceholder]}>
+            {text}
+          </Text>
+        )}
+        {!disabled && (
+          <Ionicons
+            name={expanded ? "chevron-up" : "calendar-outline"}
+            size={isCompact ? 20 : 18}
+            color={Colors.onSurfaceVariant}
+          />
+        )}
+      </Pressable>
       {expanded && !disabled && (
         <Animated.View
           entering={FadeIn.duration(180)}
@@ -368,32 +374,7 @@ export function ExpandableDatePicker({
           </View>
         </Animated.View>
       )}
-    </>
-  );
-
-  if (onPage) {
-    return (
-      <View style={styles.page}>
-        <View style={styles.pageRow}>
-          <View style={styles.pageLabelWrap}>
-            <Text style={styles.pageLabel}>{label}</Text>
-            {note !== undefined && <Text style={styles.helper}>{note}</Text>}
-          </View>
-          {button}
-        </View>
-        <FieldError text={errorText} />
-        {calendar}
-      </View>
-    );
-  }
-
-  return (
-    <Field label={label} note={note} errorText={errorText}>
-      {above}
-      {button}
-      {helper !== undefined && <Text style={styles.helper}>{helper}</Text>}
-      {calendar}
-    </Field>
+    </View>
   );
 }
 
@@ -402,64 +383,56 @@ export function ExpandableDatePicker({
 const CELL_SIZE = 36;
 
 const styles = StyleSheet.create({
-  page: {
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.base,
+  container: {
+    gap: Spacing.xs,
   },
-  pageRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.md,
-  },
-  // 좁으면 보충 글자가 통째로 다음 줄로 내려간다.
-  pageLabelWrap: {
-    flexShrink: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    columnGap: Spacing.sm,
-  },
-  pageLabel: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
-    color: Colors.onSurface,
-  },
-  helper: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-  dateButton: {
+  header: {
     ...fieldBox,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
   },
-  dateButtonOnPage: {
-    backgroundColor: Colors.surfaceContainerLowest,
+  headerInGroup: {
+    backgroundColor: "transparent",
   },
-  dateButtonDisabled: {
+  headerDisabled: {
     opacity: 0.6,
+  },
+  headerCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: Control.minTouch,
+  },
+  compactText: {
+    flex: 1,
+    gap: Spacing.xxs,
+  },
+  compactDate: {
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
   },
   dateText: {
     flexShrink: 1,
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   datePlaceholder: {
-    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
-  dateTextExpanded: {
-    color: Colors.primary,
-  },
+  // 펼친 달력은 흰 판으로 떠 보인다.
   expandWrap: {
-    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+    padding: Spacing.base,
+    gap: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   quickActionsRow: {
     flexDirection: "row",

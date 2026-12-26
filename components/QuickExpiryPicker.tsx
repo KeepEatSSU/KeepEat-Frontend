@@ -1,12 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { Text } from "@/components/Text";
-import { Pressable, StyleSheet } from "react-native";
-import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   Colors,
   FontSize,
@@ -74,24 +68,6 @@ export function QuickExpiryPicker({
 }: QuickExpiryPickerProps) {
   const match = useStorageWindow(ingredientId, storage);
 
-  // 보관 방법이 바뀌면 기준 부분을 짧게 움직여 결과가 달라진 것을 알린다.
-  // 완전히 숨겼다 띄우지 않으므로 움직임이 끊겨도 내용은 보인다.
-  const change = useSharedValue(0);
-  const shownStorage = useRef(storage);
-  useEffect(() => {
-    if (shownStorage.current === storage) return;
-    shownStorage.current = storage;
-    change.set(1);
-    // 시스템의 동작 줄이기가 켜져 있으면 바로 끝난다.
-    change.set(
-      withTiming(0, { duration: 200, reduceMotion: ReduceMotion.System }),
-    );
-  }, [storage, change]);
-  const changedStyle = useAnimatedStyle(() => ({
-    opacity: 1 - change.get() * 0.6,
-    transform: [{ translateY: change.get() * -Spacing.sm }],
-  }));
-
   if (!match) return null;
 
   const apply = (days: number) => {
@@ -121,7 +97,7 @@ export function QuickExpiryPicker({
   })();
 
   return (
-    <Animated.View style={[styles.buttons, changedStyle]}>
+    <View style={styles.buttons}>
       <Btn
         prefix="최소"
         days={minDays}
@@ -140,7 +116,7 @@ export function QuickExpiryPicker({
         active={activeMetric === "max"}
         onPress={() => apply(maxDays)}
       />
-    </Animated.View>
+    </View>
   );
 }
 
@@ -194,11 +170,10 @@ const styles = StyleSheet.create({
   },
   btn: {
     flex: 1,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.sm + 2,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.outlineVariant,
+    backgroundColor: Colors.surfaceContainerLowest,
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.xxs,
@@ -207,8 +182,7 @@ const styles = StyleSheet.create({
     ...Press.filled,
   },
   btnActive: {
-    backgroundColor: Colors.primaryTint,
-    borderColor: "transparent",
+    backgroundColor: Colors.primary,
   },
   btnActivePressed: {
     ...Press.filled,
@@ -219,7 +193,7 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
   },
   btnPrefixActive: {
-    color: Colors.primary,
+    color: Colors.onPrimary,
   },
   btnValue: {
     fontSize: FontSize.subheadline,
@@ -227,6 +201,6 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
   },
   btnValueActive: {
-    color: Colors.primary,
+    color: Colors.onPrimary,
   },
 });
