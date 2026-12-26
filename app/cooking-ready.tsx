@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
+  HeaderLogo,
   HeaderSpacer,
-  HeaderTitle,
-  NavigationHeader,
+  PlainHeader,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
 import { Text } from "@/components/Text";
@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
+  CookingColors,
   FontSize,
   FontWeight,
   Glass,
@@ -184,16 +185,20 @@ export default function CookingReadyScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={styles.circleTop} />
+      <View style={styles.circleBottom} />
+
       {/* ── Header ── */}
-      <NavigationHeader>
-        <HeaderButton
+      <PlainHeader>
+        <HeaderIcon
           icon="close"
+          iconColor={Colors.primary}
           onPress={() => setExitModalVisible(true)}
           accessibilityLabel="닫기"
         />
-        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderLogo color={CookingColors.logo} />
         <HeaderSpacer />
-      </NavigationHeader>
+      </PlainHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -277,6 +282,7 @@ export default function CookingReadyScreen() {
       <GlassBottomBar
         contentStyle={styles.bottomArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
+        fadeColors={CookingColors.bottomFade}
       >
         <Button
           label="바로 요리하러 가기"
@@ -315,11 +321,30 @@ export default function CookingReadyScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: CookingColors.background,
   },
   centered: {
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  circleTop: {
+    position: "absolute",
+    top: -40,
+    right: -40,
+    width: 200,
+    height: 200,
+    borderRadius: Radius.full,
+    backgroundColor: CookingColors.circleTop,
+  },
+  circleBottom: {
+    position: "absolute",
+    bottom: -60,
+    left: -60,
+    width: 280,
+    height: 280,
+    borderRadius: Radius.full,
+    backgroundColor: CookingColors.circleBottom,
   },
 
   // Scroll
@@ -331,23 +356,24 @@ const styles = StyleSheet.create({
 
   // Hero
   hero: {
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.xl,
+    marginTop: Spacing.xxl,
+    marginBottom: Spacing.xxl,
     alignSelf: "stretch",
   },
   heroTitle: {
-    fontSize: FontSize.title1,
+    fontSize: FontSize.largeTitle,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
+    textAlign: "center",
   },
 
   // Glass card
   glassCard: {
     width: "100%",
     borderRadius: Radius.xxl,
-    padding: Spacing.lg,
+    padding: Spacing.xl,
     backgroundColor: Colors.surfaceContainerLowest,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.xxl,
   },
 
   // Card header with mini portions
@@ -355,12 +381,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.lg,
   },
   cardTitle: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurfaceVariant,
   },
   portionChip: {
     flexDirection: "row",
@@ -374,7 +400,7 @@ const styles = StyleSheet.create({
   },
   portionChipText: {
     fontSize: FontSize.footnote,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
   },
 
@@ -388,11 +414,11 @@ const styles = StyleSheet.create({
   checkName: {
     flex: 1,
     fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   checkQty: {
-    fontSize: FontSize.subheadline,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
@@ -405,8 +431,8 @@ const styles = StyleSheet.create({
 
   // Missing section
   missingLabel: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.semiBold,
     color: Colors.outline,
     marginBottom: Spacing.sm,
   },
@@ -418,16 +444,16 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
   missingQty: {
-    fontSize: FontSize.subheadline,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
   // Confirmation
   confirmMessage: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSecondaryContainer,
     textAlign: "center",
   },
 

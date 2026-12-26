@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
+  HeaderLogo,
   HeaderSpacer,
-  HeaderTitle,
-  NavigationHeader,
+  PlainHeader,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
 import { Text } from "@/components/Text";
@@ -25,6 +25,7 @@ import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import {
   Colors,
+  CookingColors,
   FontSize,
   FontWeight,
   Glass,
@@ -470,15 +471,16 @@ export default function CookingStepScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <NavigationHeader>
-        <HeaderButton
+      <PlainHeader>
+        <HeaderIcon
           icon="close"
+          iconColor={Colors.primary}
           onPress={() => setExitModalVisible(true)}
           accessibilityLabel="닫기"
         />
-        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderLogo color={CookingColors.logo} />
         <HeaderSpacer />
-      </NavigationHeader>
+      </PlainHeader>
 
       {/* ── Step Counter ── */}
       <View style={styles.stepCounter}>
@@ -599,10 +601,11 @@ export default function CookingStepScreen() {
       <GlassBottomBar
         contentStyle={styles.bottomNav}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
+        fadeColors={CookingColors.bottomFade}
       >
         <Button
           label="이전"
-          variant="gray"
+          variant="tinted"
           leadingIcon="chevron-back"
           onPress={goPrev}
           disabled={isFirst}
@@ -647,7 +650,7 @@ export default function CookingStepScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: CookingColors.background,
   },
   centered: {
     alignItems: "center",
@@ -662,7 +665,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   stepCurrent: {
-    fontSize: FontSize.title1,
+    fontSize: FontSize.stepNumber,
     fontWeight: FontWeight.bold,
     color: Colors.primary,
   },
@@ -689,7 +692,7 @@ const styles = StyleSheet.create({
   // Glass card
   glassCard: {
     borderRadius: Radius.xxl,
-    padding: Spacing.lg,
+    padding: Spacing.xl,
     backgroundColor: Colors.surfaceContainerLowest,
     marginBottom: Spacing.xxl,
   },
@@ -699,7 +702,7 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
   },
   timeChipInline: {
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
     backgroundColor: "rgba(0, 109, 55, 0.10)",
     paddingHorizontal: Spacing.xxs,
@@ -720,8 +723,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   timerLabel: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.bold,
     color: Colors.outline,
     marginBottom: Spacing.xs,
   },
@@ -751,14 +754,14 @@ const styles = StyleSheet.create({
   timerAdjustBtn: {
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
     backgroundColor: Colors.surfaceContainer,
     minHeight: Control.minTouch,
     justifyContent: "center",
   },
   timerAdjustText: {
     fontSize: FontSize.subheadline,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurfaceVariant,
   },
   timerPlayBtn: {

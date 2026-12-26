@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import {
-  HeaderButton,
+  HeaderIcon,
+  HeaderLogo,
   HeaderSpacer,
-  HeaderTitle,
-  NavigationHeader,
+  PlainHeader,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
 import { Text } from "@/components/Text";
@@ -22,6 +22,7 @@ import { CommonActions, useNavigation } from "@react-navigation/native";
 import ConfettiCannon from "react-native-confetti-cannon";
 import {
   Colors,
+  CookingColors,
   FontSize,
   FontWeight,
   Glass,
@@ -30,6 +31,8 @@ import {
   Control,
 } from "@/constants/theme";
 import { ErrorScreen } from "@/components/ErrorScreen";
+import { StorageChip } from "@/components/StorageChip";
+import type { StorageType } from "@/constants/domain";
 import { GlassBottomBar } from "@/components/GlassBottomBar";
 import { useToast } from "@/components/Toast";
 import { getErrorCode, getErrorMessage, getErrorStatus } from "@/services/api";
@@ -47,6 +50,11 @@ import {
 import { createSubmitGuard } from "@/utils/submitGuard";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const STORAGE_TYPE: Record<
+  NonNullable<OwnedRecipeIngredientDto["storageType"]>,
+  StorageType
+> = { 냉장: "fridge", 냉동: "frozen", 실온: "room" };
 
 // 실측(BE-RCP-5): 일괄 삭제는 all-or-nothing. 이미 지워진 id 가 하나라도 섞이면
 // 404 + code USER_INGREDIENT_NOT_FOUND 로 전체가 실패하고 나머지도 지워지지
@@ -306,16 +314,17 @@ export default function CookingCompleteScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* ── Header ── */}
-      <NavigationHeader>
-        <HeaderButton
+      <PlainHeader>
+        <HeaderIcon
           icon="close"
+          iconColor={Colors.primary}
           onPress={handleBack}
           disabled={submitting}
           accessibilityLabel="닫기"
         />
-        <HeaderTitle>KeepEat</HeaderTitle>
+        <HeaderLogo color={CookingColors.logo} />
         <HeaderSpacer />
-      </NavigationHeader>
+      </PlainHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -367,7 +376,6 @@ export default function CookingCompleteScreen() {
         <View style={styles.cardList}>
           {ingredients.map((item) => {
             const isSelected = selectedIds.has(item.id);
-            const storageText = item.storageType ?? "";
             const hasNickname =
               !!item.customName && item.customName !== item.name;
             const showDaysLeft = typeof item.daysLeft === "number";
@@ -427,12 +435,15 @@ export default function CookingCompleteScreen() {
                       </Text>
                     )}
                   </View>
+                  {item.storageType && (
+                    <StorageChip type={STORAGE_TYPE[item.storageType]} />
+                  )}
                 </View>
 
-                {(storageText || purchaseText || dday) && (
+                {(purchaseText || dday) && (
                   <Text style={styles.toggleMeta}>
-                    {[storageText, purchaseText].filter(Boolean).join(" · ")}
-                    {(storageText || purchaseText) && dday ? " · " : ""}
+                    {purchaseText}
+                    {purchaseText && dday ? " · " : ""}
                     {dday && (
                       <Text style={[styles.toggleMeta, { color: ddayColor }]}>
                         {dday.text}
@@ -450,6 +461,7 @@ export default function CookingCompleteScreen() {
       <GlassBottomBar
         contentStyle={styles.bottomArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
+        fadeColors={CookingColors.bottomFade}
       >
         <Button
           label={selectedIds.size > 0
@@ -492,7 +504,7 @@ export default function CookingCompleteScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: CookingColors.background,
   },
   centered: {
     alignItems: "center",
@@ -508,7 +520,7 @@ const styles = StyleSheet.create({
   // Hero
   hero: {
     alignItems: "center",
-    marginTop: Spacing.xl,
+    marginTop: Spacing.xxl + Spacing.sm,
     marginBottom: Spacing.xxl,
   },
   heroTitle: {
@@ -521,14 +533,14 @@ const styles = StyleSheet.create({
   heroSubtitle: {
     fontSize: FontSize.headline,
     fontWeight: FontWeight.regular,
-    color: Colors.outline,
+    color: Colors.onSecondaryContainer,
     textAlign: "center",
   },
 
   // Section
   sectionLabel: {
     fontSize: FontSize.headline,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     marginBottom: Spacing.xs,
   },
@@ -568,7 +580,7 @@ const styles = StyleSheet.create({
   },
   toggleCard: {
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
     borderRadius: Radius.xl,
     borderWidth: 1.5,
     borderColor: "transparent",
