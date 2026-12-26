@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
-import { Chip } from "@/components/Chip";
 import {
-  HeaderButton,
+  HeaderIcon,
   HeaderSpacer,
   HeaderTitle,
-  NavigationHeader,
+  PlainHeader,
 } from "@/components/ScreenHeader";
 import { SearchField } from "@/components/SearchField";
 import { Text, TextInput } from "@/components/Text";
@@ -261,8 +260,8 @@ export function IngredientPickerSheet({
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={{ paddingTop: insets.top }}>
-            <NavigationHeader>
-              <HeaderButton
+            <PlainHeader>
+              <HeaderIcon
                 icon="chevron-back"
                 testID="ingredient-picker.close-button"
                 onPress={handleClose}
@@ -270,7 +269,7 @@ export function IngredientPickerSheet({
               />
               <HeaderTitle>식재료 선택</HeaderTitle>
               <HeaderSpacer />
-            </NavigationHeader>
+            </PlainHeader>
           </View>
 
           <View style={styles.searchContainer}>
@@ -583,15 +582,15 @@ function CategoryGridModal({
     <View style={styles.categoryModal}>
       {/* Header: X | "식재료 선택" | spacer */}
       <View style={{ paddingTop: insets.top }}>
-        <NavigationHeader>
-          <HeaderButton
+        <PlainHeader>
+          <HeaderIcon
             icon="close"
             onPress={onClose}
             accessibilityLabel="닫기"
           />
           <HeaderTitle>식재료 선택</HeaderTitle>
           <HeaderSpacer />
-        </NavigationHeader>
+        </PlainHeader>
       </View>
 
       {/* In-modal search (scoped to active category — placeholder updates
@@ -605,7 +604,7 @@ function CategoryGridModal({
       </View>
 
       {/* Horizontal tab bar */}
-      <View>
+      <View style={styles.tabBarContainer}>
         <ScrollView
           ref={tabScrollRef}
           horizontal
@@ -618,14 +617,21 @@ function CategoryGridModal({
           {categories.map((cat, idx) => {
             const isActive = idx === activeIndex;
             return (
-              <View key={cat.id} onLayout={onTabLayout(idx)}>
-                <Chip
-                  label={cat.name}
-                  active={isActive}
-                  onPress={() => handleTabPress(idx)}
-                  accessibilityRole="tab"
-                />
-              </View>
+              <Pressable
+                key={cat.id}
+                onPress={() => handleTabPress(idx)}
+                onLayout={onTabLayout(idx)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
+                style={styles.tab}
+              >
+                <Text
+                  style={[styles.tabText, isActive && styles.tabTextActive]}
+                >
+                  {cat.name}
+                </Text>
+                {isActive && <View style={styles.tabUnderline} />}
+              </Pressable>
             );
           })}
         </ScrollView>
@@ -782,7 +788,7 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     flex: 1,
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   list: {
     flex: 1,
@@ -865,7 +871,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xs,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surfaceContainerLow,
   },
   categoryCellName: {
     fontSize: FontSize.footnote,
@@ -886,10 +892,37 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
 
+  // 글자 탭. 고른 탭 아래 2px 선, 줄 전체 아래 가는 선으로 목록과 나눈다.
+  tabBarContainer: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.outlineVariant,
+  },
   tabBarContent: {
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+  },
+  tab: {
+    minHeight: Control.minTouch,
+    paddingHorizontal: Spacing.base,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabText: {
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
+    color: Colors.onSurfaceVariant,
+  },
+  tabTextActive: {
+    color: Colors.onSurface,
+    fontWeight: FontWeight.semiBold,
+  },
+  tabUnderline: {
+    position: "absolute",
+    bottom: 0,
+    left: Spacing.base,
+    right: Spacing.base,
+    height: 2,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primary,
   },
 
   // Per-page 3-column grid
@@ -928,7 +961,7 @@ const styles = StyleSheet.create({
     color: Colors.outline,
   },
   sectionLabel: {
-    fontSize: FontSize.footnote,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.sm,
@@ -941,8 +974,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     borderRadius: Radius.lg,
     minHeight: 56,
-    marginBottom: Spacing.sm,
-    backgroundColor: Colors.surfaceContainerLowest,
+    marginBottom: Spacing.xs,
   },
   rowLeft: {
     flex: 1,
@@ -951,7 +983,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   categoryItemSelected: {
-    backgroundColor: Colors.secondaryContainer,
+    backgroundColor: Colors.primaryTint,
   },
   categoryText: {
     fontSize: FontSize.body,
@@ -959,7 +991,7 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
   },
   categoryTextSelected: {
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.primary,
   },
   placeholderBlock: {
@@ -982,9 +1014,9 @@ const styles = StyleSheet.create({
   },
   customAddButton: {
     marginTop: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
+    borderRadius: Radius.lg,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
@@ -992,7 +1024,7 @@ const styles = StyleSheet.create({
   },
   customAddText: {
     fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
     color: Colors.onPrimary,
   },
 });
