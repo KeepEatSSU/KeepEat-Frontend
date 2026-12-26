@@ -46,7 +46,7 @@ export function SearchField({
   );
 }
 
-/** 검색 필드 옆의 필터 버튼. 적용된 개수가 있으면 강조색으로 채운다. */
+/** 검색창 아래 줄의 필터 버튼. 적용된 개수가 있으면 강조색으로 채운다. */
 export function FilterButton({
   activeCount,
   onPress,
@@ -58,6 +58,7 @@ export function FilterButton({
   return (
     <Pressable
       onPress={onPress}
+      hitSlop={{ top: Control.chipHitSlop, bottom: Control.chipHitSlop }}
       accessibilityRole="button"
       accessibilityLabel={active ? `필터, ${activeCount}개 적용됨` : "필터"}
       style={({ pressed }) => [
@@ -68,7 +69,7 @@ export function FilterButton({
     >
       <Ionicons
         name="options-outline"
-        size={18}
+        size={16}
         color={active ? Colors.onPrimary : Colors.onSurface}
       />
       <Text style={[styles.filterText, active && styles.filterTextActive]}>
@@ -101,16 +102,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    minHeight: Control.searchHeight,
+    minHeight: Control.chipHeight,
     paddingHorizontal: Spacing.base,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surfaceContainer,
   },
   filterActive: {
     backgroundColor: Colors.primary,
   },
   filterText: {
-    fontSize: FontSize.subheadline,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },

@@ -1,8 +1,8 @@
-/** 헤더 알림 버튼. 안 읽은 개수는 UITabBar 배지와 같은 규격(높이 19)으로 표시한다. */
+/** 헤더 알림 버튼. 안 읽은 개수는 아이콘 오른쪽 위에 높이 16 배지로 표시한다. */
 
 import { Text } from "@/components/Text";
 import { StyleSheet, View } from "react-native";
-import { HeaderButton } from "@/components/ScreenHeader";
+import { HeaderIcon } from "@/components/ScreenHeader";
 import {
   Colors,
   FontSize,
@@ -21,7 +21,7 @@ export function NotificationBell({ unreadCount, onPress }: Props) {
   const label = unreadCount > 9 ? "9+" : String(unreadCount);
 
   return (
-    <HeaderButton
+    <HeaderIcon
       icon="notifications-outline"
       onPress={onPress}
       testID="header.notification-bell"
@@ -34,17 +34,17 @@ export function NotificationBell({ unreadCount, onPress }: Props) {
           </Text>
         </View>
       )}
-    </HeaderButton>
+    </HeaderIcon>
   );
 }
 
 const styles = StyleSheet.create({
   badge: {
     position: "absolute",
-    top: -3,
-    right: -3,
-    minWidth: 19,
-    height: 19,
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
     paddingHorizontal: Spacing.xs,
     borderRadius: Radius.full,
     backgroundColor: Colors.badge,
@@ -52,8 +52,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: {
-    fontSize: FontSize.caption1,
-    fontWeight: FontWeight.semiBold,
+    fontSize: FontSize.tabLabel,
+    fontWeight: FontWeight.bold,
     color: Colors.onPrimary,
   },
 });

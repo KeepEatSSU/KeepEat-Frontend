@@ -148,12 +148,12 @@ test("formatDDay는 -0을 D-Day로, 유한하지 않은 값을 ∞/safe로 처�
   }
 });
 
-test("getDDayColor: 만료·임박은 error, 주의는 tertiary, 그 밖(알 수 없는 값 포함)은 보조 글자색", () => {
+test("getDDayColor: 만료·임박은 error, 주의는 tertiary, 그 밖(알 수 없는 값 포함)은 primary", () => {
   assert.equal(getDDayColor("expired"), Colors.error);
   assert.equal(getDDayColor("urgent"), Colors.error);
   assert.equal(getDDayColor("caution"), Colors.tertiary);
-  assert.equal(getDDayColor("safe"), Colors.outline);
-  assert.equal(getDDayColor("처음 보는 상태"), Colors.outline);
+  assert.equal(getDDayColor("safe"), Colors.primary);
+  assert.equal(getDDayColor("처음 보는 상태"), Colors.primary);
 });
 
 // ─── getDDayInfo: Date 입력 (현재 앱의 실사용 경로) ─────────────────────────────

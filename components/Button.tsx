@@ -2,6 +2,7 @@
  * 화면과 시트의 버튼(UIButton large, 캡슐). 한 화면의 `primary` 는 하나만 둔다.
  *   primary      주 동작
  *   gray         취소·보조 동작
+ *   tinted       조리 단계의 이전
  *   destructive  삭제처럼 되돌릴 수 없는 동작
  */
 
@@ -31,9 +32,13 @@ const VARIANTS = {
     background: Colors.buttonGray,
     foreground: Colors.onSurface,
   },
+  tinted: {
+    background: Colors.secondaryContainer,
+    foreground: Colors.onSecondaryContainer,
+  },
   destructive: {
-    background: Colors.buttonGray,
-    foreground: Colors.error,
+    background: Colors.error,
+    foreground: Colors.onError,
   },
 } as const;
 

@@ -66,25 +66,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLowest,
+    backgroundColor: Colors.surfaceContainer,
   },
   active: {
     backgroundColor: Colors.primary,
   },
   // 항목이 없는 분류. 라벨과 개수는 읽을 수 있게 남긴다.
   disabled: {
-    backgroundColor: Colors.surfaceContainer,
+    backgroundColor: Colors.surfaceContainerLow,
     opacity: 0.5,
   },
   label: {
-    fontSize: FontSize.subheadline,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
   },
   labelActive: {
-    fontWeight: FontWeight.semiBold,
+    fontWeight: FontWeight.bold,
   },
   count: {
     fontSize: FontSize.caption1,
-    fontWeight: FontWeight.regular,
+    fontWeight: FontWeight.bold,
   },
 });

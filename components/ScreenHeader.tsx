@@ -44,6 +44,16 @@ export function LargeTitleHeader({
   );
 }
 
+/** 배경 없는 아이콘 버튼만 두는 한 줄. 왼쪽에 뒤로·닫기, 오른쪽에 보조 동작을 둔다. */
+export function PlainHeader({ children }: { children: ReactNode }) {
+  return <View style={styles.plain}>{children}</View>;
+}
+
+/** 탐색·내 레시피의 첫 줄. 큰 제목 없이 [검색창][알림] 을 둔다. */
+export function SearchHeader({ children }: { children: ReactNode }) {
+  return <View style={styles.search}>{children}</View>;
+}
+
 /**
  * 탭 화면이 아닌 화면의 한 줄. [왼쪽 버튼][제목][오른쪽 버튼] 순서로 자식을 넣고,
  * 한쪽 버튼이 없으면 `HeaderSpacer` 로 제목을 가운데에 맞춘다.
@@ -115,6 +125,39 @@ export function HeaderTextButton({
   );
 }
 
+/** 탭 화면 헤더의 아이콘 버튼. 배경 없이 검색창이나 로고 옆에 둔다. */
+export function HeaderIcon({
+  icon,
+  iconColor = Colors.onSurface,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof Pressable>, "style" | "children"> & {
+  icon: ComponentProps<typeof Ionicons>["name"];
+  iconColor?: string;
+  /** 배지처럼 버튼 위에 겹치는 요소. */
+  children?: ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...props}
+      style={({ pressed }) => [
+        styles.icon,
+        props.disabled && styles.disabled,
+        pressed && Press.plain,
+      ]}
+    >
+      <Ionicons name={icon} size={Control.navIcon} color={iconColor} />
+      {children}
+    </Pressable>
+  );
+}
+
+/** 추천·조리 화면 헤더 가운데의 앱 이름. */
+export function HeaderLogo({ color = Colors.primary }: { color?: string }) {
+  return <Text style={[styles.logo, { color }]}>KeepEat</Text>;
+}
+
 export function HeaderButton({
   icon,
   iconColor = Colors.onSurface,
@@ -143,6 +186,24 @@ export function HeaderButton({
 }
 
 const styles = StyleSheet.create({
+  plain: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: Control.navBarHeight,
+    // 아이콘의 빈 폭만큼 당겨 아이콘 끝을 본문과 맞춘다.
+    paddingHorizontal: Spacing.lg - (Control.minTouch - Control.navIcon) / 2,
+  },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    minHeight: Control.navBarHeight,
+    paddingLeft: Spacing.lg,
+    // 아이콘의 빈 폭만큼 당겨 오른쪽 끝을 카드와 맞춘다.
+    paddingRight: Spacing.lg - (Control.minTouch - Control.navIcon) / 2,
+    paddingBottom: Spacing.sm,
+  },
   large: {
     flexDirection: "row",
     alignItems: "center",
@@ -191,8 +252,18 @@ const styles = StyleSheet.create({
   sideRight: {
     alignItems: "flex-end",
   },
+  logo: {
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
+  },
   spacer: {
     width: Control.navButton,
+  },
+  icon: {
+    width: Control.minTouch,
+    height: Control.minTouch,
+    alignItems: "center",
+    justifyContent: "center",
   },
   button: {
     ...NavButton,

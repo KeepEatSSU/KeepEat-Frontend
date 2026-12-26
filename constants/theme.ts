@@ -78,6 +78,37 @@ export const Colors = {
   photoFill: "rgba(255, 255, 255, 0.20)",
 } as const;
 
+/**
+ * 소비기한 알약. 주의(노랑)만 흰 글자 대비가 1.9:1 이라 검은 글자를 쓴다.
+ */
+export const DDayColors = {
+  expired: { background: Colors.error, foreground: Colors.onPrimary },
+  urgent: { background: Colors.error, foreground: Colors.onPrimary },
+  caution: { background: "#F9A825", foreground: Colors.onSurface },
+  safe: { background: Colors.primary, foreground: Colors.onPrimary },
+} as const;
+
+/** 보관 장소 표시. 배경 위 글자 대비는 모두 4.5:1 이상이다. */
+export const StorageColors = {
+  fridge: { background: "#E8F5E9", foreground: "#166534" },
+  frozen: { background: "#E0F2FE", foreground: "#0369A1" },
+  room: { background: "#F5F5F4", foreground: "#44403C" },
+} as const;
+
+// 조리 준비·단계·완료 화면의 옅은 초록 바탕.
+export const CookingColors = {
+  background: "#F0FDF4",
+  logo: "#166534",
+  circleTop: "rgba(46, 204, 113, 0.08)",
+  circleBottom: "rgba(181, 241, 192, 0.12)",
+  /** 하단 버튼 뒤로 옅어지는 층(Glass.bottomBarFade 와 같은 단계). */
+  bottomFade: [
+    "rgba(240, 253, 244, 0)",
+    "rgba(240, 253, 244, 0.92)",
+    "rgba(240, 253, 244, 1)",
+  ],
+} as const;
+
 // ─── Typography ───────────────────────────────────────────────────────────────
 
 // HIG Typography, Dynamic Type 기본 크기(Large). 이름은 iOS 텍스트 스타일과 같다.
@@ -94,14 +125,20 @@ export const FontSize = {
   caption1: 12,
   caption2: 11, // HIG 최소 크기
   tabLabel: 10, // 탭 바 라벨 전용
-  /** 타이머·오류 코드 같은 큰 숫자. 텍스트 스타일 표에 없는 앱 전용 값. */
+  /** 조리 단계의 현재 번호. */
+  stepNumber: 48,
+  /** 타이머처럼 큰 숫자. 텍스트 스타일 표에 없는 앱 전용 값. */
   display: 56,
+  /** 전체 화면 오류의 상태 코드. */
+  errorCode: 96,
 } as const;
 
 type TypeMetrics = Record<number, { lineHeight: number; letterSpacing: number }>;
 
 /** iOS 행간(HIG). 자간은 시스템 글꼴이 크기별로 스스로 적용하므로 쓰이지 않는다. */
 const TYPE_SCALE_IOS: TypeMetrics = {
+  96: { lineHeight: 106, letterSpacing: 0 },
+  48: { lineHeight: 56, letterSpacing: 0 },
   56: { lineHeight: 64, letterSpacing: 0 },
   34: { lineHeight: 41, letterSpacing: 0 },
   28: { lineHeight: 34, letterSpacing: 0 },
@@ -121,6 +158,8 @@ const TYPE_SCALE_IOS: TypeMetrics = {
  * 더 크고 넓어서 행간을 늘리고 자간을 크기의 약 2% 만큼 좁힌다.
  */
 const TYPE_SCALE_ANDROID: TypeMetrics = {
+  96: { lineHeight: 110, letterSpacing: -2 },
+  48: { lineHeight: 58, letterSpacing: -1 },
   56: { lineHeight: 66, letterSpacing: -1 },
   34: { lineHeight: 44, letterSpacing: -0.7 },
   28: { lineHeight: 37, letterSpacing: -0.6 },
@@ -212,6 +251,8 @@ export const Control = {
   /** 보조 버튼·칩 높이(UIButton medium). 터치 영역은 hitSlop 으로 44 를 채운다. */
   chipHeight: 34,
   chipHitSlop: 5,
+  /** 한 줄에 맞춘 칩(FilterChipRow). */
+  fittedChipHeight: 36,
   /** 묶음 목록 행 최소 높이. */
   rowHeight: 53,
   /** 입력 필드. 묶음 목록의 한 행과 같은 모양이다. */
@@ -252,6 +293,12 @@ export const NavButton = {
 export const SheetStyle = {
   container: {
     backgroundColor: Colors.surface,
+    borderTopLeftRadius: Radius.xxl,
+    borderTopRightRadius: Radius.xxl,
+  },
+  /** 칩, 입력칸, 행을 배경 위에 바로 두는 흰 시트. */
+  plain: {
+    backgroundColor: Colors.surfaceContainerLowest,
     borderTopLeftRadius: Radius.xxl,
     borderTopRightRadius: Radius.xxl,
   },

@@ -81,7 +81,7 @@ export function getDDayColor(status: string): string {
     case "caution":
       return Colors.tertiary;
     default:
-      return Colors.outline;
+      return Colors.primary;
   }
 }
 

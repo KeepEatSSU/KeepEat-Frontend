@@ -18,6 +18,8 @@ type BottomGlassSurfaceProps = {
   contentStyle?: StyleProp<ViewStyle>;
   paddingBottomMin?: number;
   paddingBottomExtra?: number;
+  /** 화면 바탕이 기본 회색이 아닐 때의 옅어지는 색. */
+  fadeColors?: readonly [string, string, ...string[]];
   testID?: string;
 };
 
@@ -27,6 +29,7 @@ export function BottomGlassSurface({
   contentStyle,
   paddingBottomMin = Glass.bottomBarPaddingBottomMin,
   paddingBottomExtra = 0,
+  fadeColors = Glass.bottomBarFade,
   testID,
 }: BottomGlassSurfaceProps) {
   const insets = useSafeAreaInsets();
@@ -40,7 +43,7 @@ export function BottomGlassSurface({
       testID={testID}
     >
       <LinearGradient
-        colors={Glass.bottomBarFade}
+        colors={fadeColors}
         locations={Glass.bottomBarFadeLocations}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
