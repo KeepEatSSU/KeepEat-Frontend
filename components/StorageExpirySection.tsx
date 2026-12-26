@@ -1,25 +1,17 @@
 /**
- * 보관 방법과 소비기한을 한 카드로 잇는다. 위에서 고른 보관 방법에 따라 가운데
- * 기준(최소·평균·최대)이 바뀌고, 그 결과가 맨 아래 날짜다. 하나의 흐름이라
- * 사이에 구분선을 넣지 않는다.
+ * 재료 카드 안에서 이어지는 보관 방법과 소비기한. 고른 보관 방법에 따라 바로
+ * 아래 기준(최소·평균·최대)이 바뀌고, 그 결과가 맨 아래 날짜다.
  */
 
 import { ExpandableDatePicker } from "@/components/ExpandableDatePicker";
-import { FieldError, FieldLabel } from "@/components/FormRow";
-import { QuickExpiryPicker } from "@/components/QuickExpiryPicker";
-import { SegmentedControl } from "@/components/SegmentedControl";
-import { Text } from "@/components/Text";
-import type { StorageType } from "@/constants/domain";
+import { Field } from "@/components/Field";
 import {
-  Colors,
-  Control,
-  FontSize,
-  FontWeight,
-  Radius,
-  Spacing,
-} from "@/constants/theme";
+  QuickExpiryPicker,
+  useStorageWindow,
+} from "@/components/QuickExpiryPicker";
+import { ChoiceChips } from "@/components/ChoiceChips";
+import type { StorageType } from "@/constants/domain";
 import type { ComponentProps } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 export function StorageExpirySection({
   storage,
@@ -34,12 +26,9 @@ export function StorageExpirySection({
   expirationError = "",
   expirationPlaceholder,
   expirationNote,
-  style,
 }: {
   storage: StorageType | null;
-  storageOptions: ComponentProps<
-    typeof SegmentedControl<StorageType>
-  >["options"];
+  storageOptions: ComponentProps<typeof ChoiceChips<StorageType>>["options"];
   onStorageChange: (storage: StorageType) => void;
   storageRequired?: boolean;
   storageError?: string;
@@ -53,74 +42,42 @@ export function StorageExpirySection({
   /** 주면 날짜 대신 이 안내를 보인다(아직 계산 전). */
   expirationPlaceholder?: string;
   expirationNote?: string;
-  style?: StyleProp<ViewStyle>;
 }) {
+  const window = useStorageWindow(ingredientId, storage);
   return (
-    <View style={[styles.card, style]}>
-      <View style={styles.storage}>
-        <FieldLabel
-          label="보관 방법"
-          note={storageRequired ? "필수" : undefined}
-          error={storageError !== ""}
-        />
-        <SegmentedControl
+    <>
+      <Field
+        label="보관 방법"
+        note={storageRequired ? "필수" : undefined}
+        errorText={storageError}
+      >
+        <ChoiceChips
           options={storageOptions}
           value={storage}
           onChange={onStorageChange}
           error={storageError !== ""}
-          style={styles.segmented}
         />
-      </View>
-      <FieldError text={storageError} />
-
-      {/* 기준 정보가 없으면 스스로 아무것도 그리지 않는다. */}
-      <QuickExpiryPicker
-        ingredientId={ingredientId}
-        storage={storage}
-        purchaseDate={purchaseDate}
-        expirationDate={expirationDate}
-        onPick={onExpirationChange}
-      />
-
+      </Field>
       <ExpandableDatePicker
         label="소비기한"
+        note={window && `${window.storageType} 보관 기준`}
         value={expirationDate}
         onChange={onExpirationChange}
         suffix="까지"
         placeholder={expirationPlaceholder}
         errorText={expirationError}
-        below={
-          expirationNote ? (
-            <Text style={styles.note}>{expirationNote}</Text>
-          ) : null
+        helper={expirationNote}
+        above={
+          // 기준 정보가 없으면 스스로 아무것도 그리지 않는다.
+          <QuickExpiryPicker
+            ingredientId={ingredientId}
+            storage={storage}
+            purchaseDate={purchaseDate}
+            expirationDate={expirationDate}
+            onPick={onExpirationChange}
+          />
         }
       />
-    </View>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.xl,
-    borderCurve: "continuous",
-    overflow: "hidden",
-    backgroundColor: Colors.surfaceContainerLowest,
-  },
-  storage: {
-    gap: Spacing.sm,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  segmented: {
-    minHeight: Control.minTouch,
-  },
-  note: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.sm,
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
-});

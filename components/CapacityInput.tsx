@@ -1,9 +1,9 @@
 // CapacityInput
-// 카드 폭을 쓰는 수량 조작부. 위 줄은 이름과 단위, 아래 줄은 증감 버튼 사이의
-// 큰 숫자 칸. 증감 폭은 단위마다 다르다(CAPACITY_STEP).
+// 수량과 단위를 한 줄에 나란히 둔다. 수량 칸 안에서 증감 버튼이 숫자를 사이에
+// 두고 양 끝에 있다. 증감 폭은 단위마다 다르다(CAPACITY_STEP).
 
 import { useEffect, useRef, useState } from "react";
-import { FieldError, FieldLabel } from "@/components/FormRow";
+import { Field, FieldError, fieldBox, fieldBoxError } from "@/components/Field";
 import { Text, TextInput } from "@/components/Text";
 import { Keyboard, Platform, View, Pressable, StyleSheet } from "react-native";
 import { KeyboardEvents } from "react-native-keyboard-controller";
@@ -11,11 +11,9 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
   Press,
-  Radius,
   Spacing,
 } from "@/constants/theme";
 import { CAPACITY_STEP, UNITS, type Unit } from "@/constants/domain";
@@ -136,14 +134,66 @@ export function CapacityInput({
     onValueChange(next);
   };
 
+  const shownText = editing ? draft : value != null ? String(value) : "";
   const isMin = current <= min;
   const isMax = current >= MAX_QUANTITY;
 
   return (
-    <View>
-      <View style={styles.wrap}>
-        <View style={styles.head}>
-          <FieldLabel label={label} error={hasError} />
+    <View style={styles.wrap}>
+      <View style={styles.row}>
+        <Field
+          label={label}
+          invalid={hasError || limitHit}
+          style={styles.quantity}
+        >
+          <View style={[styles.stepper, hasError && fieldBoxError]}>
+            <StepButton
+              icon="remove"
+              label={`${step}${unit} 줄이기`}
+              disabled={isMin}
+              onPress={() => tapAdjust(-1)}
+            />
+            <TextInput
+              ref={inputRef}
+              value={shownText}
+              placeholder="입력"
+              placeholderTextColor={hasError ? Colors.error : Colors.outline}
+              onFocus={() => {
+                setEditing(true);
+                setDraft(value != null ? String(value) : "");
+              }}
+              onBlur={commitDraft}
+              onChangeText={handleChangeText}
+              onSubmitEditing={commitDraft}
+              // 'numeric' 은 Android 에서 '.'·'-' 키, iOS 에서 '.' 키가 있는 패드라
+              // 정수 입력에 맞지 않다. number-pad 는 두 플랫폼 모두 숫자만
+              // (iOS 는 numeric 과 같이 return 키 없음 → onBlur 커밋 그대로).
+              keyboardType="number-pad"
+              returnKeyType="done"
+              selectTextOnFocus
+              // 6자리가 좁은 화면에서도 칸을 넘지 않게 한다.
+              maxFontSizeMultiplier={1.2}
+              accessibilityLabel={
+                value == null
+                  ? `현재 수량 미입력, 단위 ${unit}`
+                  : `현재 수량 ${value} ${unit}`
+              }
+              style={[
+                styles.value,
+                hasError && styles.valueError,
+                value == null && !editing && styles.valuePlaceholder,
+                shownText.length >= MAX_QUANTITY_DIGITS && styles.valueLong,
+              ]}
+            />
+            <StepButton
+              icon="add"
+              label={`${step}${unit} 늘리기`}
+              disabled={isMax}
+              onPress={() => tapAdjust(1)}
+            />
+          </View>
+        </Field>
+        <Field label="단위" style={styles.unit}>
           <Pressable
             onPress={() =>
               onUnitChange(UNITS[(UNITS.indexOf(unit) + 1) % UNITS.length])
@@ -156,73 +206,25 @@ export function CapacityInput({
             ]}
           >
             <Text style={styles.unitText}>{unit}</Text>
-            <Ionicons name="chevron-expand" size={16} color={Colors.primary} />
+            <Ionicons name="chevron-down" size={16} color={Colors.outline} />
           </Pressable>
-        </View>
-        <View style={styles.controls}>
-          <StepButton
-            icon="remove"
-            step={step}
-            label={`${step}${unit} 줄이기`}
-            disabled={isMin}
-            onPress={() => tapAdjust(-1)}
-          />
-          <TextInput
-            ref={inputRef}
-            value={editing ? draft : value != null ? String(value) : ""}
-            placeholder="입력"
-            placeholderTextColor={hasError ? Colors.error : Colors.outline}
-            onFocus={() => {
-              setEditing(true);
-              setDraft(value != null ? String(value) : "");
-            }}
-            onBlur={commitDraft}
-            onChangeText={handleChangeText}
-            onSubmitEditing={commitDraft}
-            // 'numeric' 은 Android 에서 '.'·'-' 키, iOS 에서 '.' 키가 있는 패드라
-            // 정수 입력에 맞지 않다. number-pad 는 두 플랫폼 모두 숫자만
-            // (iOS 는 numeric 과 같이 return 키 없음 → onBlur 커밋 그대로).
-            keyboardType="number-pad"
-            returnKeyType="done"
-            selectTextOnFocus
-            // 6자리가 좁은 화면에서도 칸을 넘지 않게 한다.
-            maxFontSizeMultiplier={1.2}
-            accessibilityLabel={
-              value == null
-                ? `현재 수량 미입력, 단위 ${unit}`
-                : `현재 수량 ${value} ${unit}`
-            }
-            style={[
-              styles.value,
-              hasError && styles.valueError,
-              value == null && !editing && styles.valuePlaceholder,
-            ]}
-          />
-          <StepButton
-            icon="add"
-            step={step}
-            label={`${step}${unit} 늘리기`}
-            disabled={isMax}
-            onPress={() => tapAdjust(1)}
-          />
-        </View>
+        </Field>
       </View>
-      {/* 상한 초과 안내가 있으면 호출부 오류보다 먼저 보여준다. 방금 막은 입력의 이유다. */}
+      {/* 좁은 칸 안에서 접히지 않게 두 칸 아래에 함께 둔다. 상한 초과 안내가 있으면
+          호출부 오류보다 먼저 보여준다. 방금 막은 입력의 이유다. */}
       <FieldError text={limitHit ? LIMIT_HINT : errorText} />
     </View>
   );
 }
 
-/** 증감 버튼. 한 번에 1이 아닌 단위는 바뀌는 양을 기호 옆에 적는다. */
+/** 증감 버튼. 한 번에 바뀌는 양은 접근성 라벨이 알린다. */
 function StepButton({
   icon,
-  step,
   label,
   disabled,
   onPress,
 }: {
   icon: "add" | "remove";
-  step: number;
   label: string;
   disabled: boolean;
   onPress: () => void;
@@ -231,6 +233,7 @@ function StepButton({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      hitSlop={{ left: 4, right: 4 }}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
@@ -240,12 +243,7 @@ function StepButton({
         pressed && Press.filled,
       ]}
     >
-      <Ionicons name={icon} size={Control.rowIcon} color={Colors.primary} />
-      {step !== 1 && (
-        <Text style={styles.stepText} maxFontSizeMultiplier={1.3}>
-          {step}
-        </Text>
-      )}
+      <Ionicons name={icon} size={20} color={Colors.primary} />
     </Pressable>
   );
 }
@@ -253,73 +251,57 @@ function StepButton({
 const styles = StyleSheet.create({
   wrap: {
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.base,
   },
-  head: {
+  row: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: Control.minTouch,
+    alignItems: "flex-start",
+    gap: Spacing.md,
   },
-  controls: {
+  quantity: {
+    flex: 1,
+  },
+  unit: {
+    flex: 1,
+  },
+  stepper: {
+    ...fieldBox,
     flexDirection: "row",
     alignItems: "stretch",
-    gap: Spacing.sm,
   },
   step: {
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.xxs,
-    minWidth: 68,
-    minHeight: Control.rowHeight,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainer,
+    width: 40,
   },
   stepDisabled: {
     opacity: 0.4,
   },
-  stepText: {
-    fontSize: FontSize.body,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.primary,
-  },
-  // 숫자가 이 카드에서 가장 크다. 테두리로 직접 쓰는 칸임을 보인다.
   value: {
     flex: 1,
-    minHeight: Control.rowHeight,
     padding: 0,
     margin: 0,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.outlineVariant,
     textAlign: "center",
     textAlignVertical: "center",
-    fontSize: FontSize.title1,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   valueError: {
-    borderColor: Colors.error,
     color: Colors.error,
   },
+  // 좁은 화면에서도 가장 긴 수가 잘리지 않는다.
+  valueLong: {
+    fontSize: FontSize.footnote,
+  },
   valuePlaceholder: {
-    fontSize: FontSize.title3,
     fontWeight: FontWeight.regular,
   },
   unitButton: {
+    ...fieldBox,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    minWidth: 72,
-    minHeight: Control.minTouch,
+    justifyContent: "space-between",
     paddingHorizontal: Spacing.base,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainer,
   },
   unitText: {
     fontSize: FontSize.body,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Text } from "@/components/Text";
-import { View, Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -47,6 +47,20 @@ interface QuickExpiryPickerProps {
   onPick: (date: Date) => void;
 }
 
+/** 고른 식재료·보관 방법의 기준 기간. 목록에 없으면 undefined. */
+export function useStorageWindow(
+  ingredientId: number | undefined,
+  storage: StorageType | null,
+) {
+  const { snapshot } = useIngredientMaster();
+  return useMemo(() => {
+    if (ingredientId == null || storage == null) return undefined;
+    const opts = snapshot?.optionsByIngredientId.get(ingredientId);
+    if (!opts) return undefined;
+    return findStorageOptionForStorage(opts, storage);
+  }, [ingredientId, storage, snapshot]);
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 // Renders nothing if we don't have a master record for the current
 // (ingredient, storage) pair — caller doesn't need to guard.
@@ -58,14 +72,7 @@ export function QuickExpiryPicker({
   expirationDate,
   onPick,
 }: QuickExpiryPickerProps) {
-  const { snapshot } = useIngredientMaster();
-
-  const match = useMemo(() => {
-    if (ingredientId == null || storage == null) return undefined;
-    const opts = snapshot?.optionsByIngredientId.get(ingredientId);
-    if (!opts) return undefined;
-    return findStorageOptionForStorage(opts, storage);
-  }, [ingredientId, storage, snapshot]);
+  const match = useStorageWindow(ingredientId, storage);
 
   // 보관 방법이 바뀌면 기준 부분을 짧게 움직여 결과가 달라진 것을 알린다.
   // 완전히 숨겼다 띄우지 않으므로 움직임이 끊겨도 내용은 보인다.
@@ -114,30 +121,25 @@ export function QuickExpiryPicker({
   })();
 
   return (
-    <Animated.View style={[styles.wrap, changedStyle]}>
-      <Text style={styles.basis} accessibilityLiveRegion="polite">
-        {`${match.storageType} 보관 기준 · 구매일부터`}
-      </Text>
-      <View style={styles.buttons}>
-        <Btn
-          prefix="최소"
-          days={minDays}
-          active={activeMetric === "min"}
-          onPress={() => apply(minDays)}
-        />
-        <Btn
-          prefix="평균"
-          days={avgDays}
-          active={activeMetric === "avg"}
-          onPress={() => apply(avgDays)}
-        />
-        <Btn
-          prefix="최대"
-          days={maxDays}
-          active={activeMetric === "max"}
-          onPress={() => apply(maxDays)}
-        />
-      </View>
+    <Animated.View style={[styles.buttons, changedStyle]}>
+      <Btn
+        prefix="최소"
+        days={minDays}
+        active={activeMetric === "min"}
+        onPress={() => apply(minDays)}
+      />
+      <Btn
+        prefix="평균"
+        days={avgDays}
+        active={activeMetric === "avg"}
+        onPress={() => apply(avgDays)}
+      />
+      <Btn
+        prefix="최대"
+        days={maxDays}
+        active={activeMetric === "max"}
+        onPress={() => apply(maxDays)}
+      />
     </Animated.View>
   );
 }
@@ -186,26 +188,17 @@ function Btn({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  wrap: {
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.sm,
-  },
-  basis: {
-    fontSize: FontSize.footnote,
-    fontWeight: FontWeight.regular,
-    color: Colors.outline,
-  },
   buttons: {
     flexDirection: "row",
     gap: Spacing.sm,
   },
   btn: {
     flex: 1,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainer,
+    borderWidth: 1,
+    borderColor: Colors.outlineVariant,
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.xxs,
@@ -214,7 +207,8 @@ const styles = StyleSheet.create({
     ...Press.filled,
   },
   btnActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.primaryTint,
+    borderColor: "transparent",
   },
   btnActivePressed: {
     ...Press.filled,
@@ -225,8 +219,7 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
   },
   btnPrefixActive: {
-    color: Colors.onPrimary,
-    opacity: 0.8,
+    color: Colors.primary,
   },
   btnValue: {
     fontSize: FontSize.subheadline,
@@ -234,6 +227,6 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
   },
   btnValueActive: {
-    color: Colors.onPrimary,
+    color: Colors.primary,
   },
 });

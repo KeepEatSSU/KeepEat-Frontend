@@ -7,8 +7,7 @@ import {
   NavigationHeader,
 } from "@/components/ScreenHeader";
 import { Button } from "@/components/Button";
-import { FormRow, formRowInput } from "@/components/FormRow";
-import { GroupedList } from "@/components/GroupedList";
+import { Field, FieldCard, fieldInput } from "@/components/Field";
 import { StorageExpirySection } from "@/components/StorageExpirySection";
 import { TextInput } from "@/components/Text";
 import {
@@ -570,18 +569,18 @@ function DetailEditor({
           />
         </View>
 
-        <GroupedList style={styles.group}>
+        <FieldCard style={styles.group}>
           {/* 마스터 항목의 별명은 선택 입력이고 이름은 헤더에 있다. 커스텀 항목은
               이 칸이 곧 표시 이름이라 필수. 서버 customName 상한은 100자 —
               초과하면 PATCH 가 409 DATA_CONFLICT 로 실패해 원인을 알 수 없다. */}
-          <FormRow
+          <Field
             label={nicknameIsDisplayName ? "이름" : "별명"}
             errorText={nameError}
           >
             <TextInput
               value={nickname}
               onChangeText={setNickname}
-              style={formRowInput}
+              style={fieldInput}
               multiline
               returnKeyType="done"
               blurOnSubmit
@@ -594,7 +593,7 @@ function DetailEditor({
                 nicknameIsDisplayName ? "이름" : "별명 (선택)"
               }
             />
-          </FormRow>
+          </Field>
           <CapacityInput
             label="수량"
             value={capacity}
@@ -609,19 +608,17 @@ function DetailEditor({
             onChange={handlePurchaseDateChange}
             maximumDate={today}
           />
-        </GroupedList>
-
-        <StorageExpirySection
-          storage={storage}
-          storageOptions={STORAGE_SEGMENTS}
-          onStorageChange={handleStorageChange}
-          ingredientId={masterIngredientId}
-          purchaseDate={purchaseDate}
-          expirationDate={expirationDate}
-          onExpirationChange={setExpirationDate}
-          expirationError={expiryError}
-          style={styles.group}
-        />
+          <StorageExpirySection
+            storage={storage}
+            storageOptions={STORAGE_SEGMENTS}
+            onStorageChange={handleStorageChange}
+            ingredientId={masterIngredientId}
+            purchaseDate={purchaseDate}
+            expirationDate={expirationDate}
+            onExpirationChange={setExpirationDate}
+            expirationError={expiryError}
+          />
+        </FieldCard>
       </ScrollView>
 
       {/* ── Bottom-fixed save action ── */}

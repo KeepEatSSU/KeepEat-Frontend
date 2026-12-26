@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
     paddingBottom: Glass.bottomBarClearance,
-    gap: Spacing.xl,
+    gap: Spacing.md,
   },
 
   // Add more

@@ -1,8 +1,9 @@
 // ExpandableDatePicker
-// 묶음 목록의 날짜 행. 오른쪽 작은 날짜 버튼을 누르면 같은 행 아래로 달력이 펼쳐진다.
+// 날짜 입력. 날짜 버튼을 누르면 바로 아래로 달력이 펼쳐진다. 카드 안에서는 카드 폭의
+// 버튼이고, 화면 배경 위(`onPage`)에서는 왼쪽 이름과 오른쪽 버튼의 한 줄이다.
 
 import { useState, useEffect, useMemo, type ReactNode } from "react";
-import { FormRow } from "@/components/FormRow";
+import { Field, FieldError, fieldBox } from "@/components/Field";
 import { Text } from "@/components/Text";
 import {
   View,
@@ -23,7 +24,6 @@ import type { DateData } from "react-native-calendars";
 import { Pill } from "@/components/Pill";
 import {
   Colors,
-  Control,
   FontSize,
   FontWeight,
   Press,
@@ -140,13 +140,13 @@ interface ExpandableDatePickerProps {
   /** null 이면 아직 날짜가 없다. */
   value: Date | null;
   onChange: (date: Date) => void;
-  /** 행 이름. */
+  /** 입력 이름. */
   label: string;
   /** 이름 뒤의 옅은 보충 글자. */
   note?: string;
   /** 주면 날짜 대신 이 글자를 보이고, 달력에도 고른 날을 표시하지 않는다. */
   placeholder?: string;
-  /** 흰 카드가 아니라 화면 배경 위에 바로 둘 때. 버튼이 흰색이 된다. */
+  /** 카드가 아니라 화면 배경 위에 바로 둘 때. */
   onPage?: boolean;
   minimumDate?: Date;
   maximumDate?: Date;
@@ -154,8 +154,10 @@ interface ExpandableDatePickerProps {
   disabledText?: string;
   suffix?: string;
   errorText?: string;
-  /** 날짜 행 바로 아래에 늘 보이는 내용(빠른 선택). 달력은 그 아래에 펼쳐진다. */
-  below?: ReactNode;
+  /** 이름과 날짜 버튼 사이(빠른 선택). */
+  above?: ReactNode;
+  /** 날짜 버튼 아래의 옅은 설명. */
+  helper?: string;
 }
 
 // ─── Custom day renderer (Task 2: today vs selected hierarchy) ────────────────
@@ -233,8 +235,9 @@ export function ExpandableDatePicker({
   disabled = false,
   disabledText,
   suffix,
-  errorText,
-  below,
+  errorText = "",
+  above,
+  helper,
 }: ExpandableDatePickerProps) {
   const [expanded, setExpanded] = useState(false);
   // 아직 정해지지 않은 날짜는 오늘을 기준으로 달력을 연다.
@@ -295,84 +298,102 @@ export function ExpandableDatePicker({
 
   const calendarKey = currentMonth.slice(0, 7);
 
-  return (
-    <FormRow
-      label={label}
-      note={note}
-      errorText={errorText}
-      pressProps={{
-        onPress: toggle,
-        disabled,
-        accessibilityLabel: `${label} ${dateText} 선택`,
-        accessibilityState: { disabled, expanded },
-      }}
-      below={
-        <>
-          {below}
-          {expanded && !disabled && (
-            <Animated.View
-              entering={FadeIn.duration(180)}
-              exiting={FadeOut.duration(120)}
-              layout={LinearTransition.duration(200)}
-              style={styles.expandWrap}
-            >
-              {/* Task 3: quick-action pills */}
-              <View style={styles.quickActionsRow}>
-                {QUICK_ACTIONS.map((action) => (
-                  <Pill
-                    key={action.key}
-                    label={action.label}
-                    onPress={() => handleQuickAction(action.delta)}
-                    style={styles.quickPill}
-                    accessibilityLabel={
-                      action.delta === "today"
-                        ? "오늘 날짜로 이동"
-                        : `${action.label} 이동`
-                    }
-                  />
-                ))}
-              </View>
-
-              <View style={styles.calendarWrap}>
-                <Calendar
-                  key={calendarKey}
-                  current={currentMonth}
-                  onDayPress={handleDayPress}
-                  onMonthChange={handleMonthChange}
-                  markedDates={markedDates}
-                  minDate={minimumDate ? toISODate(minimumDate) : undefined}
-                  maxDate={maximumDate ? toISODate(maximumDate) : undefined}
-                  theme={calendarTheme}
-                  enableSwipeMonths
-                  firstDay={0}
-                  dayComponent={DayCell}
-                />
-              </View>
-            </Animated.View>
-          )}
-        </>
-      }
+  const button = (
+    <Pressable
+      onPress={toggle}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${dateText} 선택`}
+      accessibilityState={{ disabled, expanded }}
+      style={({ pressed }) => [
+        styles.dateButton,
+        onPage && styles.dateButtonOnPage,
+        disabled && styles.dateButtonDisabled,
+        pressed && Press.filled,
+      ]}
     >
-      <View
+      <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
+      <Text
         style={[
-          styles.dateButton,
-          !hasDate && styles.dateButtonShrink,
-          onPage && styles.dateButtonOnPage,
-          disabled && styles.dateButtonDisabled,
+          styles.dateText,
+          !hasDate && styles.datePlaceholder,
+          expanded && styles.dateTextExpanded,
         ]}
       >
-        <Ionicons name="calendar-outline" size={18} color={Colors.primary} />
-        <Text
-          style={[
-            styles.dateText,
-            !hasDate && styles.datePlaceholder,
-            expanded && styles.dateTextExpanded,
-          ]}
+        {disabled ? (disabledText ?? dateText) : dateText}
+      </Text>
+    </Pressable>
+  );
+
+  const calendar = (
+    <>
+      {expanded && !disabled && (
+        <Animated.View
+          entering={FadeIn.duration(180)}
+          exiting={FadeOut.duration(120)}
+          layout={LinearTransition.duration(200)}
+          style={styles.expandWrap}
         >
-          {disabled ? (disabledText ?? dateText) : dateText}
-        </Text>
+          {/* Task 3: quick-action pills */}
+          <View style={styles.quickActionsRow}>
+            {QUICK_ACTIONS.map((action) => (
+              <Pill
+                key={action.key}
+                label={action.label}
+                onPress={() => handleQuickAction(action.delta)}
+                style={styles.quickPill}
+                accessibilityLabel={
+                  action.delta === "today"
+                    ? "오늘 날짜로 이동"
+                    : `${action.label} 이동`
+                }
+              />
+            ))}
+          </View>
+
+          <View style={styles.calendarWrap}>
+            <Calendar
+              key={calendarKey}
+              current={currentMonth}
+              onDayPress={handleDayPress}
+              onMonthChange={handleMonthChange}
+              markedDates={markedDates}
+              minDate={minimumDate ? toISODate(minimumDate) : undefined}
+              maxDate={maximumDate ? toISODate(maximumDate) : undefined}
+              theme={calendarTheme}
+              enableSwipeMonths
+              firstDay={0}
+              dayComponent={DayCell}
+            />
+          </View>
+        </Animated.View>
+      )}
+    </>
+  );
+
+  if (onPage) {
+    return (
+      <View style={styles.page}>
+        <View style={styles.pageRow}>
+          <View style={styles.pageLabelWrap}>
+            <Text style={styles.pageLabel}>{label}</Text>
+            {note !== undefined && <Text style={styles.helper}>{note}</Text>}
+          </View>
+          {button}
+        </View>
+        <FieldError text={errorText} />
+        {calendar}
       </View>
-    </FormRow>
+    );
+  }
+
+  return (
+    <Field label={label} note={note} errorText={errorText}>
+      {above}
+      {button}
+      {helper !== undefined && <Text style={styles.helper}>{helper}</Text>}
+      {calendar}
+    </Field>
   );
 }
 
@@ -381,19 +402,42 @@ export function ExpandableDatePicker({
 const CELL_SIZE = 36;
 
 const styles = StyleSheet.create({
-  // 안내 글자만 줄을 바꾼다. 날짜는 한 줄로 둔다.
-  dateButtonShrink: {
-    flexShrink: 1,
+  page: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.base,
   },
-  dateButton: {
+  pageRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.md,
+  },
+  // 좁으면 보충 글자가 통째로 다음 줄로 내려간다.
+  pageLabelWrap: {
+    flexShrink: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: Spacing.sm,
+  },
+  pageLabel: {
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
+    color: Colors.onSurface,
+  },
+  helper: {
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+  },
+  dateButton: {
+    ...fieldBox,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: Spacing.sm,
-    minHeight: Control.minTouch,
     paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainer,
+    paddingHorizontal: Spacing.base,
   },
   dateButtonOnPage: {
     backgroundColor: Colors.surfaceContainerLowest,
@@ -415,8 +459,6 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   expandWrap: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
     gap: Spacing.sm,
   },
   quickActionsRow: {

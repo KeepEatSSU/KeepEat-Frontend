@@ -4,8 +4,7 @@ import { View, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { StorageExpirySection } from "@/components/StorageExpirySection";
 import { CapacityInput } from "@/components/CapacityInput";
-import { FormRow, formRowInput } from "@/components/FormRow";
-import { GroupedList } from "@/components/GroupedList";
+import { Field, FieldCard, fieldInput } from "@/components/Field";
 import { InfoModal } from "@/components/InfoModal";
 import { IngredientIcon } from "@/components/IngredientIcon";
 import {
@@ -145,172 +144,175 @@ export function IngredientEditCard({
 
   return (
     <>
-      <View style={styles.cards}>
-        <GroupedList>
-          <View style={styles.header}>
-            {/* 내 재료를 켜거나 식재료를 고르기 전에는 연필 그림이 나온다. */}
-            <IngredientIcon
-              ingredientId={item.ingredientId}
-              isCustom={item.isCustom}
-              size={72}
-            />
-            <View style={styles.headerName}>
-              {item.isCustom ? (
-                <TextInput
-                  testID="ingredient-registration.custom-name.input"
-                  value={item.name}
-                  onChangeText={(v) => {
-                    markTouched("name");
-                    onUpdate({ name: v });
-                  }}
-                  onBlur={() => markTouched("name")}
-                  // 서버 customName 상한(100자 초과 시 등록 400 / 수정 409).
-                  maxLength={100}
-                  placeholder="재료 이름 입력"
-                  placeholderTextColor={Colors.outline}
-                  style={styles.name}
-                />
-              ) : (
-                <Pressable
-                  onPress={() => {
-                    markTouched("name");
-                    onCategoryPress?.();
-                  }}
-                  disabled={!onCategoryPress}
-                  accessibilityRole={onCategoryPress ? "button" : undefined}
-                  style={({ pressed }) => [
-                    styles.nameButton,
-                    pressed && onCategoryPress && Press.plain,
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.nameText,
-                      item.name === "" && styles.namePlaceholder,
-                      nameNeedsAction && styles.nameError,
-                    ]}
-                  >
-                    {item.name || "식재료 선택"}
-                  </Text>
-                  {onCategoryPress && (
-                    <Ionicons
-                      name="chevron-down"
-                      size={16}
-                      color={nameNeedsAction ? Colors.error : Colors.outline}
-                    />
-                  )}
-                </Pressable>
-              )}
-              {nameNeedsAction && (
-                <Text style={styles.nameErrorText}>{nameErrorText}</Text>
-              )}
-              {/* 이름을 목록에서 고를지 직접 쓸지 정하는 선택이라 이름에 붙인다. */}
-              <View style={styles.customRow}>
-                <Pressable
-                  onPress={() => {
-                    const next = !item.isCustom;
-                    if (next) {
-                      // ON: back up current master link + nickname + name so OFF can
-                      // restore them. Custom name lives in `name` while toggled on.
-                      onUpdate({
-                        isCustom: true,
-                        _backupIngredientId: item.ingredientId,
-                        _backupNickname: item.nickname,
-                        _backupName: item.name,
-                        ingredientId: undefined,
-                        nickname: "",
-                      });
-                    } else {
-                      // OFF: restore backup only if name is unchanged. If the user
-                      // edited the name in custom mode, the prior match is no longer
-                      // valid — force a fresh picker selection.
-                      const nameUnchanged = item.name === item._backupName;
-                      onUpdate({
-                        isCustom: false,
-                        ingredientId: nameUnchanged
-                          ? item._backupIngredientId
-                          : undefined,
-                        nickname: nameUnchanged
-                          ? (item._backupNickname ?? "")
-                          : "",
-                        _backupIngredientId: undefined,
-                        _backupNickname: undefined,
-                        _backupName: undefined,
-                      });
-                    }
-                  }}
-                  style={({ pressed }) => [
-                    styles.customToggle,
-                    pressed && Press.plain,
-                  ]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: item.isCustom === true }}
-                >
-                  <Ionicons
-                    name={
-                      item.isCustom ? "checkmark-circle" : "ellipse-outline"
-                    }
-                    size={Control.rowIcon}
-                    color={item.isCustom ? Colors.primary : Colors.outline}
-                  />
-                  <Text style={styles.customLabel}>내 재료</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setInfoOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="내 재료 안내"
-                  style={({ pressed }) => [
-                    styles.infoButton,
-                    pressed && Press.plain,
-                  ]}
-                >
-                  <Ionicons
-                    name="information-circle-outline"
-                    size={Control.rowIcon}
-                    color={Colors.outline}
-                  />
-                </Pressable>
-              </View>
-            </View>
-            {!hideDelete && onDelete && (
+      <FieldCard>
+        <View style={styles.header}>
+          {/* 내 재료를 켜거나 식재료를 고르기 전에는 연필 그림이 나온다. */}
+          <IngredientIcon
+            ingredientId={item.ingredientId}
+            isCustom={item.isCustom}
+            size={72}
+          />
+          <View style={styles.headerName}>
+            {item.isCustom ? (
+              <TextInput
+                testID="ingredient-registration.custom-name.input"
+                value={item.name}
+                onChangeText={(v) => {
+                  markTouched("name");
+                  onUpdate({ name: v });
+                }}
+                onBlur={() => markTouched("name")}
+                // 서버 customName 상한(100자 초과 시 등록 400 / 수정 409).
+                maxLength={100}
+                placeholder="재료 이름 입력"
+                placeholderTextColor={Colors.outline}
+                style={styles.name}
+              />
+            ) : (
               <Pressable
-                onPress={onDelete}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.delete, pressed && Press.plain]}
+                onPress={() => {
+                  markTouched("name");
+                  onCategoryPress?.();
+                }}
+                disabled={!onCategoryPress}
+                accessibilityRole={onCategoryPress ? "button" : undefined}
+                style={({ pressed }) => [
+                  styles.nameButton,
+                  pressed && onCategoryPress && Press.plain,
+                ]}
               >
-                <Text style={styles.deleteText}>삭제하기</Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.nameText,
+                    item.name === "" && styles.namePlaceholder,
+                    nameNeedsAction && styles.nameError,
+                  ]}
+                >
+                  {item.name || "식재료 선택"}
+                </Text>
+                {onCategoryPress && (
+                  <Ionicons
+                    name="chevron-down"
+                    size={16}
+                    color={nameNeedsAction ? Colors.error : Colors.outline}
+                  />
+                )}
               </Pressable>
             )}
+            {nameNeedsAction && (
+              <Text style={styles.nameErrorText}>{nameErrorText}</Text>
+            )}
+            {/* 이름을 목록에서 고를지 직접 쓸지 정하는 선택이라 이름에 붙인다. */}
+            <View style={styles.customRow}>
+              <Pressable
+                onPress={() => {
+                  const next = !item.isCustom;
+                  if (next) {
+                    // ON: back up current master link + nickname + name so OFF can
+                    // restore them. Custom name lives in `name` while toggled on.
+                    onUpdate({
+                      isCustom: true,
+                      _backupIngredientId: item.ingredientId,
+                      _backupNickname: item.nickname,
+                      _backupName: item.name,
+                      ingredientId: undefined,
+                      nickname: "",
+                    });
+                  } else {
+                    // OFF: restore backup only if name is unchanged. If the user
+                    // edited the name in custom mode, the prior match is no longer
+                    // valid — force a fresh picker selection.
+                    const nameUnchanged = item.name === item._backupName;
+                    onUpdate({
+                      isCustom: false,
+                      ingredientId: nameUnchanged
+                        ? item._backupIngredientId
+                        : undefined,
+                      nickname: nameUnchanged
+                        ? (item._backupNickname ?? "")
+                        : "",
+                      _backupIngredientId: undefined,
+                      _backupNickname: undefined,
+                      _backupName: undefined,
+                    });
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.customToggle,
+                  pressed && Press.plain,
+                ]}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: item.isCustom === true }}
+              >
+                <Ionicons
+                  name={item.isCustom ? "checkmark-circle" : "ellipse-outline"}
+                  size={Control.rowIcon}
+                  color={item.isCustom ? Colors.primary : Colors.outline}
+                />
+                <Text style={styles.customLabel}>내 재료</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setInfoOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="내 재료 안내"
+                style={({ pressed }) => [
+                  styles.infoButton,
+                  pressed && Press.plain,
+                ]}
+              >
+                <Ionicons
+                  name="information-circle-outline"
+                  size={Control.rowIcon}
+                  color={Colors.outline}
+                />
+              </Pressable>
+            </View>
           </View>
-
-          {!item.isCustom && (
-            <FormRow label="상세 이름">
-              <TextInput
-                value={item.nickname}
-                onChangeText={(v) => onUpdate({ nickname: v })}
-                // 별명도 서버 customName 으로 저장된다 — 같은 100자 상한.
-                maxLength={100}
-                placeholder="선택"
-                placeholderTextColor={Colors.outline}
-                accessibilityLabel="상세 이름 (선택)"
-                style={formRowInput}
+          {!hideDelete && onDelete && (
+            <Pressable
+              onPress={onDelete}
+              accessibilityRole="button"
+              accessibilityLabel={
+                item.name ? `${item.name} 삭제하기` : "삭제하기"
+              }
+              style={({ pressed }) => [styles.delete, pressed && Press.plain]}
+            >
+              <Ionicons
+                name="trash-outline"
+                size={Control.rowIcon}
+                color={Colors.outline}
               />
-            </FormRow>
+            </Pressable>
           )}
+        </View>
 
-          <CapacityInput
-            label="수량"
-            value={item.quantity}
-            unit={item.unit}
-            onValueChange={(v) => {
-              markTouched("quantity");
-              onUpdate({ quantity: v });
-            }}
-            onUnitChange={(unit) => onUpdate({ unit })}
-            errorText={quantityErrorText}
-          />
-        </GroupedList>
+        {!item.isCustom && (
+          <Field label="상세 이름">
+            <TextInput
+              value={item.nickname}
+              onChangeText={(v) => onUpdate({ nickname: v })}
+              // 별명도 서버 customName 으로 저장된다 — 같은 100자 상한.
+              maxLength={100}
+              placeholder="선택"
+              placeholderTextColor={Colors.outline}
+              accessibilityLabel="상세 이름 (선택)"
+              style={fieldInput}
+            />
+          </Field>
+        )}
+
+        <CapacityInput
+          label="수량"
+          value={item.quantity}
+          unit={item.unit}
+          onValueChange={(v) => {
+            markTouched("quantity");
+            onUpdate({ quantity: v });
+          }}
+          onUnitChange={(unit) => onUpdate({ unit })}
+          errorText={quantityErrorText}
+        />
         <StorageExpirySection
           storage={item.storage}
           storageOptions={STORAGE_OPTIONS.map(({ key, label }) => {
@@ -345,7 +347,7 @@ export function IngredientEditCard({
               : undefined
           }
         />
-      </View>
+      </FieldCard>
       <InfoModal
         visible={infoOpen}
         title="내 재료란?"
@@ -359,16 +361,10 @@ export function IngredientEditCard({
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  // 재료 하나는 카드 두 장이다. 재료끼리는 화면이 더 넓게 띄운다.
-  cards: {
-    gap: Spacing.sm,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
   },
   headerName: {
     flex: 1,
@@ -404,15 +400,13 @@ const styles = StyleSheet.create({
     fontWeight: FontWeight.regular,
     color: Colors.error,
   },
+  // 아이콘 끝이 아래 칸의 오른쪽 끝과 맞는다.
   delete: {
     alignSelf: "flex-start",
-    minHeight: Control.minTouch,
+    alignItems: "flex-end",
     justifyContent: "center",
-  },
-  deleteText: {
-    fontSize: FontSize.subheadline,
-    fontWeight: FontWeight.regular,
-    color: Colors.error,
+    width: Control.minTouch,
+    height: Control.minTouch,
   },
   customRow: {
     flexDirection: "row",
