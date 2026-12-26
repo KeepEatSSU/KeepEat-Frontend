@@ -254,6 +254,7 @@ const gridStyles = StyleSheet.create({
     color: Colors.onSurface,
   },
   nickname: {
+    marginTop: Spacing.xxs,
     fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
@@ -263,7 +264,7 @@ const gridStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    marginTop: Spacing.xs,
+    marginTop: Spacing.md,
   },
   storage: {
     fontSize: FontSize.footnote,
