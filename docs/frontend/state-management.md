@@ -35,6 +35,8 @@ AsyncStorage:
 
 In-memory handoff:
 
+- `utils/now.ts`: 디버그 메뉴 기준 날짜 오버라이드. 모듈 store(`getNowOverride`, `setNowOverride`, `subscribeNowOverride`). 저장하지 않아 재시작 시 초기화. 구독자는 `debug/DebugBadge.tsx`뿐이고, 화면은 재진입 시 `getNow()`로 다시 계산한다(`docs/frontend/debug-menu.md`).
+
 - `services/ocr.ts`의 `ocrPending`: crop 화면에서 add-confirm 화면으로 OCR 후보를 넘긴다. 프로세스 재시작을 견디지 않는다.
 
 ## 화면 로컬 상태 패턴
