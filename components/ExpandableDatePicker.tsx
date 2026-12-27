@@ -1,11 +1,12 @@
 // ExpandableDatePicker
-// Task 2 (final unify): calendar container — no shadow, radius 16, bg Colors.surfaceSubtle
-// Task 3 (preserved): today/selected hierarchy via dayComponent; quick-select pills unchanged
+// 날짜 입력. 누르면 바로 아래로 달력이 펼쳐진다. 기본은 가운데 정렬한 입력 칸이고,
+// `compact`는 화면 맨 위 기준 날짜용으로 상자 없이 라벨 위, 큰 날짜 아래로 쌓는다.
 
 import { useState, useEffect, useMemo } from "react";
+import { FieldLabel, fieldBox, fieldBoxOnPage } from "@/components/Field";
+import { Text } from "@/components/Text";
 import {
   View,
-  Text,
   Pressable,
   Platform,
   StyleSheet,
@@ -23,12 +24,12 @@ import type { DateData } from "react-native-calendars";
 import { Pill } from "@/components/Pill";
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  LetterSpacing,
-  Fonts,
+  Spacing,
 } from "@/constants/theme";
 import { toISODate, fromISODate } from "@/utils/dateUtils";
 
@@ -43,14 +44,42 @@ if (
 
 LocaleConfig.locales["ko"] = {
   monthNames: [
-    "1월", "2월", "3월", "4월", "5월", "6월",
-    "7월", "8월", "9월", "10월", "11월", "12월",
+    "1월",
+    "2월",
+    "3월",
+    "4월",
+    "5월",
+    "6월",
+    "7월",
+    "8월",
+    "9월",
+    "10월",
+    "11월",
+    "12월",
   ],
   monthNamesShort: [
-    "1월", "2월", "3월", "4월", "5월", "6월",
-    "7월", "8월", "9월", "10월", "11월", "12월",
+    "1월",
+    "2월",
+    "3월",
+    "4월",
+    "5월",
+    "6월",
+    "7월",
+    "8월",
+    "9월",
+    "10월",
+    "11월",
+    "12월",
   ],
-  dayNames: ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"],
+  dayNames: [
+    "일요일",
+    "월요일",
+    "화요일",
+    "수요일",
+    "목요일",
+    "금요일",
+    "토요일",
+  ],
   dayNamesShort: ["일", "월", "화", "수", "목", "금", "토"],
   today: "오늘",
 };
@@ -88,8 +117,8 @@ const QUICK_ACTIONS: { key: string; label: string; delta: number | "today" }[] =
 // ─── Calendar theme (mapped to design tokens) ────────────────────────────────
 
 const calendarTheme = {
-  backgroundColor: "#FFFFFF",
-  calendarBackground: "#FFFFFF",
+  backgroundColor: Colors.surfaceContainerLowest,
+  calendarBackground: Colors.surfaceContainerLowest,
   textSectionTitleColor: Colors.onSurfaceVariant,
   selectedDayBackgroundColor: Colors.primary,
   selectedDayTextColor: Colors.onPrimary,
@@ -98,36 +127,35 @@ const calendarTheme = {
   textDisabledColor: Colors.outlineVariant,
   arrowColor: Colors.primary,
   monthTextColor: Colors.onSurface,
-  textDayFontFamily: Fonts.body,
-  textMonthFontFamily: Fonts.display,
-  textDayHeaderFontFamily: Fonts.body,
-  textDayFontWeight: FontWeight.medium,
-  textMonthFontWeight: FontWeight.bold,
-  textDayHeaderFontWeight: FontWeight.bold,
-  textDayFontSize: FontSize.bodyMd,
-  textMonthFontSize: FontSize.titleLg,
-  textDayHeaderFontSize: FontSize.labelMd,
+  textDayFontWeight: FontWeight.regular,
+  textMonthFontWeight: FontWeight.semiBold,
+  textDayHeaderFontWeight: FontWeight.semiBold,
+  textDayFontSize: FontSize.subheadline,
+  textMonthFontSize: FontSize.headline,
+  textDayHeaderFontSize: FontSize.caption1,
 };
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface ExpandableDatePickerProps {
-  value: Date;
+  /** null 이면 아직 날짜가 없다. */
+  value: Date | null;
   onChange: (date: Date) => void;
-  label?: string;
+  /** 라벨. 묶음에 이미 라벨이 있으면 `hideLabel`로 화면에서만 뺀다. */
+  label: string;
+  hideLabel?: boolean;
+  /** 이미 회색 묶음 안이라 칸을 다시 칠하지 않는다. */
+  inGroup?: boolean;
+  /** 주면 날짜 대신 이 글자를 보이고, 달력에도 고른 날을 표시하지 않는다. */
+  placeholder?: string;
+  variant?: "default" | "compact";
+  /** 카드가 아니라 화면 배경 위에 둘 때. */
+  onPage?: boolean;
   minimumDate?: Date;
   maximumDate?: Date;
   disabled?: boolean;
   disabledText?: string;
   suffix?: string;
-  /**
-   * Visual style of the closed header.
-   *  - `"default"` (legacy): boxed, centered field — used everywhere by default.
-   *  - `"compact"`: borderless, left-aligned with the label stacked above the
-   *    date inside the header. For top-of-screen page anchors where the boxed
-   *    look feels too heavy. The expanded calendar is identical for both.
-   */
-  variant?: "default" | "compact";
 }
 
 // ─── Custom day renderer (Task 2: today vs selected hierarchy) ────────────────
@@ -166,7 +194,7 @@ function DayCell({ date, state, marking, onPress }: DayComponentProps) {
       accessibilityState={{ selected: isSelected, disabled: isDisabled }}
       style={({ pressed }) => [
         dayStyles.cell,
-        pressed && !isDisabled && !isSelected && { opacity: 0.6 },
+        pressed && !isDisabled && !isSelected && Press.plain,
       ]}
     >
       <View
@@ -197,16 +225,22 @@ export function ExpandableDatePicker({
   value,
   onChange,
   label,
+  hideLabel = false,
+  inGroup = false,
+  placeholder,
+  variant = "default",
+  onPage = false,
   minimumDate,
   maximumDate,
   disabled = false,
   disabledText,
   suffix,
-  variant = "default",
 }: ExpandableDatePickerProps) {
-  const isCompact = variant === "compact";
   const [expanded, setExpanded] = useState(false);
-  const selectedIso = toISODate(value);
+  // 아직 정해지지 않은 날짜는 오늘을 기준으로 달력을 연다.
+  const shown = placeholder === undefined ? value : null;
+  const anchor = shown ?? startOfToday();
+  const selectedIso = toISODate(anchor);
   // Separate state so arrow navigation (onMonthChange) does NOT touch `value`.
   const [currentMonth, setCurrentMonth] = useState(selectedIso);
 
@@ -232,7 +266,7 @@ export function ExpandableDatePicker({
   };
 
   const handleQuickAction = (delta: number | "today") => {
-    const next = delta === "today" ? startOfToday() : addDays(value, delta);
+    const next = delta === "today" ? startOfToday() : addDays(anchor, delta);
     onChange(next);
     setCurrentMonth(toISODate(next));
   };
@@ -241,59 +275,54 @@ export function ExpandableDatePicker({
     setCurrentMonth(month.dateString);
   };
 
+  const hasDate = shown !== null;
+  const dateText = shown
+    ? `${formatDate(shown)}${suffix ? ` ${suffix}` : ""}`
+    : (placeholder ?? "날짜 선택");
   const markedDates = useMemo(
-    () => ({
-      [selectedIso]: {
-        selected: true,
-        selectedColor: Colors.primary,
-        selectedTextColor: Colors.onPrimary,
-      },
-    }),
-    [selectedIso],
+    () =>
+      hasDate
+        ? {
+            [selectedIso]: {
+              selected: true,
+              selectedColor: Colors.primary,
+              selectedTextColor: Colors.onPrimary,
+            },
+          }
+        : {},
+    [hasDate, selectedIso],
   );
 
   const calendarKey = currentMonth.slice(0, 7);
 
+  const isCompact = variant === "compact";
+  const text = disabled ? (disabledText ?? dateText) : dateText;
+
   return (
     <View style={styles.container}>
-      {/* Default mode keeps the label outside (above) the boxed header.
-          Compact mode tucks it inside, stacked over the date. */}
-      {label && !isCompact && <Text style={styles.label}>{label}</Text>}
-
+      {!isCompact && !hideLabel && <FieldLabel label={label} />}
       <Pressable
         onPress={toggle}
         disabled={disabled}
         accessibilityRole="button"
-        accessibilityLabel={`${label ?? "날짜"} ${formatDate(value)} 선택`}
+        accessibilityLabel={`${label} ${dateText} 선택`}
         accessibilityState={{ disabled, expanded }}
         style={({ pressed }) => [
           isCompact ? styles.headerCompact : styles.header,
-          expanded && !isCompact && styles.headerExpanded,
+          onPage && !isCompact && fieldBoxOnPage,
+          inGroup && styles.headerInGroup,
           disabled && styles.headerDisabled,
-          pressed && !disabled && { opacity: 0.7 },
+          pressed && Press.plain,
         ]}
       >
         {isCompact ? (
-          <View style={styles.compactTextStack}>
-            {label && <Text style={styles.compactLabel}>{label}</Text>}
-            <Text
-              style={[
-                styles.compactDate,
-                disabled && styles.headerTextDisabled,
-              ]}
-            >
-              {disabled
-                ? (disabledText ?? formatDate(value))
-                : `${formatDate(value)}${suffix ? ` ${suffix}` : ""}`}
-            </Text>
+          <View style={styles.compactText}>
+            <FieldLabel label={label} />
+            <Text style={styles.compactDate}>{text}</Text>
           </View>
         ) : (
-          <Text
-            style={[styles.headerText, disabled && styles.headerTextDisabled]}
-          >
-            {disabled
-              ? (disabledText ?? formatDate(value))
-              : `${formatDate(value)}${suffix ? ` ${suffix}` : ""}`}
+          <Text style={[styles.dateText, !hasDate && styles.datePlaceholder]}>
+            {text}
           </Text>
         )}
         {!disabled && (
@@ -301,11 +330,9 @@ export function ExpandableDatePicker({
             name={expanded ? "chevron-up" : "calendar-outline"}
             size={isCompact ? 20 : 18}
             color={Colors.onSurfaceVariant}
-            style={{ marginLeft: Spacing.sm }}
           />
         )}
       </Pressable>
-
       {expanded && !disabled && (
         <Animated.View
           entering={FadeIn.duration(180)}
@@ -357,77 +384,55 @@ const CELL_SIZE = 36;
 
 const styles = StyleSheet.create({
   container: {
-    width: "100%",
+    gap: Spacing.xs,
   },
-  label: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: Spacing.xs,
-  },
-  // Task 2: input-field grammar — radius 16, fieldBackground, no border/shadow
   header: {
+    ...fieldBox,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.fieldBackground,
-    borderRadius: Radius.xl,
+    gap: Spacing.sm,
     paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
   },
-  headerExpanded: {
-    backgroundColor: Colors.fieldBackground,
+  headerInGroup: {
+    backgroundColor: "transparent",
   },
   headerDisabled: {
-    backgroundColor: Colors.surfaceContainerHigh,
     opacity: 0.6,
   },
-  headerText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.onSurface,
-  },
-  headerTextDisabled: {
-    color: Colors.outline,
-    fontStyle: "italic",
-  },
-  // Compact variant: page-anchor header. No background fill, no box —
-  // label sits above the date inside the row, icon trails on the right.
   headerCompact: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "transparent",
-    paddingHorizontal: 0,
-    paddingVertical: Spacing.xs,
+    minHeight: Control.minTouch,
   },
-  compactTextStack: {
+  compactText: {
     flex: 1,
-  },
-  compactLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: 2,
+    gap: Spacing.xxs,
   },
   compactDate: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
   },
-  // Task: expanded panel floats ABOVE the sheet (surfaceSubtle) via pure white bg.
-  // No shadow, no border — contrast alone creates the "lift."
+  dateText: {
+    flexShrink: 1,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
+    color: Colors.onSurface,
+  },
+  datePlaceholder: {
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
+  },
+  // 펼친 달력은 흰 판으로 떠 보인다.
   expandWrap: {
-    marginTop: Spacing.sm,
-    backgroundColor: "#FFFFFF",
-    borderRadius: Radius.xl,
+    marginTop: Spacing.xs,
     padding: Spacing.base,
     gap: Spacing.md,
-    shadowOpacity: 0,
-    elevation: 0,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   quickActionsRow: {
     flexDirection: "row",
@@ -440,7 +445,7 @@ const styles = StyleSheet.create({
   calendarWrap: {
     borderRadius: Radius.lg,
     overflow: "hidden",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.surfaceContainerLowest,
   },
 });
 
@@ -460,7 +465,7 @@ const dayStyles = StyleSheet.create({
   pill: {
     width: CELL_SIZE - 4,
     height: CELL_SIZE - 4,
-    borderRadius: 999,
+    borderRadius: Radius.full,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
@@ -475,18 +480,17 @@ const dayStyles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   text: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    fontFamily: Fonts.body,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   textToday: {
     color: Colors.primary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   textSelected: {
     color: Colors.onPrimary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   textDisabled: {
     color: Colors.outlineVariant,

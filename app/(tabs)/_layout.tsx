@@ -1,143 +1,17 @@
 import { AddMenuSheet } from "@/components/AddMenuSheet";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { BottomGlassSurface } from "@/components/BottomGlassSurface";
-import {
-  Colors,
-  FontSize,
-  FontWeight,
-  Radius,
-  Shadows,
-  Spacing,
-} from "@/constants/theme";
-import { Ionicons } from "@expo/vector-icons";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { FloatingTabBar } from "@/components/FloatingTabBar";
+import { TabBarVisibilityProvider } from "@/context/TabBarVisibilityContext";
 import * as ImagePicker from "expo-image-picker";
 import { Tabs, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking } from "react-native";
 import { useNotifications } from "@/context/NotificationContext";
 import {
   OCR_DISCLOSURE_COPY,
   hasAcceptedOcrDisclosure,
   markOcrDisclosureAccepted,
 } from "@/services/ocrDisclosure";
-
-// ─── Custom Floating Tab Bar ──────────────────────────────────────────────────
-
-// 탭 라벨 글꼴 배율 상한(AppSearchChipsHeader 의 CHIP_MAX_FONT_SCALE 과 같은 값·
-// 이유). 탭 4개 + FAB 가 한 줄 고정(space-around, 줄지 않음)이라 라벨이 시스템
-// 배율을 그대로 따르면 200% 에서 '마이' 라벨과 active pill 이 오른쪽 화면 밖으로
-// 밀렸다(QA M-4, 412dp). 412dp 는 130% 에서 문제없음을 실측했고, 360dp 는 1.3x 에서
-// 탭 줄이 pill 좌우 여백(12dp) 안에 드는 것으로 계산된다(실기 확인 필요).
-const TAB_LABEL_MAX_FONT_SCALE = 1.3;
-
-const TAB_CONFIG = {
-  index: {
-    icon: "cube-outline" as const,
-    activeIcon: "cube" as const,
-    label: "냉장고",
-  },
-  explore: {
-    icon: "book-outline" as const,
-    activeIcon: "book" as const,
-    label: "탐색",
-  },
-  recipe: {
-    icon: "receipt-outline" as const,
-    activeIcon: "receipt" as const,
-    label: "내 레시피",
-  },
-  mypage: {
-    icon: "person-circle-outline" as const,
-    activeIcon: "person-circle" as const,
-    label: "마이",
-  },
-};
-
-function FloatingTabBar({
-  state,
-  navigation,
-  onFabPress,
-}: BottomTabBarProps & { onFabPress: () => void }) {
-  return (
-    <View style={styles.tabBarWrapper} pointerEvents="box-none">
-      <BottomGlassSurface
-        contentStyle={styles.tabBarPill}
-        paddingBottomMin={0}
-        paddingBottomExtra={Spacing.sm}
-      >
-        {state.routes.map((route, index) => {
-          const isFocused = state.index === index;
-
-          const onPress = () => {
-            const event = navigation.emit({
-              type: "tabPress",
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
-
-          // Center FAB — intercept to show menu sheet
-          if (route.name === "add") {
-            return (
-              <Pressable
-                key={route.key}
-                onPress={onFabPress}
-                testID="tabbar.add-button"
-                accessibilityRole="button"
-                accessibilityLabel="식재료 추가"
-                style={({ pressed }) => [
-                  styles.fab,
-                  pressed && styles.fabPressed,
-                ]}
-              >
-                <Ionicons name="add" size={26} color={Colors.onPrimary} />
-              </Pressable>
-            );
-          }
-
-          // Regular tab item
-          const tab = TAB_CONFIG[route.name as keyof typeof TAB_CONFIG];
-          if (!tab) return null;
-
-          return (
-            <Pressable
-              key={route.key}
-              onPress={onPress}
-              // 라벨은 자식 Text("냉장고" 등)에서 그대로 읽힌다 — e2e(maestro)가
-              // 탭을 텍스트로 찾으므로 accessibilityLabel 로 덮어쓰지 않는다.
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isFocused }}
-              style={({ pressed }) => [
-                styles.tabItem,
-                isFocused && styles.tabItemActive,
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <Ionicons
-                name={isFocused ? tab.activeIcon : tab.icon}
-                size={21}
-                color={isFocused ? Colors.primary : Colors.outline}
-              />
-              <Text
-                style={[
-                  styles.tabLabel,
-                  isFocused && styles.tabLabelActive,
-                ]}
-                maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </BottomGlassSurface>
-    </View>
-  );
-}
 
 // ─── 카메라/갤러리 권한 안내 ──────────────────────────────────────────────────
 
@@ -280,12 +154,12 @@ export default function TabLayout() {
   };
 
   return (
-    <>
+    <TabBarVisibilityProvider>
       <Tabs
         tabBar={(props) => (
           <FloatingTabBar
             {...props}
-            onFabPress={() => setIsAddMenuVisible(true)}
+            onAddPress={() => setIsAddMenuVisible(true)}
           />
         )}
         screenOptions={{ headerShown: false }}
@@ -329,60 +203,6 @@ export default function TabLayout() {
         confirmTestID="ocr-disclosure.confirm-button"
         cancelTestID="ocr-disclosure.cancel-button"
       />
-    </>
+    </TabBarVisibilityProvider>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  tabBarWrapper: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-  },
-  tabBarPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
-  },
-  tabItem: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.full,
-    gap: 2,
-  },
-  tabItemActive: {
-    backgroundColor: "rgba(0, 109, 55, 0.07)",
-  },
-  tabLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.outline,
-  },
-  tabLabelActive: {
-    color: Colors.primary,
-    fontWeight: FontWeight.semiBold,
-  },
-  fab: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    // FAB는 앱의 핵심 CTA — Primary(진한 초록)와 의미 일치. 이전엔 primaryContainer
-    // (#2ECC71 밝은 초록)였으나 메인 색과 톤 통일. primaryContainer 토큰 자체는
-    // 스피너/heart/gradient 등 다른 곳에서 활기찬 강조용으로 유지.
-    backgroundColor: Colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Shadows.fab,
-  },
-  fabPressed: {
-    transform: [{ scale: 0.92 }],
-    opacity: 0.9,
-  },
-});

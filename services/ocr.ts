@@ -223,7 +223,8 @@ export function mapOcrCandidateToDraft(
       // ingredientId undefined → getDraftStorageOptions() undefined 로 스킵된다
       // (isStorageSelectable 은 옵션이 없으면 세 보관 모두 허용). 결과적으로
       // expirationDate가 null로 남아 POST에서 누락되는 경로 — 기본 7일 폴백으로
-      // 미리 채워 UI에도 즉시 표시. 사용자는 그 값을 보고 필요시 직접 수정 가능.
+      // 미리 채운다. 영수증에서 읽은 날짜가 아니므로 등록 카드는 식재료와 보관을
+      // 고를 때까지 이 값을 보이지 않는다(getDraftExpiryDisplay).
       storage: null,
       expirationDate: addDays(today, 7),
     };

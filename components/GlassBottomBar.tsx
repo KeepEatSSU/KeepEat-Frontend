@@ -8,6 +8,8 @@ type GlassBottomBarProps = {
   contentStyle?: StyleProp<ViewStyle>;
   paddingBottomMin?: number;
   paddingBottomExtra?: number;
+  /** 화면 바탕이 기본 회색이 아닐 때의 옅어지는 색. */
+  fadeColors?: readonly [string, string, ...string[]];
   testID?: string;
 };
 
@@ -17,6 +19,7 @@ export function GlassBottomBar({
   contentStyle,
   paddingBottomMin,
   paddingBottomExtra = 0,
+  fadeColors,
   testID,
 }: GlassBottomBarProps) {
   return (
@@ -29,6 +32,7 @@ export function GlassBottomBar({
         contentStyle={contentStyle}
         paddingBottomMin={paddingBottomMin}
         paddingBottomExtra={paddingBottomExtra}
+        fadeColors={fadeColors}
       >
         {children}
       </BottomGlassSurface>

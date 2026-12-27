@@ -1,10 +1,11 @@
-import { Modal, View, Text, Pressable, StyleSheet } from "react-native";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import { Modal, View, StyleSheet } from "react-native";
 import {
+  AlertStyle,
   Colors,
   FontSize,
   FontWeight,
-  Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 
@@ -35,15 +36,11 @@ export function InfoModal({
         <View style={styles.card}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{body}</Text>
-          <Pressable
+          <Button
+            label={closeLabel}
             onPress={onClose}
-            style={({ pressed }) => [
-              styles.closeButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.closeText}>{closeLabel}</Text>
-          </Pressable>
+            variant="gray"
+          />
         </View>
       </View>
     </Modal>
@@ -53,49 +50,28 @@ export function InfoModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.xxl,
+    padding: Spacing.xl,
   },
   card: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xxl + 8,
-    paddingBottom: Spacing.xl,
-    width: "100%",
+    ...AlertStyle.card,
+    // 여러 문장을 담는 안내라 확인 창보다 넓다.
     maxWidth: 360,
-    ...Shadows.ambient,
   },
   title: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
     marginBottom: Spacing.lg,
   },
   body: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 22,
     marginBottom: Spacing.xl,
-  },
-  closeButton: {
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.lg,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surfaceContainerHigh,
-  },
-  closeText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-  },
-  pressed: {
-    opacity: 0.7,
   },
 });

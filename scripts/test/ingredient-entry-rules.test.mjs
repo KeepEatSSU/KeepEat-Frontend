@@ -23,6 +23,7 @@ import {
   calculateAverageExpiryDate,
   findStorageOptionForStorage,
   getAutoExpiryForStorageChange,
+  getDraftExpiryDisplay,
   getDraftStorageOptions,
   getFirstIngredientDraftValidationError,
   getIngredientDraftFieldErrors,
@@ -580,4 +581,30 @@ test("reanchorAutoExpiryToPurchaseDate: 구매일이 바뀌면 자동 소비기�
   }
   const noSnapshot = makeDraft();
   assert.equal(reanchorAutoExpiryToPurchaseDate(noSnapshot, null, newPurchase), noSnapshot);
+});
+
+test("getDraftExpiryDisplay: 계산 전 임시 날짜는 숨기고, 숨긴 날짜는 등록될 수 없다", () => {
+  const snapshot = makeSnapshot();
+  const cases = [
+    [{}, "value"],
+    [{ storage: null }, "needs-storage"],
+    [{ ingredientId: undefined, storage: null }, "needs-ingredient"],
+    [{ ingredientId: undefined }, "needs-ingredient"],
+    // 기준 정보가 없으면 임시 날짜가 그대로 저장되므로 숨기지 않는다.
+    [{ isCustom: true, ingredientId: undefined }, "provisional"],
+    [{ isCustom: true, ingredientId: undefined, storage: null }, "provisional"],
+    [{ ingredientId: RICE_ID }, "provisional"],
+  ];
+  for (const [overrides, expected] of cases) {
+    const draft = makeDraft(overrides);
+    assert.equal(getDraftExpiryDisplay(draft, snapshot), expected);
+    if (expected.startsWith("needs")) {
+      assert.equal(isIngredientDraftValid(draft, snapshot), false);
+    }
+    // 직접 고른 날짜는 어떤 상태에서도 보인다.
+    assert.equal(
+      getDraftExpiryDisplay({ ...draft, expirationManuallySet: true }, snapshot),
+      "value",
+    );
+  }
 });

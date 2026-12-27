@@ -11,15 +11,16 @@
  * 낙관적 업데이트가 동일 로직이라 분리할 이유가 없다.
  */
 
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Text } from "@/components/Text";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
-  Shadows,
   Spacing,
 } from "@/constants/theme";
 import type { ReactionType } from "@/constants/domain";
@@ -69,9 +70,18 @@ export function RecipeListCard({
       testID="recipe-list.card"
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected }}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.card,
+        pressed && styles.cardPressed,
+      ]}
     >
-      <Text style={styles.cardTitle} numberOfLines={2}>
+      <Text
+        style={[
+          styles.cardTitle,
+          selected !== undefined && styles.titleSelecting,
+        ]}
+        numberOfLines={2}
+      >
         {item.recipeName}
       </Text>
 
@@ -115,7 +125,7 @@ export function RecipeListCard({
             accessibilityState={{ selected: liked }}
             style={({ pressed }) => [
               styles.reactionBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons
@@ -141,7 +151,7 @@ export function RecipeListCard({
             accessibilityState={{ selected: disliked }}
             style={({ pressed }) => [
               styles.reactionBtn,
-              pressed && { opacity: 0.6 },
+              pressed && Press.plain,
             ]}
           >
             <Ionicons
@@ -211,55 +221,61 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
+    borderCurve: "continuous",
     padding: Spacing.lg,
     gap: Spacing.md,
-    ...Shadows.floatingCard,
   },
   cardPressed: {
-    opacity: 0.96,
+    ...Press.filled,
     transform: [{ scale: 0.985 }],
   },
+  // 선택 모드의 체크 원과 겹치지 않게 비운다.
+  titleSelecting: {
+    marginRight: Control.checkbox + Spacing.sm,
+  },
   cardTitle: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
   },
   metaRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: Spacing.sm,
   },
   metaItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: Spacing.xs,
   },
   metaText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   metaDot: {
     width: 3,
     height: 3,
-    borderRadius: 1.5,
+    borderRadius: Radius.full,
     backgroundColor: Colors.outlineVariant,
   },
   bottomRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: Spacing.md,
   },
   methodPill: {
+    flexShrink: 1,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: Spacing.xs,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerLow,
+    backgroundColor: Colors.surfaceContainer,
   },
   methodPillText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   reactionRow: {
@@ -270,22 +286,21 @@ const styles = StyleSheet.create({
   reactionBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingVertical: 4,
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
   },
   reactionCount: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     minWidth: 14,
-    textAlign: "right",
   },
   reactionCountActive: {
     color: Colors.primary,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
   reactionCountDislike: {
     color: Colors.error,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.semiBold,
   },
 });

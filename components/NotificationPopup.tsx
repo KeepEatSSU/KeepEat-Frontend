@@ -19,7 +19,20 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  HeaderIcon,
+  HeaderSpacer,
+  PlainHeader,
+} from "@/components/ScreenHeader";
+import { Text } from "@/components/Text";
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,9 +40,10 @@ import {
   Colors,
   FontSize,
   FontWeight,
-  LetterSpacing,
+  Press,
   Radius,
   Spacing,
+  Control,
 } from "@/constants/theme";
 import type {
   AppNotification,
@@ -60,12 +74,12 @@ const TYPE_VISUAL: Record<
   expiry_soon: {
     icon: "alarm-outline",
     color: Colors.error,
-    bg: "rgba(186, 26, 26, 0.10)",
+    bg: "rgba(201, 0, 15, 0.10)",
   },
   recipe_ready: {
     icon: "restaurant-outline",
-    color: Colors.primaryContainer,
-    bg: "rgba(46, 204, 113, 0.12)",
+    color: Colors.primary,
+    bg: "rgba(46, 204, 113, 0.16)",
   },
 };
 
@@ -212,10 +226,7 @@ export function NotificationPopup({
             onPress={onLoadMore}
             hitSlop={8}
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.retryBtn,
-              pressed && { opacity: 0.6 },
-            ]}
+            style={({ pressed }) => [styles.retryBtn, pressed && Press.plain]}
           >
             <Text style={styles.retryText}>다시 시도하기</Text>
           </Pressable>
@@ -248,26 +259,18 @@ export function NotificationPopup({
         style={[styles.screen, { paddingTop: insets.top }]}
         testID="notification-popup.root"
       >
-        {/* Header row 1: close (left) + title (center) + spacer (right,
-            visual balance). Mirrors the [close][title][44 spacer] pattern
-            used by detail/cooking-* screens so all left-X headers line up. */}
-        <View style={styles.headerRow}>
-          <Pressable
+        <PlainHeader>
+          <HeaderIcon
+            icon="close"
             onPress={onClose}
             testID="notification-popup.close-button"
-            accessibilityRole="button"
             accessibilityLabel="알림 닫기"
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.closeBtn,
-              pressed && { opacity: 0.6 },
-            ]}
-          >
-            <Ionicons name="close" size={24} color={Colors.onSurface} />
-          </Pressable>
-          <Text style={styles.headerTitle}>알림</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+          />
+          <Text style={styles.headerTitle} accessibilityRole="header">
+            알림
+          </Text>
+          <HeaderSpacer />
+        </PlainHeader>
 
         {/* Header row 2: 모드별 액션. 일반 모드는 [모두 읽음] [삭제],
             선택 모드는 [취소][전체 선택] [선택 N개 삭제]. */}
@@ -278,10 +281,9 @@ export function NotificationPopup({
                 onPress={onMarkAllRead}
                 accessibilityRole="button"
                 accessibilityLabel="모두 읽음으로 표시"
-                hitSlop={6}
                 style={({ pressed }) => [
                   styles.actionBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Ionicons
@@ -306,7 +308,7 @@ export function NotificationPopup({
               hitSlop={6}
               style={({ pressed }) => [
                 styles.actionBtn,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Ionicons
@@ -327,10 +329,9 @@ export function NotificationPopup({
               <Pressable
                 onPress={handleCancelSelectMode}
                 accessibilityRole="button"
-                hitSlop={6}
                 style={({ pressed }) => [
                   styles.actionBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Text style={styles.actionBtnTextNeutral}>취소</Text>
@@ -338,11 +339,10 @@ export function NotificationPopup({
               <Pressable
                 onPress={handleToggleSelectAll}
                 accessibilityRole="button"
-                hitSlop={6}
                 disabled={notifications.length === 0}
                 style={({ pressed }) => [
                   styles.actionBtn,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.plain,
                 ]}
               >
                 <Ionicons
@@ -370,7 +370,7 @@ export function NotificationPopup({
               style={({ pressed }) => [
                 styles.actionBtn,
                 selectedIds.size === 0 && { opacity: 0.4 },
-                pressed && selectedIds.size > 0 && { opacity: 0.6 },
+                pressed && selectedIds.size > 0 && Press.plain,
               ]}
             >
               <Ionicons
@@ -433,7 +433,7 @@ export function NotificationPopup({
                   accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.retryBtn,
-                    pressed && { opacity: 0.6 },
+                    pressed && Press.plain,
                   ]}
                 >
                   <Text style={styles.retryText}>다시 시도하기</Text>
@@ -514,7 +514,7 @@ function NotificationCard({
         styles.card,
         !item.isRead && styles.cardUnread,
         selectMode && isSelected && styles.cardSelected,
-        pressed && { opacity: 0.85 },
+        pressed && Press.filled,
       ]}
     >
       <View style={[styles.iconBubble, { backgroundColor: visual.bg }]}>
@@ -561,16 +561,9 @@ function NotificationCard({
           accessibilityRole="button"
           accessibilityLabel="이 알림 삭제"
           hitSlop={8}
-          style={({ pressed }) => [
-            styles.removeBtn,
-            pressed && { opacity: 0.5 },
-          ]}
+          style={({ pressed }) => [styles.removeBtn, pressed && Press.plain]}
         >
-          <Ionicons
-            name="close"
-            size={16}
-            color={Colors.onSurfaceVariant}
-          />
+          <Ionicons name="close" size={16} color={Colors.onSurfaceVariant} />
         </Pressable>
       )}
     </Pressable>
@@ -585,44 +578,23 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
 
-  // Header — title + close in one row, mark-all in a second compact row
-  // so it has dedicated visual weight without overlapping the title.
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xs,
-  },
   headerTitle: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
   },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Mirrors the closeBtn width so the centered title sits at true mid-screen.
-  headerSpacer: {
-    width: 44,
-  },
-
   actionsRow: {
     flexDirection: "row",
+    // 큰 글꼴에서 한 줄을 넘으면 오른쪽 동작이 다음 줄로 내려간다.
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
   },
   actionsLeftCluster: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: Spacing.base,
   },
   // 액션 버튼 공통 — primary 톤(모두 읽음), neutral(취소/전체선택/삭제 진입),
   // destructive(선택 N개 삭제)는 텍스트 스타일로 분기.
@@ -630,28 +602,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
+    minHeight: Control.minTouch,
   },
   actionBtnText: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   actionBtnTextNeutral: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
   actionBtnTextDestructive: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.semiBold,
     color: Colors.error,
   },
 
   // List
   listContent: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
     gap: Spacing.sm,
     flexGrow: 1,
   },
@@ -664,24 +636,21 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.lg,
+    borderCurve: "continuous",
     backgroundColor: Colors.surfaceContainerLowest,
   },
+  // 안 읽은 알림은 옅은 초록 카드로 구분한다.
   cardUnread: {
-    // Mid-mint between surfaceSubtle (#F8FAF8) and secondaryContainer (#B5F1C0).
-    // The previous #F0FAF3 was too close to the screen surface (#F8F9FA) and
-    // visually under-weighted next to the white read cards → unread looked
-    // less prominent. Bumping saturation here restores the proper hierarchy
-    // without adding a shadow (No-Line rule).
-    backgroundColor: "#D9F5E0",
-  },
-  // 다중선택 모드 — 선택된 카드 강조.
-  cardSelected: {
     backgroundColor: Colors.secondaryContainer,
+  },
+  // 다중선택 모드 — 안 읽은 카드와 겹쳐도 보이게 테두리로 표시한다.
+  cardSelected: {
+    boxShadow: `inset 0px 0px 0px 2px ${Colors.primary}`,
   },
   // 일반 모드 우측 X 버튼 — 별도 Pressable이라 카드 본문 탭과 분리.
   removeBtn: {
-    width: 28,
-    height: 28,
+    width: Control.iconCircleSmall,
+    height: Control.iconCircleSmall,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -689,9 +658,9 @@ const styles = StyleSheet.create({
   },
   // 다중선택 모드 체크박스 — pointerEvents none, 카드 자체 Pressable이 탭 받음.
   selectCheckbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 999,
+    width: Control.checkbox,
+    height: Control.checkbox,
+    borderRadius: Radius.full,
     borderWidth: 2,
     borderColor: Colors.outline,
     backgroundColor: "transparent",
@@ -704,8 +673,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
   },
   iconBubble: {
-    width: 36,
-    height: 36,
+    width: Control.iconCircle,
+    height: Control.iconCircle,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -715,24 +684,23 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   cardTitle: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    marginBottom: 2,
+    marginBottom: Spacing.xxs,
   },
   cardSubtitle: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    lineHeight: 16,
   },
   cardRight: {
     alignItems: "flex-end",
-    gap: 6,
+    gap: Spacing.xs,
   },
   cardTime: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   unreadDot: {
@@ -748,8 +716,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   footerEnd: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
@@ -761,8 +729,8 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   emptyText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
 
@@ -773,7 +741,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
   },
   retryText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },

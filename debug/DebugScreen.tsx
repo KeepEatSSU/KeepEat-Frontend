@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   headerTitle: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.headline,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
   },
@@ -487,11 +487,11 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   input: {
-    backgroundColor: Colors.fieldBackground,
+    backgroundColor: Colors.surfaceContainer,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.footnote,
     color: Colors.onSurface,
   },
 });

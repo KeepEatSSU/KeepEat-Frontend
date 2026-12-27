@@ -1,43 +1,40 @@
 // CapacityInput
-// Unified input-field language for Capacity — single rounded-square (radius 16)
-// container with [- stepNum] [value unit ▾] [stepNum +]. Tap-only (no long-press
-// acceleration); step size is driven by unit via CAPACITY_STEP.
+// 한 칸 안에 [− 증감량] [수량 단위 ▾] [증감량 +]을 담는다. 숫자와 단위가 가운데,
+// 증감 버튼이 양 끝이다. 증감 폭은 단위마다 다르다(CAPACITY_STEP).
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Keyboard,
-  Platform,
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-} from "react-native";
+  FieldError,
+  FieldLabel,
+  fieldBox,
+  fieldBoxOnPage,
+} from "@/components/Field";
+import { Text, TextInput } from "@/components/Text";
+import { Keyboard, Platform, View, Pressable, StyleSheet } from "react-native";
 import { KeyboardEvents } from "react-native-keyboard-controller";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
-  LetterSpacing,
-  Radius,
+  Press,
   Spacing,
 } from "@/constants/theme";
-import { CAPACITY_STEP, type Unit } from "@/constants/domain";
+import { CAPACITY_STEP, UNITS, type Unit } from "@/constants/domain";
 
 interface CapacityInputProps {
   value: number | null;
   unit: Unit;
   onValueChange: (v: number) => void;
-  onUnitPress?: () => void;
+  onUnitChange: (unit: Unit) => void;
   min?: number;
-  hasError?: boolean;
-  /** Optional label rendered above the field (matches ExpandableDatePicker label style). */
-  label?: string;
+  label: string;
+  errorText?: string;
+  /** 카드가 아니라 화면 배경 위에 둘 때. */
+  onPage?: boolean;
 }
-
-const HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
 
 // 서버는 수량을 검증하지 않는다(실측 BE-ING-2: 1e9·0·음수 모두 201). 프론트
 // 상한은 정수부 6자리(999,999) — 타이핑·붙여넣기는 이 위로 받지 않고 inline
@@ -50,11 +47,13 @@ export function CapacityInput({
   value,
   unit,
   onValueChange,
-  onUnitPress,
+  onUnitChange,
   min = 0,
-  hasError = false,
   label,
+  errorText = "",
+  onPage = false,
 }: CapacityInputProps) {
+  const hasError = errorText !== "";
   const step = CAPACITY_STEP[unit];
 
   const inputRef = useRef<TextInput>(null);
@@ -144,45 +143,34 @@ export function CapacityInput({
     onValueChange(next);
   };
 
+  const shownText = editing ? draft : value != null ? String(value) : "";
   const isMin = current <= min;
   const isMax = current >= MAX_QUANTITY;
 
-  return (
-    <View style={styles.container}>
-      {label && <Text style={styles.label}>{label}</Text>}
-      <View style={[styles.field, hasError && styles.fieldError]}>
-        <Pressable
-          onPress={() => !isMin && tapAdjust(-1)}
-          hitSlop={HIT_SLOP}
-          disabled={isMin}
-          accessibilityRole="button"
-          accessibilityLabel={`${step}${unit} 줄이기`}
-          accessibilityState={{ disabled: isMin }}
-          style={({ pressed }) => [
-            styles.sideBtn,
-            isMin && styles.sideBtnDisabled,
-            pressed && !isMin && styles.sideBtnPressed,
-          ]}
-        >
-          <Ionicons
-            name="remove"
-            size={22}
-            color={hasError ? Colors.error : Colors.onSurface}
-          />
-          <Text
-            style={[
-              styles.stepText,
-              hasError && { color: Colors.error },
-            ]}
-          >
-            {step}
-          </Text>
-        </Pressable>
+  const tint = hasError ? Colors.error : Colors.onSurface;
 
+  return (
+    <View style={styles.wrap}>
+      <FieldLabel label={label} error={hasError} />
+      <View
+        style={[
+          styles.field,
+          onPage && fieldBoxOnPage,
+          hasError && styles.fieldError,
+        ]}
+      >
+        <StepButton
+          icon="remove"
+          step={step}
+          color={tint}
+          label={`${step}${unit} 줄이기`}
+          disabled={isMin}
+          onPress={() => tapAdjust(-1)}
+        />
         <View style={styles.center}>
           <TextInput
             ref={inputRef}
-            value={editing ? draft : value != null ? String(value) : ""}
+            value={shownText}
             placeholder="입력"
             placeholderTextColor={hasError ? Colors.error : Colors.outline}
             onFocus={() => {
@@ -198,134 +186,131 @@ export function CapacityInput({
             keyboardType="number-pad"
             returnKeyType="done"
             selectTextOnFocus
+            // 6자리가 좁은 화면에서도 칸을 넘지 않게 한다.
+            maxFontSizeMultiplier={1.2}
             accessibilityLabel={
               value == null
                 ? `현재 수량 미입력, 단위 ${unit}`
                 : `현재 수량 ${value} ${unit}`
             }
             style={[
-              styles.valueText,
-              value == null && styles.valuePlaceholder,
-              hasError && { color: Colors.error },
+              styles.value,
+              hasError && styles.valueError,
+              value == null && !editing && styles.valuePlaceholder,
             ]}
           />
           <Pressable
-            onPress={onUnitPress}
-            disabled={!onUnitPress}
+            onPress={() =>
+              onUnitChange(UNITS[(UNITS.indexOf(unit) + 1) % UNITS.length])
+            }
             accessibilityRole="button"
             accessibilityLabel={`단위 ${unit}, 탭하여 변경`}
-            style={({ pressed }) => [
-              styles.unitChip,
-              pressed && onUnitPress && { opacity: 0.6 },
-            ]}
+            hitSlop={{ top: 10, bottom: 10 }}
+            style={({ pressed }) => [styles.unit, pressed && Press.plain]}
           >
             <Text
-              style={[
-                styles.unitText,
-                hasError && { color: Colors.error },
-              ]}
+              style={[styles.unitText, hasError && styles.valueError]}
+              maxFontSizeMultiplier={1.3}
             >
               {unit}
             </Text>
-            {onUnitPress && (
-              <Ionicons
-                name="chevron-down"
-                size={14}
-                color={hasError ? Colors.error : Colors.primary}
-                style={{ marginLeft: 2 }}
-              />
-            )}
+            <Ionicons
+              name="chevron-down"
+              size={14}
+              color={hasError ? Colors.error : Colors.primary}
+            />
           </Pressable>
         </View>
-
-        <Pressable
-          onPress={() => !isMax && tapAdjust(1)}
-          hitSlop={HIT_SLOP}
+        <StepButton
+          icon="add"
+          step={step}
+          color={tint}
+          label={`${step}${unit} 늘리기`}
           disabled={isMax}
-          accessibilityRole="button"
-          accessibilityLabel={`${step}${unit} 늘리기`}
-          accessibilityState={{ disabled: isMax }}
-          style={({ pressed }) => [
-            styles.sideBtn,
-            isMax && styles.sideBtnDisabled,
-            pressed && !isMax && styles.sideBtnPressed,
-          ]}
-        >
-          <Text
-            style={[
-              styles.stepText,
-              hasError && { color: Colors.error },
-            ]}
-          >
-            {step}
-          </Text>
-          <Ionicons
-            name="add"
-            size={22}
-            color={hasError ? Colors.error : Colors.onSurface}
-          />
-        </Pressable>
+          onPress={() => tapAdjust(1)}
+        />
       </View>
-      {/* 상한 초과 입력을 막았을 때의 inline 안내 — 호출부의 오류 행
-          (IngredientEditCard.errorRow)과 같은 모양 */}
-      {limitHit && (
-        <View style={styles.hintRow}>
-          <Ionicons name="information-circle" size={14} color={Colors.error} />
-          <Text style={styles.hintText} accessibilityLiveRegion="polite">
-            {LIMIT_HINT}
-          </Text>
-        </View>
-      )}
+      {/* 상한 초과 안내가 있으면 호출부 오류보다 먼저 보여준다. 방금 막은 입력의 이유다. */}
+      <FieldError text={limitHit ? LIMIT_HINT : errorText} />
     </View>
   );
 }
 
+/** 증감 버튼. 한 번에 바뀌는 양을 기호 안쪽에 작게 적는다. */
+function StepButton({
+  icon,
+  step,
+  color,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: "add" | "remove";
+  step: number;
+  color: string;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={{ left: 8, right: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.step,
+        icon === "add" && styles.stepAdd,
+        disabled && styles.stepDisabled,
+        pressed && Press.plain,
+      ]}
+    >
+      <Ionicons name={icon} size={Control.rowIcon} color={color} />
+      <Text
+        style={[styles.stepText, color === Colors.error && styles.valueError]}
+        maxFontSizeMultiplier={1.3}
+      >
+        {step}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
-    width: "100%",
+  wrap: {
+    gap: Spacing.xs,
   },
-  label: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.primary,
-    letterSpacing: LetterSpacing.wide,
-    marginBottom: Spacing.xs,
-  },
-  // single rounded-square container, radius 16, no border/shadow
   field: {
+    ...fieldBox,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: Colors.fieldBackground,
-    borderRadius: Radius.xl,
     paddingHorizontal: Spacing.sm,
   },
   fieldError: {
-    backgroundColor: "rgba(255, 218, 214, 0.30)",
+    backgroundColor: Colors.errorTint,
   },
-  // Side button: icon + step number, ≥44×44 tap area
-  sideBtn: {
+  step: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 44,
-    minHeight: 44,
+    gap: Spacing.xs,
+    minWidth: Control.minTouch,
+    minHeight: Control.minTouch,
     paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.lg,
   },
-  sideBtnPressed: {
-    opacity: 0.6,
-    transform: [{ scale: 0.94 }],
+  stepAdd: {
+    flexDirection: "row-reverse",
   },
-  sideBtnDisabled: {
+  stepDisabled: {
     opacity: 0.4,
   },
-  // Icon is primary; step number is secondary (smaller, muted)
   stepText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
-    marginHorizontal: Spacing.xs,
   },
   center: {
     flex: 1,
@@ -334,43 +319,33 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.sm,
   },
-  valueText: {
-    fontSize: FontSize.headlineSm,
-    fontWeight: FontWeight.bold,
-    // Value is information, not an interaction target — use neutral dark text
-    // (matches 구매일자/소비기한 value color). Primary green stays on label + unit chip.
-    color: Colors.onSurface,
-    textAlign: "right",
+  // 값은 정보라서 검정, 누를 수 있는 단위만 초록이다.
+  value: {
     minWidth: 40,
     padding: 0,
     margin: 0,
+    textAlign: "right",
+    fontSize: FontSize.title3,
+    fontWeight: FontWeight.bold,
+    color: Colors.onSurface,
+  },
+  valueError: {
+    color: Colors.error,
   },
   valuePlaceholder: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
-    color: Colors.outline,
   },
-  unitChip: {
+  unit: {
     flexDirection: "row",
     alignItems: "center",
+    gap: Spacing.xxs,
     paddingHorizontal: Spacing.xs,
-    paddingVertical: 2,
+    paddingVertical: Spacing.xxs,
   },
   unitText: {
-    fontSize: FontSize.titleSm,
-    fontWeight: FontWeight.bold,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.semiBold,
     color: Colors.primary,
-  },
-  hintRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    marginTop: Spacing.xs,
-  },
-  hintText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
-    color: Colors.error,
   },
 });

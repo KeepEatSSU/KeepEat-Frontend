@@ -63,7 +63,7 @@
 - 필터가 켜진 채 화면이 차지 않으면 FlatList가 `onEndReached`를 스스로 다시 불러 다음 페이지를 이어 받는다. 이 자동 이어 불러오기는 사용자 드래그 없이 연속 5페이지(`AUTO_PAGE_LIMIT`)까지만이고, 새 드래그·"더 찾아보기"·새 첫 페이지가 상한을 푼다. 상한에 멈추면 조용히 끊지 않고 "더 찾아보기" 버튼을 보인다 — 매칭이 0건이면 빈 상태 화면의 버튼, 몇 건이라도 있으면 footer 의 버튼(화면을 못 채우는 짧은 목록은 Android 에서 드래그 이벤트가 오지 않아 이 버튼이 유일한 이어 보기 경로다). 필터가 없을 때는 상한이 없다(페이지마다 사용자 스크롤이 있으므로). 서버 값과 다른 조리법 하나가 DB 끝까지 훑는 것을 막는 장치다.
 - 조리법 필터 칩은 `RecipeFilterSheet`의 고정 목록(데모 실측값 7종 + "면/만두"·"기타")과 현재 로드된 행의 `cookingMethod` 값, 이미 고른 값의 합집합이다(`knownCookingMethods` prop). 순서는 고정 목록 → 나머지 가나다순으로, 페이지가 붙어도 칩 자리가 바뀌지 않는다. 필터는 서버 문자열과 정확히 일치해야 하므로(서버 필터 없음, 실측 BE-RCP-7) 목록에 없는 문자열은 골라도 0건이다 — 로드된 값을 합치는 이유다. 내 레시피 탭도 같은 prop을 넘긴다.
 - 두 탭의 FlatList는 `keyboardShouldPersistTaps="handled"` + `keyboardDismissMode="on-drag"`다(냉장고 탭과 같은 조합). 검색 키보드가 떠 있는 동안의 첫 탭이 키보드만 닫고 카드·좋아요를 삼키지 않는다.
-- 헤더의 검색어 지우기 X, 필터/정렬 버튼, 필터 시트의 칩(`accessibilityState.selected`)·초기화·취소·적용에는 접근성 role/label이 있다. 정렬 시트(`RecipeSortSheet`)의 옵션은 아직 없다(TODO).
+- 헤더의 검색어 지우기 X, 필터/정렬 버튼, 필터 시트의 칩(`accessibilityState.selected`)·초기화·취소·적용에는 접근성 role/label이 있다. 정렬 시트(`RecipeSortSheet`)의 옵션은 radio다.
 
 실패 처리:
 
@@ -98,7 +98,7 @@
 - `getOwnedIngredientsByRecipe(recipeId)`를 병렬 호출해 보유 재료 매칭을 보강한다.
 - 내 레시피가 아니면 `addToMyRecipes([recipeId])` CTA를 보여준다.
 - 내 레시피면 `cooking-ready`("요리 시작하기") 또는 `cooking-complete`("요리 완료로 기록하기" — 조리 단계 없이 요리 기록을 남기는 동작이라 라벨에 기록이 남는다는 뜻을 담았다)로 이동할 수 있다.
-- `requiredIngredients[].status === "PENDING"`(마스터 온보딩 중, 데모 실측 4건: 마늘·다진 마늘)인 없는 재료는 "추가" 칩만 숨긴다. 조리 CTA는 막지 않는다 — `POST /recipes/{id}/cook`이 PENDING 재료가 든 레시피를 거절하는지는 미실측이다(아래 TODO). 거절이 확인되면 두 CTA 비활성 + 안내, 아니면 `services/recipes.ts`·`constants/domain.ts`의 "PENDING blocks 요리하기" 주석을 지운다.
+- `requiredIngredients[].status === "PENDING"`(마스터 온보딩 중, 데모 실측 4건: 마늘·다진 마늘)인 없는 재료는 "추가" 버튼만 숨긴다. 조리 CTA는 막지 않는다 — `POST /recipes/{id}/cook`이 PENDING 재료가 든 레시피를 거절하는지는 미실측이다(아래 TODO). 거절이 확인되면 두 CTA 비활성 + 안내, 아니면 `services/recipes.ts`·`constants/domain.ts`의 "PENDING blocks 요리하기" 주석을 지운다.
 - 상세에서 부족한 재료를 냉장고에 추가할 때 `createIngredients([req])`를 호출한다.
 - 추가에 성공하면 `getOwnedIngredientsByRecipe(recipeId)`만 다시 호출해 `isOwned`와 "보유 X/Y"를 갱신한다. 재조회가 실패하면 기존 값을 그대로 둔다. 연속 추가로 재조회가 겹치면 마지막 요청의 응답만 반영한다.
 - 재조회와 별개로, 이 화면에서 추가한 재료 행은 "추가" 버튼이 "추가됨"(비활성 표시)으로 바뀐다. 화면을 떠나면 사라지는 로컬 표시다. 서버가 커스텀("내 재료") 등록분을 보유로 매칭하지 않아 '없는 재료'에 남는 경우에도 같은 재료를 다시 등록하지 않게 하려는 장치다. 기준은 시트를 연 레시피 재료명이며, 시트에서 이름을 바꿔 등록해도 그 행에 표시된다.

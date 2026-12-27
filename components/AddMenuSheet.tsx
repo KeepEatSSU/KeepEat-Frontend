@@ -1,5 +1,5 @@
 /**
- * +(FAB) 메뉴 바텀시트 — 갤러리/카메라/수동 입력 3개 액션.
+ * 탭 바 추가(+) 메뉴 바텀시트 — 갤러리/카메라/수동 입력 3개 액션.
  *
  * 동작 보존이 핵심: 사용자가 메뉴를 선택하면 "시트 닫힘 애니메이션 완료
  * 후" 해당 액션(ImagePicker 또는 navigate)이 실행되어야 함 — 시트가
@@ -14,28 +14,22 @@
  */
 
 import { useCallback, useRef } from "react";
-import {
-  Modal,
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-} from "react-native";
+import { Modal, View, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
+import { SheetTop } from "@/components/SheetTop";
+import { Text } from "@/components/Text";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import {
   Colors,
-  Spacing,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  Shadows,
+  SheetStyle,
+  Spacing,
 } from "@/constants/theme";
 
 // ─── Types & Data ─────────────────────────────────────────────────────────────
@@ -48,13 +42,20 @@ interface AddMenuSheetProps {
   onManual: () => void;
 }
 
+const MENU_ICON_SIZE = 24;
+
 const MENU_ITEMS: {
   key: string;
   label: string;
   icon: keyof typeof MaterialIcons.glyphMap;
   action: keyof Pick<AddMenuSheetProps, "onGallery" | "onCamera" | "onManual">;
 }[] = [
-  { key: "gallery", label: "갤러리에서 선택", icon: "photo-library", action: "onGallery" },
+  {
+    key: "gallery",
+    label: "갤러리에서 선택",
+    icon: "photo-library",
+    action: "onGallery",
+  },
   { key: "camera", label: "사진 찍기", icon: "photo-camera", action: "onCamera" },
   { key: "manual", label: "수동 입력", icon: "edit-note", action: "onManual" },
 ];
@@ -124,20 +125,15 @@ export function AddMenuSheet({
               sheetStyle,
             ]}
           >
-            {/* Drag handle — handleRow가 hit zone 역할도 겸함 */}
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleRow}>
-                <View style={styles.handle} />
-              </View>
-            </GestureDetector>
+            <SheetTop pan={pan} />
 
-            {/* Menu buttons */}
             <View style={styles.menuList}>
               {MENU_ITEMS.map((item) => (
                 <Pressable
                   key={item.key}
                   testID={`add-menu.${item.key}-button`}
                   onPress={() => handleMenuPress(actions[item.action])}
+                  accessibilityRole="button"
                   style={({ pressed }) => [
                     styles.menuItem,
                     pressed && styles.menuItemPressed,
@@ -145,7 +141,7 @@ export function AddMenuSheet({
                 >
                   <MaterialIcons
                     name={item.icon}
-                    size={24}
+                    size={MENU_ICON_SIZE}
                     color={Colors.primary}
                   />
                   <Text style={styles.menuLabel}>{item.label}</Text>
@@ -171,50 +167,36 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.40)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.glassBackground,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-    ...Shadows.ambient,
-  },
-  handleRow: {
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xl,
-    paddingHorizontal: Spacing.xl,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
+    ...SheetStyle.container,
   },
   menuList: {
     gap: Spacing.md,
+    paddingHorizontal: Spacing.xl,
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderRadius: Radius.xl,
-    height: 64,
-    paddingHorizontal: Spacing.xl,
     gap: Spacing.base,
+    minHeight: 64,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: Radius.xl,
+    borderCurve: "continuous",
+    backgroundColor: Colors.surfaceContainerLowest,
   },
   menuItemPressed: {
-    backgroundColor: Colors.surfaceContainerLow,
+    ...Press.filled,
     transform: [{ scale: 0.98 }],
   },
+  // 왼쪽 아이콘과 간격만큼 오른쪽을 비워 글자를 카드 가운데에 맞춘다.
   menuLabel: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
     textAlign: "center",
-    marginRight: 24 + Spacing.base,
+    marginRight: MENU_ICON_SIZE + Spacing.base,
   },
 });

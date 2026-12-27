@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState } from "react";
+import { Toggle } from "@/components/Toggle";
+import { Text } from "@/components/Text";
 import {
   ActivityIndicator,
   Linking,
   View,
-  Text,
   Pressable,
-  ScrollView,
   StyleSheet,
-  Switch,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,6 +16,10 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as Updates from "expo-updates";
 import { useAuth } from "@/context/AuthContext";
+import {
+  useTabBarClearance,
+  useTabBarScroll,
+} from "@/context/TabBarVisibilityContext";
 import { useToast } from "@/components/Toast";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { DeletePasswordModal } from "@/components/DeletePasswordModal";
@@ -47,10 +51,13 @@ import {
 } from "@/utils/tapSequence";
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
+  Press,
   Radius,
+  Separator,
+  Spacing,
 } from "@/constants/theme";
 
 const SHOW_DELETE_ACCOUNT = true;
@@ -88,6 +95,8 @@ export default function MyPageScreen() {
     useAuth();
   const { showTopToast } = useToast();
   const router = useRouter();
+  const { scrollProps } = useTabBarScroll();
+  const tabBarClearance = useTabBarClearance();
   const versionTapRef = useRef(INITIAL_TAP_SEQUENCE);
 
   const handleVersionTap = () => {
@@ -359,14 +368,20 @@ export default function MyPageScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
+      <Animated.ScrollView
+        {...scrollProps}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: tabBarClearance },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.headerTitle}>마이페이지</Text>
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          마이페이지
+        </Text>
 
         {/* 프로필 카드 */}
-        <View style={styles.card}>
+        <View style={[styles.card, styles.profileCard]}>
           <View style={styles.avatarCircle}>
             <Ionicons
               name="person"
@@ -416,7 +431,7 @@ export default function MyPageScreen() {
             }
             style={({ pressed }) => [
               styles.menuRow,
-              pressed && { opacity: 0.6 },
+              pressed && Press.row,
             ]}
           >
             <Text style={styles.menuLabel}>기기 알림</Text>
@@ -428,6 +443,7 @@ export default function MyPageScreen() {
               </Text>
               <Ionicons
                 name="chevron-forward"
+                style={styles.chevron}
                 size={16}
                 color={Colors.outline}
               />
@@ -440,7 +456,7 @@ export default function MyPageScreen() {
               OS 권한과 별개로, 서버가 이 계정으로 푸시를 보낼지 여부. */}
           <View style={styles.menuRow}>
             <Text style={styles.menuLabel}>푸시 알림 수신</Text>
-            <Switch
+            <Toggle
               value={notifDisplayValue}
               onValueChange={handleNotificationSettingToggle}
               disabled={notifSubmitting}
@@ -448,7 +464,6 @@ export default function MyPageScreen() {
               accessibilityLabel={
                 notifDisplayValue ? "푸시 알림 수신 켜짐" : "푸시 알림 수신 꺼짐"
               }
-              trackColor={{ true: Colors.primary }}
             />
           </View>
 
@@ -461,12 +476,13 @@ export default function MyPageScreen() {
                 onPress={() => router.push("/change-password")}
                 style={({ pressed }) => [
                   styles.menuRow,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.row,
                 ]}
               >
                 <Text style={styles.menuLabel}>비밀번호 변경</Text>
                 <Ionicons
                   name="chevron-forward"
+                  style={styles.chevron}
                   size={16}
                   color={Colors.outline}
                 />
@@ -485,12 +501,13 @@ export default function MyPageScreen() {
                 accessibilityRole="link"
                 style={({ pressed }) => [
                   styles.menuRow,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.row,
                 ]}
               >
                 <Text style={styles.menuLabel}>이용약관</Text>
                 <Ionicons
                   name="chevron-forward"
+                  style={styles.chevron}
                   size={16}
                   color={Colors.outline}
                 />
@@ -506,12 +523,13 @@ export default function MyPageScreen() {
                 accessibilityRole="link"
                 style={({ pressed }) => [
                   styles.menuRow,
-                  pressed && { opacity: 0.6 },
+                  pressed && Press.row,
                 ]}
               >
                 <Text style={styles.menuLabel}>개인정보처리방침</Text>
                 <Ionicons
                   name="chevron-forward"
+                  style={styles.chevron}
                   size={16}
                   color={Colors.outline}
                 />
@@ -551,7 +569,7 @@ export default function MyPageScreen() {
           style={({ pressed }) => [
             styles.logoutBtn,
             sessionEnding && styles.buttonDisabled,
-            pressed && !sessionEnding && { opacity: 0.7 },
+            pressed && !sessionEnding && Press.filled,
           ]}
         >
           {logoutSubmitting ? (
@@ -568,9 +586,10 @@ export default function MyPageScreen() {
           accessibilityLabel="모든 기기에서 로그아웃"
           accessibilityState={{ disabled: sessionEnding }}
           style={({ pressed }) => [
+            styles.logoutBtn,
             styles.logoutAllBtn,
             sessionEnding && styles.buttonDisabled,
-            pressed && !sessionEnding && { opacity: 0.7 },
+            pressed && !sessionEnding && Press.filled,
           ]}
         >
           {logoutAllSubmitting ? (
@@ -587,13 +606,13 @@ export default function MyPageScreen() {
             disabled={sessionEnding}
             style={({ pressed }) => [
               styles.deleteBtn,
-              pressed && { opacity: 0.5 },
+              pressed && Press.plain,
             ]}
           >
             <Text style={styles.deleteText}>회원 탈퇴</Text>
           </Pressable>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <ConfirmModal
         visible={logoutAllConfirmVisible}
@@ -645,43 +664,44 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    // 탭바 + 시스템 네비바에 가려지지 않도록 충분히 확보.
-    paddingBottom: 140,
   },
   headerTitle: {
-    fontSize: FontSize.headlineMd,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.lg,
+    fontSize: FontSize.title1,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
-    marginBottom: Spacing.lg,
   },
   card: {
     backgroundColor: Colors.surfaceContainerLowest,
     borderRadius: Radius.xl,
-    padding: Spacing.lg,
+    overflow: "hidden",
+    borderCurve: "continuous",
     marginBottom: Spacing.md,
+  },
+  profileCard: {
     alignItems: "center",
-    width: "100%",
+    padding: Spacing.lg,
   },
   avatarCircle: {
     width: 64,
     height: 64,
-    borderRadius: 32,
+    marginBottom: Spacing.md,
+    borderRadius: Radius.full,
     backgroundColor: Colors.secondaryContainer,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: Spacing.md,
   },
   userName: {
-    fontSize: FontSize.headlineSm,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     marginBottom: Spacing.xs,
     maxWidth: "100%",
   },
   accountInfo: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     marginBottom: Spacing.sm,
     maxWidth: "100%",
@@ -692,15 +712,13 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   providerText: {
-    fontSize: FontSize.labelMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   divider: {
-    height: 1,
-    backgroundColor: Colors.surfaceContainerHigh,
-    width: "100%",
-    marginVertical: Spacing.sm,
+    ...Separator,
+    marginHorizontal: Spacing.lg,
   },
   // 알림 행 우측 — 상태 텍스트(켜짐/꺼짐) + chevron 묶음.
   menuRight: {
@@ -709,57 +727,57 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   menuValue: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.primary,
   },
   menuValueOff: {
     color: Colors.outline,
   },
+  // 아이콘 오른쪽의 빈 폭만큼 당겨 옆 행의 글자·스위치 끝과 맞춘다.
+  chevron: {
+    marginRight: -5,
+  },
   menuRow: {
-    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    minHeight: Control.largeCircle,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
   },
   menuLabel: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   versionValue: {
     flexShrink: 1,
     marginLeft: Spacing.md,
     textAlign: "right",
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.footnote,
     color: Colors.outline,
   },
   logoutBtn: {
-    width: "100%",
-    paddingVertical: Spacing.md + 2,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceContainerHigh,
-    alignItems: "center",
+    minHeight: Control.buttonHeight,
     marginTop: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.buttonGray,
+    alignItems: "center",
+    justifyContent: "center",
   },
   logoutText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
   },
   logoutAllBtn: {
-    width: "100%",
-    minHeight: 52,
-    paddingVertical: Spacing.md + 2,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.errorContainer,
-    alignItems: "center",
-    justifyContent: "center",
     marginTop: Spacing.md,
+    backgroundColor: Colors.errorContainer,
   },
   logoutAllText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.bold,
     color: Colors.error,
   },
@@ -767,12 +785,13 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   deleteBtn: {
-    marginTop: Spacing.md,
-    paddingVertical: Spacing.xs,
+    marginTop: Spacing.xs,
+    minHeight: Control.minTouch,
+    justifyContent: "center",
     alignItems: "center",
   },
   deleteText: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.regular,
     color: Colors.outline,
     textDecorationLine: "underline",

@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  HeaderIcon,
+  HeaderLogo,
+  HeaderSpacer,
+  PlainHeader,
+} from "@/components/ScreenHeader";
+import { Button } from "@/components/Button";
+import { Text } from "@/components/Text";
+import {
   ActivityIndicator,
   BackHandler,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -14,13 +20,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
-  Spacing,
+  CookingColors,
   FontSize,
   FontWeight,
   Glass,
-  GlassAction,
+  Press,
   Radius,
-  LetterSpacing,
+  Separator,
+  Spacing,
+  Control,
 } from "@/constants/theme";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { ErrorScreen } from "@/components/ErrorScreen";
@@ -177,26 +185,20 @@ export default function CookingReadyScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Background decorations */}
-      <View style={styles.bgCircleTopRight} />
-      <View style={styles.bgCircleBottomLeft} />
+      <View style={styles.circleTop} />
+      <View style={styles.circleBottom} />
 
       {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable
+      <PlainHeader>
+        <HeaderIcon
+          icon="close"
+          iconColor={Colors.primary}
           onPress={() => setExitModalVisible(true)}
-          accessibilityRole="button"
           accessibilityLabel="닫기"
-          style={({ pressed }) => [
-            styles.closeBtn,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="close" size={24} color={Colors.primary} />
-        </Pressable>
-        <Text style={styles.logo}>KeepEat</Text>
-        <View style={{ width: 44 }} />
-      </View>
+        />
+        <HeaderLogo color={CookingColors.logo} />
+        <HeaderSpacer />
+      </PlainHeader>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -220,7 +222,7 @@ export default function CookingReadyScreen() {
               accessibilityLabel={`${portions}인분, 인분 변경`}
               style={({ pressed }) => [
                 styles.portionChip,
-                pressed && { opacity: 0.6 },
+                pressed && Press.plain,
               ]}
             >
               <Text style={styles.portionChipText}>{portions}인분</Text>
@@ -280,26 +282,19 @@ export default function CookingReadyScreen() {
       <GlassBottomBar
         contentStyle={styles.bottomArea}
         paddingBottomMin={Glass.bottomBarPaddingBottomMin}
+        fadeColors={CookingColors.bottomFade}
       >
-        <Pressable
+        <Button
+          label="바로 요리하러 가기"
           onPress={() =>
             router.push({
               pathname: "/cooking-step",
               params: { id: String(recipeId) },
             } as never)
           }
-          accessibilityRole="button"
           accessibilityLabel="바로 요리하러 가기"
-          style={({ pressed }) => [
-            styles.ctaButton,
-            pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
-          ]}
-        >
-          <Text style={styles.ctaText} maxFontSizeMultiplier={1.3}>
-            바로 요리하러 가기
-          </Text>
-          <Ionicons name="play" size={18} color={Colors.onPrimary} />
-        </Pressable>
+          trailingIcon="play"
+        />
       </GlassBottomBar>
 
       {/* ── Exit Confirm Modal ── */}
@@ -323,63 +318,39 @@ export default function CookingReadyScreen() {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const COOKING_BG = "#F0FDF4";
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: COOKING_BG,
+    backgroundColor: CookingColors.background,
   },
   centered: {
     alignItems: "center",
     justifyContent: "center",
   },
-  bgCircleTopRight: {
+
+  circleTop: {
     position: "absolute",
     top: -40,
     right: -40,
     width: 200,
     height: 200,
-    borderRadius: 100,
-    backgroundColor: "rgba(46, 204, 113, 0.08)",
+    borderRadius: Radius.full,
+    backgroundColor: CookingColors.circleTop,
   },
-  bgCircleBottomLeft: {
+  circleBottom: {
     position: "absolute",
     bottom: -60,
     left: -60,
     width: 280,
     height: 280,
-    borderRadius: 140,
-    backgroundColor: "rgba(181, 241, 192, 0.12)",
-  },
-
-  // Header
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.xl,
-    height: 56,
-    zIndex: 10,
-  },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
     borderRadius: Radius.full,
-  },
-  logo: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.extraBold,
-    color: "#166534",
-    letterSpacing: LetterSpacing.tight,
+    backgroundColor: CookingColors.circleBottom,
   },
 
   // Scroll
   scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: 120,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Glass.bottomBarClearance,
     alignItems: "center",
   },
 
@@ -387,35 +358,22 @@ const styles = StyleSheet.create({
   hero: {
     marginTop: Spacing.xxl,
     marginBottom: Spacing.xxl,
+    alignSelf: "stretch",
   },
   heroTitle: {
-    fontSize: 34,
-    fontWeight: FontWeight.extraBold,
+    fontSize: FontSize.largeTitle,
+    fontWeight: FontWeight.bold,
     color: Colors.onSurface,
     textAlign: "center",
-    letterSpacing: LetterSpacing.tight,
-    lineHeight: 44,
   },
 
   // Glass card
   glassCard: {
     width: "100%",
-    borderRadius: Radius.xl,
+    borderRadius: Radius.xxl,
     padding: Spacing.xl,
+    backgroundColor: Colors.surfaceContainerLowest,
     marginBottom: Spacing.xxl,
-    ...Platform.select({
-      ios: {
-        backgroundColor: "rgba(255, 255, 255, 0.80)",
-        shadowColor: "#191C1D",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: {
-        backgroundColor: "#FFFFFF",
-        elevation: 3,
-      },
-    }),
   },
 
   // Card header with mini portions
@@ -426,23 +384,22 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   cardTitle: {
-    fontSize: FontSize.titleSm,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.bold,
     color: Colors.onSurfaceVariant,
-    letterSpacing: LetterSpacing.wide,
-    textTransform: "uppercase",
   },
   portionChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    backgroundColor: Colors.surfaceContainerLow,
+    gap: Spacing.xxs,
+    backgroundColor: Colors.surfaceContainer,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs + 1,
     borderRadius: Radius.full,
+    minHeight: Control.chipHeight,
   },
   portionChipText: {
-    fontSize: FontSize.labelSm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.bold,
     color: Colors.primary,
   },
@@ -456,55 +413,53 @@ const styles = StyleSheet.create({
   },
   checkName: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
   checkQty: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
 
   // Divider (tonal)
   divider: {
-    height: 1,
-    backgroundColor: "rgba(187, 203, 187, 0.20)",
+    ...Separator,
     marginVertical: Spacing.md,
   },
 
   // Missing section
   missingLabel: {
-    fontSize: FontSize.labelSm,
+    fontSize: FontSize.caption1,
     fontWeight: FontWeight.semiBold,
     color: Colors.outline,
     marginBottom: Spacing.sm,
   },
   missingName: {
     flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.outlineVariant,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     textDecorationLine: "line-through",
   },
   missingQty: {
-    fontSize: FontSize.bodySm,
-    fontWeight: FontWeight.medium,
-    color: Colors.outlineVariant,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
   },
 
   // Confirmation
   confirmMessage: {
-    fontSize: FontSize.titleLg,
+    fontSize: FontSize.title3,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSecondaryContainer,
     textAlign: "center",
-    lineHeight: 28,
   },
 
   // Bottom CTA
   bottomArea: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
   },
   // cooking-step의 navBtnPrimary와 통일 — gradient/큰 텍스트로 인한 시각적
@@ -513,20 +468,4 @@ const styles = StyleSheet.create({
   // 고정 height 는 큰 글꼴에서 문구가 2줄이 되면 버튼 밖으로 삐져나갔다.
   // minHeight 로 늘어나게 하고, 텍스트는 maxFontSizeMultiplier 1.3 으로 묶어
   // 하단 바가 scrollContent paddingBottom(52dp CTA 전제)보다 크게 자라지 않게 한다.
-  ctaButton: {
-    minHeight: Glass.bottomBarActionHeight,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    borderRadius: Radius.xl,
-    backgroundColor: GlassAction.primaryBackground,
-    ...GlassAction.topHighlight,
-    ...GlassAction.elevated,
-  },
-  ctaText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onPrimary,
-  },
 });

@@ -15,21 +15,22 @@
  * 닿지 않음.
  */
 
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { SheetTop } from "@/components/SheetTop";
+import { Text } from "@/components/Text";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSheetGesture } from "@/hooks/useSheetGesture";
 import {
   Colors,
+  Control,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  Shadows,
+  SheetStyle,
   Spacing,
 } from "@/constants/theme";
 
@@ -86,42 +87,41 @@ export function RecipeSortSheet({ visible, value, onChange, onClose }: Props) {
               sheetStyle,
             ]}
           >
-            <GestureDetector gesture={pan}>
-              <View style={styles.handleZone}>
-                <View style={styles.handleBar} />
-              </View>
-            </GestureDetector>
-            <Text style={styles.title}>정렬</Text>
-            {OPTIONS.map((opt) => {
-              const isActive = opt.key === value;
-              return (
-                <Pressable
-                  key={opt.key}
-                  onPress={() => handleSelect(opt.key)}
-                  style={({ pressed }) => [
-                    styles.option,
-                    isActive && styles.optionActive,
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.optionLabel,
-                      isActive && styles.optionLabelActive,
+            <SheetTop title="정렬" pan={pan} />
+            <View accessibilityRole="radiogroup" style={styles.list}>
+              {OPTIONS.map((opt) => {
+                const isActive = opt.key === value;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => handleSelect(opt.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isActive }}
+                    style={({ pressed }) => [
+                      styles.option,
+                      isActive && styles.optionActive,
+                      pressed && Press.plain,
                     ]}
                   >
-                    {opt.label}
-                  </Text>
-                  {isActive && (
-                    <Ionicons
-                      name="checkmark"
-                      size={20}
-                      color={Colors.primary}
-                    />
-                  )}
-                </Pressable>
-              );
-            })}
+                    <Text
+                      style={[
+                        styles.optionLabel,
+                        isActive && styles.optionLabelActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {isActive && (
+                      <Ionicons
+                        name="checkmark"
+                        size={20}
+                        color={Colors.primary}
+                      />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
           </Animated.View>
         </View>
       </GestureHandlerRootView>
@@ -139,50 +139,28 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(25, 28, 29, 0.45)",
+    backgroundColor: Colors.scrim,
   },
   sheet: {
-    backgroundColor: Colors.surfaceContainerLowest,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
+    ...SheetStyle.plain,
+  },
+  list: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
-    ...Shadows.ambient,
-  },
-  // 드래그 hit zone — 작은 4px 바만으론 잡기 어려우니 시트 최상단 전체
-  // 폭에 두툼한 padding으로 영역을 키운다. 시각은 동일(센터의 작은 바만 보임).
-  handleZone: {
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
-  },
-  handleBar: {
-    width: 36,
-    height: 4,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceContainerHighest,
-  },
-  title: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    marginBottom: Spacing.base,
   },
   option: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: Spacing.base,
+    justifyContent: "space-between",
+    minHeight: Control.rowHeight,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.lg,
   },
   optionActive: {
-    backgroundColor: "rgba(0, 109, 55, 0.07)",
+    backgroundColor: Colors.primaryTint,
   },
   optionLabel: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   optionLabelActive: {

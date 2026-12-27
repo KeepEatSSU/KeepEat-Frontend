@@ -6,7 +6,6 @@
  * remains); the types and constants here stay.
  */
 
-import { CATEGORIES } from "@/constants/ingredients-master";
 
 // ─── Shared Types ─────────────────────────────────────────────────────────────
 
@@ -34,12 +33,6 @@ export interface Ingredient {
   ingredientId?: number | null;
   /** True when the user added this item outside the master catalog ("내 재료"). */
   isCustom?: boolean;
-}
-
-export interface Category {
-  id: string;
-  label: string;
-  type: "all" | "storageType" | "category";
 }
 
 export interface IngredientDraft {
@@ -187,25 +180,3 @@ export const STORAGE_OPTIONS: { key: StorageType; label: string }[] = [
   { key: "frozen", label: "냉동" },
 ];
 
-// ─── Fridge Filter Chips ─────────────────────────────────────────────────────
-// Drives the home tab's filter row: "전체" + 3 storage types + the 10 master
-// categories. Every backend ingredient is guaranteed to map into one of the
-// 10 master categories, so no fallback bucket is needed.
-//
-// Intentionally still reads `CATEGORIES` directly from the local seed (not
-// `getMasterSnapshot().categories`) — this is a module-scope const consumed
-// at app start, before the master fetch can complete. The category set is
-// stable enough that a one-launch lag on rename/addition is acceptable; if
-// that ever changes, convert this to a function and call it per render.
-
-export const FRIDGE_FILTER_CHIPS: Category[] = [
-  { id: "all", label: "전체", type: "all" },
-  { id: "room", label: "실온", type: "storageType" },
-  { id: "fridge", label: "냉장", type: "storageType" },
-  { id: "frozen", label: "냉동", type: "storageType" },
-  ...CATEGORIES.map((c) => ({
-    id: `cat-${c.id}`,
-    label: c.name,
-    type: "category" as const,
-  })),
-];

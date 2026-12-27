@@ -97,12 +97,12 @@ export const uiStyles = StyleSheet.create({
     gap: Spacing.xs,
   },
   sectionTitle: {
-    fontSize: FontSize.titleSm,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.bold,
     color: Colors.onSurface,
   },
   sectionNote: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     color: Colors.outline,
   },
   card: {
@@ -117,14 +117,14 @@ export const uiStyles = StyleSheet.create({
     gap: Spacing.md,
   },
   infoLabel: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
   },
   infoValue: {
     flexShrink: 1,
     textAlign: "right",
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     color: Colors.onSurface,
   },
   actionRow: {
@@ -137,7 +137,7 @@ export const uiStyles = StyleSheet.create({
     flex: 1,
   },
   actionRowMeta: {
-    fontSize: FontSize.labelSm,
+    fontSize: FontSize.caption2,
     color: Colors.outline,
   },
   optionGroup: {
@@ -164,7 +164,7 @@ export const uiStyles = StyleSheet.create({
     opacity: 0.4,
   },
   buttonText: {
-    fontSize: FontSize.bodySm,
+    fontSize: FontSize.footnote,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurface,
   },
@@ -172,7 +172,7 @@ export const uiStyles = StyleSheet.create({
     color: Colors.error,
   },
   resultText: {
-    fontSize: FontSize.labelMd,
+    fontSize: FontSize.caption1,
     color: Colors.primary,
   },
   buttonTextSelected: {

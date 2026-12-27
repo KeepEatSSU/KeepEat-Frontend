@@ -1,4 +1,7 @@
-import { Glass, Spacing } from "@/constants/theme";
+import {
+  Glass,
+  Spacing,
+} from "@/constants/theme";
 import type { ReactNode } from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -54,7 +57,7 @@ export function BottomGlassActions({
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Glass.bottomBarContentPaddingTop,
     alignItems: "center",
   },

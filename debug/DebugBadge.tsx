@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
   text: {
-    fontSize: FontSize.labelXs,
+    fontSize: FontSize.tabLabel,
     lineHeight: BADGE_THICKNESS,
     includeFontPadding: false,
     fontWeight: FontWeight.bold,

@@ -5,7 +5,7 @@ appId: com.kp.app.demo
 - launchApp
 - runFlow: ../common/ensure-logged-in.yaml
 - tapOn:
-    text: "냉장고"
+    id: "tabbar.home-tab"
 # 로딩이 끝날 때까지 대기
 - extendedWaitUntil:
     notVisible:

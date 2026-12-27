@@ -1,10 +1,16 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import {
+  HeaderIcon,
+  HeaderSpacer,
+  HeaderTitle,
+  PlainHeader,
+} from "@/components/ScreenHeader";
+import { SearchField } from "@/components/SearchField";
+import { Text, TextInput } from "@/components/Text";
+import {
   Modal,
   View,
-  Text,
   Pressable,
-  TextInput,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
@@ -18,11 +24,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Colors,
-  Spacing,
+  Control,
   FontSize,
   FontWeight,
+  Press,
   Radius,
-  LetterSpacing,
+  Spacing,
 } from "@/constants/theme";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
 import { IngredientIcon } from "@/components/IngredientIcon";
@@ -221,7 +228,7 @@ export function IngredientPickerSheet({
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.customAddButton,
-              pressed && { opacity: 0.8 },
+              pressed && Press.filled,
             ]}
           >
             <Text style={styles.customAddText}>다시 시도</Text>
@@ -252,65 +259,29 @@ export function IngredientPickerSheet({
           style={styles.container}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <View
-            style={[
-              styles.header,
-              { paddingTop: Math.max(insets.top, Spacing.lg) },
-            ]}
-          >
-            <Pressable
-              testID="ingredient-picker.close-button"
-              onPress={handleClose}
-              accessibilityRole="button"
-              accessibilityLabel="뒤로"
-              style={({ pressed }) => [
-                styles.backButton,
-                pressed && { opacity: 0.6 },
-              ]}
-            >
-              <Ionicons name="chevron-back" size={28} color={Colors.onSurface} />
-            </Pressable>
-            <Text style={styles.headerTitle}>식재료 선택</Text>
-            <View style={styles.headerRight} />
+          <View style={{ paddingTop: insets.top }}>
+            <PlainHeader>
+              <HeaderIcon
+                icon="chevron-back"
+                testID="ingredient-picker.close-button"
+                onPress={handleClose}
+                accessibilityLabel="뒤로"
+              />
+              <HeaderTitle>식재료 선택</HeaderTitle>
+              <HeaderSpacer />
+            </PlainHeader>
           </View>
 
           <View style={styles.searchContainer}>
-            <View style={styles.searchBar}>
-              <Ionicons
-                name="search"
-                size={20}
-                color={Colors.outline}
-                style={{ marginRight: Spacing.sm }}
-              />
-              <TextInput
-                ref={inputRef}
-                value={search}
-                onChangeText={setSearch}
-                placeholder="식재료 이름을 검색해 보세요"
-                placeholderTextColor={Colors.outline}
-                style={styles.searchInput}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                // 검색어가 그대로 "직접 추가하기"의 이름(customName)이 된다 —
-                // 서버 상한 100자.
-                maxLength={100}
-              />
-              {search.length > 0 && (
-                <Pressable
-                  onPress={() => setSearch("")}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="검색어 지우기"
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={20}
-                    color={Colors.outline}
-                  />
-                </Pressable>
-              )}
-            </View>
+            <SearchField
+              ref={inputRef}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="식재료 이름을 검색해 보세요"
+              // 검색어가 그대로 "직접 추가하기"의 이름(customName)이 된다.
+              // 서버 상한 100자.
+              maxLength={100}
+            />
           </View>
 
           <View style={styles.listContainer}>
@@ -338,7 +309,7 @@ export function IngredientPickerSheet({
                           accessibilityRole="button"
                           style={({ pressed }) => [
                             styles.recentRow,
-                            pressed && { opacity: 0.6 },
+                            pressed && Press.plain,
                           ]}
                         >
                           <IngredientIcon
@@ -381,7 +352,7 @@ export function IngredientPickerSheet({
                             accessibilityRole="button"
                             style={({ pressed }) => [
                               styles.categoryCell,
-                              pressed && { opacity: 0.7 },
+                              pressed && Press.filled,
                             ]}
                           >
                             <IngredientIcon
@@ -441,7 +412,7 @@ export function IngredientPickerSheet({
                         accessibilityRole="button"
                         style={({ pressed }) => [
                           styles.customAddButton,
-                          pressed && { opacity: 0.8 },
+                          pressed && Press.filled,
                         ]}
                       >
                         <Text style={styles.customAddText}>
@@ -610,62 +581,26 @@ function CategoryGridModal({
   return (
     <View style={styles.categoryModal}>
       {/* Header: X | "식재료 선택" | spacer */}
-      <View
-        style={[
-          styles.header,
-          { paddingTop: Math.max(insets.top, Spacing.lg) },
-        ]}
-      >
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && { opacity: 0.6 },
-          ]}
-        >
-          <Ionicons name="close" size={28} color={Colors.onSurface} />
-        </Pressable>
-        <Text style={styles.modalHeaderTitle}>식재료 선택</Text>
-        <View style={styles.headerRight} />
+      <View style={{ paddingTop: insets.top }}>
+        <PlainHeader>
+          <HeaderIcon
+            icon="close"
+            onPress={onClose}
+            accessibilityLabel="닫기"
+          />
+          <HeaderTitle>식재료 선택</HeaderTitle>
+          <HeaderSpacer />
+        </PlainHeader>
       </View>
 
       {/* In-modal search (scoped to active category — placeholder updates
           with the page so the user knows what they're filtering). */}
       <View style={styles.searchContainer}>
-        <View style={styles.searchBar}>
-          <Ionicons
-            name="search"
-            size={20}
-            color={Colors.outline}
-            style={{ marginRight: Spacing.sm }}
-          />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder={`${activeCategory.name}에서 검색`}
-            placeholderTextColor={Colors.outline}
-            style={styles.searchInput}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {search.length > 0 && (
-            <Pressable
-              onPress={() => setSearch("")}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="검색어 지우기"
-            >
-              <Ionicons
-                name="close-circle"
-                size={20}
-                color={Colors.outline}
-              />
-            </Pressable>
-          )}
-        </View>
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder={`${activeCategory.name}에서 검색`}
+        />
       </View>
 
       {/* Horizontal tab bar */}
@@ -769,7 +704,7 @@ const CategoryPage = memo(function CategoryPage({
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.itemCell,
-                pressed && { opacity: 0.7 },
+                pressed && Press.filled,
               ]}
             >
               <IngredientIcon ingredientId={ing.id} size={56} />
@@ -809,7 +744,7 @@ function PickerRow({
       style={({ pressed }) => [
         styles.categoryItem,
         isSelected && styles.categoryItemSelected,
-        pressed && { opacity: 0.7 },
+        pressed && Press.filled,
       ]}
     >
       <View style={styles.rowLeft}>
@@ -843,50 +778,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surface,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.sm,
-    paddingBottom: Spacing.md,
-    backgroundColor: Colors.surface,
-  },
-  backButton: {
-    padding: Spacing.xs,
-    justifyContent: "center",
-    alignItems: "center",
-    width: 48,
-    height: 48,
-  },
-  headerTitle: {
-    fontSize: FontSize.titleLg,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurface,
-    letterSpacing: LetterSpacing.tight,
-  },
-  headerRight: {
-    width: 48,
-  },
+  // SearchField 가 flex: 1 이라 가로 줄 안에 둔다.
   searchContainer: {
-    paddingHorizontal: Spacing.xl,
+    flexDirection: "row",
+    paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
     backgroundColor: Colors.surface,
-  },
-  searchBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.surfaceContainerLow,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
-    padding: 0,
-    margin: 0,
   },
   listContainer: {
     flex: 1,
@@ -896,8 +794,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
   },
 
   // ── Split layout (default state, search empty) ──
@@ -910,7 +808,7 @@ const styles = StyleSheet.create({
   leftPane: {
     width: 100,
     paddingTop: Spacing.md,
-    paddingHorizontal: 10,
+    paddingHorizontal: Spacing.sm,
     borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: Colors.outlineVariant,
   },
@@ -923,11 +821,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   paneLabel: {
-    fontSize: 11,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurfaceVariant,
-    letterSpacing: 0.5,
-    marginBottom: 10,
+    fontSize: FontSize.footnote,
+    color: Colors.outline,
+    marginBottom: Spacing.sm,
     paddingHorizontal: Spacing.xs,
   },
   // Vertical stack: circular icon on top, name below. Centered so the
@@ -935,13 +831,13 @@ const styles = StyleSheet.create({
   recentRow: {
     flexDirection: "column",
     alignItems: "center",
-    gap: 4,
+    gap: Spacing.xs,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.md,
   },
   recentName: {
-    fontSize: 11,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     textAlign: "center",
   },
@@ -953,11 +849,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xl,
   },
   recentEmptyText: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.caption2,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
-    lineHeight: 16,
   },
   categoryGrid: {
     flexDirection: "row",
@@ -979,8 +874,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
   },
   categoryCellName: {
-    fontSize: 12,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     textAlign: "center",
   },
@@ -993,40 +888,32 @@ const styles = StyleSheet.create({
   categoryOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: Colors.surface,
-    zIndex: 1,
-  },
-  // The modal's title sits flat (no LetterSpacing.tight) and uses regular
-  // body weight — the spec calls for a quieter header than the picker's own.
-  modalHeaderTitle: {
-    fontSize: 16,
-    fontWeight: FontWeight.medium,
-    color: Colors.onSurface,
+    // 아래 깔린 NavigationHeader(zIndex 10)보다 위.
+    zIndex: 20,
   },
 
-  // Horizontal tab bar — text-only tabs with a 2pt underline on the active
-  // one. A hairline along the bottom separates the bar from the grid.
+  // 글자 탭. 고른 탭 아래 2px 선, 줄 전체 아래 가는 선으로 목록과 나눈다.
   tabBarContainer: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Colors.outlineVariant,
   },
   tabBarContent: {
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.sm,
   },
   tab: {
-    paddingVertical: 10,
+    minHeight: Control.minTouch,
     paddingHorizontal: Spacing.base,
     alignItems: "center",
     justifyContent: "center",
-    position: "relative",
   },
   tabText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.subheadline,
     fontWeight: FontWeight.regular,
     color: Colors.onSurfaceVariant,
   },
   tabTextActive: {
     color: Colors.onSurface,
-    fontWeight: FontWeight.medium,
+    fontWeight: FontWeight.semiBold,
   },
   tabUnderline: {
     position: "absolute",
@@ -1034,32 +921,32 @@ const styles = StyleSheet.create({
     left: Spacing.base,
     right: Spacing.base,
     height: 2,
-    borderRadius: 1,
+    borderRadius: Radius.full,
     backgroundColor: Colors.primary,
   },
 
   // Per-page 3-column grid
   gridContent: {
-    paddingHorizontal: Spacing.base,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.base,
   },
   itemsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    rowGap: 12,
-    columnGap: 8,
+    rowGap: Spacing.md,
+    columnGap: Spacing.sm,
   },
   itemCell: {
     // 31% × 3 columns + 2 × 8pt columnGap ≈ 100% of page content width
     // across phone widths — keeps three cells per row without overflow.
     width: "31%",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 8,
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
   },
   itemName: {
-    fontSize: 12,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.footnote,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
     textAlign: "center",
   },
@@ -1069,23 +956,21 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xxl,
   },
   emptyGridText: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
   },
   sectionLabel: {
-    fontSize: FontSize.labelSm,
-    fontWeight: FontWeight.bold,
-    color: Colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: LetterSpacing.wide,
+    fontSize: FontSize.caption1,
+    fontWeight: FontWeight.regular,
+    color: Colors.outline,
     marginBottom: Spacing.sm,
   },
   categoryItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: Spacing.base,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.base,
     borderRadius: Radius.lg,
     minHeight: 56,
@@ -1098,11 +983,11 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   categoryItemSelected: {
-    backgroundColor: "rgba(0, 109, 55, 0.07)",
+    backgroundColor: Colors.primaryTint,
   },
   categoryText: {
-    fontSize: FontSize.bodyLg,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.body,
+    fontWeight: FontWeight.regular,
     color: Colors.onSurface,
   },
   categoryTextSelected: {
@@ -1116,28 +1001,29 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   placeholderText: {
-    fontSize: FontSize.bodyLg,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.semiBold,
     color: Colors.onSurfaceVariant,
     textAlign: "center",
   },
   placeholderHint: {
-    fontSize: FontSize.bodyMd,
-    fontWeight: FontWeight.medium,
+    fontSize: FontSize.subheadline,
+    fontWeight: FontWeight.regular,
     color: Colors.outline,
     textAlign: "center",
   },
   customAddButton: {
     marginTop: Spacing.lg,
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
     borderRadius: Radius.lg,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
+    minHeight: Control.minTouch,
   },
   customAddText: {
-    fontSize: FontSize.bodyMd,
+    fontSize: FontSize.body,
     fontWeight: FontWeight.bold,
     color: Colors.onPrimary,
   },
