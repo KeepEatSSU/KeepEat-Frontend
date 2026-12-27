@@ -43,6 +43,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/services/notifications";
+import { useDebugScreenKey } from "@/utils/debugScreenKey";
 import {
   parseNotificationPushData,
   routeForNotificationType,
@@ -519,28 +520,44 @@ export function NotificationProvider({
     [commitItems, maybeBackfill, notifyMutationFailure],
   );
 
+  // 진행 중이던 요청의 결과를 버리고(세대 증가) 목록·배지를 비운다.
+  const resetState = useCallback(() => {
+    stateGenerationRef.current += 1;
+    unreadCountRequestGenerationRef.current += 1;
+    commitItems([]);
+    setNextCursor(null);
+    setHasNext(true);
+    commitUnreadCount(0);
+    setLoading(false);
+    setListError(false);
+    setLoadMoreError(false);
+    readInFlightRef.current.clear();
+    markAllInFlightRef.current = null;
+    refreshingRef.current = null;
+  }, [commitItems, commitUnreadCount]);
+
   // Auth-driven lifecycle: first fetch when authenticated, clear on logout.
   useEffect(() => {
     if (!isAuthenticated) {
-      stateGenerationRef.current += 1;
-      unreadCountRequestGenerationRef.current += 1;
-      commitItems([]);
-      setNextCursor(null);
-      setHasNext(true);
-      commitUnreadCount(0);
-      setLoading(false);
-      setListError(false);
-      setLoadMoreError(false);
-      readInFlightRef.current.clear();
-      markAllInFlightRef.current = null;
-      refreshingRef.current = null;
+      resetState();
       initialFetchedRef.current = false;
       return;
     }
     if (initialFetchedRef.current) return;
     initialFetchedRef.current = true;
     refresh();
-  }, [isAuthenticated, refresh, commitItems, commitUnreadCount]);
+  }, [isAuthenticated, refresh, resetState]);
+
+  // 디버그 목업 전환 시 이전 데이터를 비우고 다시 조회한다. prod 에서는 key 가
+  // 바뀌지 않는다. Provider 가 앱 전체를 감싸므로 remount 대신 상태만 초기화한다.
+  const debugKey = useDebugScreenKey("notifications");
+  const appliedDebugKeyRef = useRef(debugKey);
+  useEffect(() => {
+    if (appliedDebugKeyRef.current === debugKey) return;
+    appliedDebugKeyRef.current = debugKey;
+    resetState();
+    if (isAuthenticated) void refresh();
+  }, [debugKey, isAuthenticated, refresh, resetState]);
 
   // Background/inactive→active 복귀 시 목록 첫 페이지와 unread count를 함께
   // 동기화한다. 백그라운드에서 JS push listener가 놓친 이벤트의 fallback이며,

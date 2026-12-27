@@ -32,9 +32,9 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { Platform } from "react-native";
 
-import { FEATURE_FLAGS } from "@/constants/config";
 import { loginWithApple, type AppleLoginPayload } from "@/services/api";
 import type { AuthTokens } from "@/services/authSession";
+import { getFeatureFlag, whenFeatureFlagsReady } from "@/utils/featureFlags";
 
 export type AppleAuthTokens = AuthTokens;
 
@@ -51,7 +51,8 @@ let activeAppleLogin: Promise<AppleAuthTokens | null> | null = null;
  * 않고 false — 플래그 미설정 빌드는 도입 전과 동작이 같아야 한다.
  */
 export async function isAppleLoginAvailable(): Promise<boolean> {
-  if (!FEATURE_FLAGS.appleSignIn || Platform.OS !== "ios") return false;
+  await whenFeatureFlagsReady();
+  if (!getFeatureFlag("appleSignIn") || Platform.OS !== "ios") return false;
   try {
     return await AppleAuthentication.isAvailableAsync();
   } catch {

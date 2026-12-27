@@ -117,7 +117,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 
 | testID | 위치 | 의미 | Maestro |
 | --- | --- | --- | --- |
-| `debug.badge` | `debug/DebugBadge.tsx` | 디버그 설정 적용 배지. 적용 중인 설정이 없으면 렌더되지 않는다 | - |
+| `debug.badge` | `debug/DebugBadge.tsx` | 디버그 설정 적용 배지(루트, 알림함). 적용 중인 설정이 없으면 렌더되지 않는다 | - |
 | `debug.back-button` | `debug/DebugScreen.tsx` | 헤더 뒤로가기 | - |
 | `debug.environment.share-button` | `debug/DebugScreen.tsx` | 환경 정보 공유 | - |
 | `debug.date.input` | `debug/DebugScreen.tsx` | 기준 날짜 입력(YYYY-MM-DD) | - |
@@ -130,6 +130,13 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `debug.session.logout-button` | `debug/DebugScreen.tsx` | 로컬 로그아웃 | - |
 | `debug.storage.<항목>-button` | `debug/DebugScreen.tsx` | 항목별 초기화. 항목: `push-permission-prompt`, `push-token-registration`, `ocr-disclosure`, `recent-ingredients`, `ingredient-master`, `recipe-recommendation` | - |
 | `debug.storage.reset-all-button` | `debug/DebugScreen.tsx` | 전체 초기화 | - |
+| `debug.mock.<화면>.<상태>-button` | `debug/sections/MockSection.tsx` | 화면별 목업. 화면: `fridge`, `explore`, `myRecipes`, `notifications`. 상태: `off`, `empty`, `large`, `error`, `delay` | - |
+| `debug.mock.clear-button` | `debug/sections/MockSection.tsx` | 목업 전체 해제 | - |
+| `debug.flag.<플래그>.value` | `debug/sections/FlagSection.tsx` | 적용 값·빌드 값 표시. 플래그: `appleSignIn` | - |
+| `debug.flag.<플래그>.<선택>-button` | `debug/sections/FlagSection.tsx` | 오버라이드 선택: `default`, `on`, `off` | - |
+| `debug.flag.reset-button` | `debug/sections/FlagSection.tsx` | 오버라이드 전체 초기화 | - |
+| `debug.api-log.row` | `debug/sections/ApiLogSection.tsx` | API 로그 1건 | - |
+| `debug.api-log.clear-button` | `debug/sections/ApiLogSection.tsx` | API 로그 삭제 | - |
 
 ## 접근성 라벨이 확인된 예
 

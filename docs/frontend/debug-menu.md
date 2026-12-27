@@ -1,6 +1,6 @@
 # 디버그 메뉴 기획
 
-상태: 확정(2026-12-21). 1차 구현(2026-12-21), 기기 확인(2026-12-25, Android 에뮬레이터·로컬 서버). 2차 미구현.
+상태: 확정(2026-12-21). 1차 구현(2026-12-21), 기기 확인(2026-12-25, Android 에뮬레이터·로컬 서버). 2차 구현·기기 확인(2026-12-25, Android 에뮬레이터·로컬 서버).
 
 ## 목적
 
@@ -191,7 +191,7 @@
 | `utils/tapSequence.ts` | 연속 탭 판정. 7회, 탭 간격 1초 초과 시 재시작 |
 | `app/debug.tsx` | 라우트 껍데기. 디버그 비활성 환경에서 미표시 후 이전 화면(없으면 `/(tabs)`) |
 | `debug/DebugScreen.tsx` | 화면 본체 |
-| `debug/DebugBadge.tsx` | 루트 레이아웃 배지. 현재 표기 항목: `DATE MM-DD` |
+| `debug/DebugBadge.tsx` | 루트 레이아웃 배지. 표기 항목: `DATE MM-DD`, `MOCK`, `FLAG` |
 | `debug/actions.ts` | 토큰 무효화, 저장값 초기화 목록, 테스트 알림 발송 |
 | `debug/environmentReport.ts` | 환경 정보 공유 문자열 |
 
@@ -266,8 +266,76 @@
 - 환경: Android 에뮬레이터(API 36), 개발용 앱, Metro `APP_ENV=local`, 로컬 백엔드, 로그인 상태
 - 정상: 7회 탭 진입, 환경 정보, 기준 날짜(D-day·임박·만료, 재진입 반영, 해제, 재시작 시 초기화), 배지 위치, 로컬 알림 타입별 발송과 탭 이동(인앱·알림창), access token 만료 후 재발급(서버 응답 401, `code` 없음), 세션 만료 안내와 `/login` 전환, 강제 로그아웃, 저장값 개별·전체 초기화
 
+## 2차 구현 결과 (2026-12-25)
+
+### 구성
+
+| 파일 | 역할 |
+| --- | --- |
+| `utils/debugRuntime.ts` | 확장 지점 실행 조건(번들 값·실행 환경 둘 다 local·demo) |
+| `utils/debugTransport.ts` | `services/api.ts`의 전송 단계 확장 지점. prod는 등록 무시 |
+| `utils/featureFlags.ts` | 기능 플래그 조회 단일 경로 `getFeatureFlag()`. prod는 빌드 값만 사용 |
+| `utils/debugScreenKey.ts` | 목업 전환 시 바뀌는 화면 key. prod는 고정 값 |
+| `debug/transport.ts` | axios adapter 래퍼. 목업 응답, API 로그 기록 |
+| `debug/mock/store.ts`, `handler.ts`, `data.ts` | 화면별 상태, 요청별 응답 결정, 목업 데이터 |
+| `debug/flagOverrides.ts` | 오버라이드 저장·복원(`AsyncStorage`) |
+| `debug/apiLog.ts` | 최근 50개 로그(메모리) |
+| `debug/badgeLabels.ts` | 배지 표기 항목 |
+| `debug/ui.tsx`, `debug/sections/` | 디버그 화면 공용 블록, 2차 섹션 |
+
+### 화면 상태 시뮬레이션 (목업)
+
+- 적용 단위: 냉장고, 레시피 탐색, 내 레시피, 알림함. 레시피는 탭이 둘이라 분리
+- 상태: 빈 목록, 대량 데이터(200개), 오류(500), 응답 지연(5초 후 목업 10개)
+- 적용 위치: axios adapter. `services/` 함수와 화면은 목업 여부를 모르며 인증·재시도·매핑 코드가 그대로 실행된다
+- 혼용 방지: 적용 화면의 조회는 전부 목업 응답. 상태 전환 시 탭 화면은 key로 재생성, 알림함은 `NotificationContext` 상태 초기화 후 재조회. 이전 데이터가 남지 않아 오류·지연도 첫 로드 화면으로 표시
+- 상세: 목업 레시피의 상세·보유 재료 조회도 목업 응답. 목업 식재료 상세는 목록 조회를 쓰므로 동일
+- 요청 차단: 목업이 하나라도 적용 중이면 `/api/v1/*`, `/api/notifications*`의 GET 외 요청 전부 차단(403, `목업 적용 중. 요청 차단`). 푸시 토큰 등록·해제, `/api/users/*`는 제외
+  - 화면 단위가 아닌 전체 차단 사유: 레시피 상세의 "냉장고에 추가"처럼 화면과 데이터가 다른 요청이 있어 경로로 요청 화면을 구분할 수 없음
+  - OCR 분석, AI 추천 접수도 차단 대상. 결과의 등록이 차단되므로 호출 비용만 발생
+- 목업 ID(9자리 전용 범위) 또는 `[목업]` 표기를 담은 변경 요청은 해제 후에도 차단
+
+### 기능 플래그 오버라이드
+
+- 선택지: 빌드 값, on, off. 섹션의 `초기화`로 전체 해제
+- 앱 코드는 `FEATURE_FLAGS`를 직접 참조하지 않는다(`scripts/test/feature-flags-prod.test.mjs`가 확인)
+- 비동기 조회(`isAppleLoginAvailable`)는 저장값 복원 완료 후 판정
+- 로컬 저장값 `전체 초기화` 대상에서 제외. 플래그 섹션에서만 초기화
+
+### API 로그
+
+- 항목: 메서드, 경로, 상태 코드, 소요 시간, 시각, 구분(목업·차단). 헤더, 본문, 호스트, 쿼리 문자열은 기록하지 않음
+- 401 후 refresh와 재시도는 각각 1건
+- 응답 없음(오프라인·타임아웃)은 `응답 없음`
+
+### 배지
+
+- 1차 배지 확장. 예: `DATE 12-28 · MOCK · FLAG`
+- 알림함은 RN Modal이라 루트 배지가 가려져 안에 한 번 더 렌더
+
+### 기획과 다른 점
+
+- 레시피를 두 단위로 분리, 요청 차단을 화면 단위가 아닌 전체로 적용(위 사유)
+- API 로그에 목업·차단 구분 추가
+
+### 제한
+
+- 종 아이콘 배지 숫자는 알림함 단위. 알림함 목업 중에는 다른 화면 헤더에도 목업 숫자 표시
+- 시트·확인 모달은 별도 창이라 열린 동안 배지를 가리거나 어둡게 표시. 차단 안내 토스트도 가려짐. 알림함도 동일하며 차단 여부는 API 로그로 확인
+- 냉장고 다중 삭제는 화면 고정 문구(`삭제하지 못했어요…`)로 표시
+- 내 레시피 탭의 AI 추천 버튼 상태는 실제 상태
+
+### 확인 결과
+
+- prod export(android·ios, `--clear`): 1차·2차 디버그 문자열 0건(ASCII, UTF-16 한글). demo에는 존재
+- `expo config`, fingerprint(demo·prod, android·ios): `origin/dev`와 동일
+- prod 미실행 고정: `debug-transport-prod.test.mjs`, `feature-flags-prod.test.mjs`
+- 기능 테스트: `debug-mock.test.mjs`, `debug-api-log.test.mjs`, `feature-flags.test.mjs`
+- 기기(Android 에뮬레이터, `APP_ENV=local`, 로컬 백엔드): 화면 4개·상태 4개 표시, 배지, 조회 분리, 등록·수정·삭제·반응 차단, 해제 후 실제 데이터 조회·수정, 재시작 시 목업·날짜 초기화, 플래그 유지·초기화, API 로그
+
 ## 확인 필요
 
+- `appleSignIn` 오버라이드의 로그인 버튼 반영(iOS 전용 플래그). 단위 테스트로만 확인
 - `demo` 앱 바이너리에서 진입과 환경 정보(`내장`·`OTA` 표시, 빌드 번호)
 - iOS 전 항목
 - `prod` 앱에서 `keepeat://debug` 딥링크 직접 진입 시 미표시·복귀 동작(코드상 처리, 기기 미확인)

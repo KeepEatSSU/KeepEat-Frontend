@@ -66,6 +66,7 @@ import {
   searchRecipes,
   toggleReaction,
 } from "@/services/recipes";
+import { useDebugScreenKey } from "@/utils/debugScreenKey";
 
 const PAGE_SIZE = 20;
 // 필터가 켜진 채 매칭이 적으면 페이지가 붙을 때마다 onEndReached 가 다시 불려
@@ -80,7 +81,13 @@ const CAL_NO_LIMIT = 1500;
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
+// 디버그 목업 전환 시 화면 상태를 비운다(utils/debugScreenKey.ts). prod 는 고정 key.
 export default function ExploreScreen() {
+  const screenKey = useDebugScreenKey("explore");
+  return <ExploreScreenContent key={screenKey} />;
+}
+
+function ExploreScreenContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { showTopToast } = useToast();

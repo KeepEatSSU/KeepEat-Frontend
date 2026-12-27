@@ -36,6 +36,9 @@ AsyncStorage:
 In-memory handoff:
 
 - `utils/now.ts`: 디버그 메뉴 기준 날짜 오버라이드. 모듈 store(`getNowOverride`, `setNowOverride`, `subscribeNowOverride`). 저장하지 않아 재시작 시 초기화. 구독자는 `debug/DebugBadge.tsx`뿐이고, 화면은 재진입 시 `getNow()`로 다시 계산한다(`docs/frontend/debug-menu.md`).
+- `debug/mock/store.ts`: 디버그 화면별 목업 상태. 메모리 보관. 상태가 바뀌면 `utils/debugScreenKey.ts`의 key가 바뀌어 탭 화면은 재생성, `NotificationContext`는 상태 초기화 후 재조회. prod 번들 미포함.
+- `utils/featureFlags.ts`: 기능 플래그 조회 경로(`getFeatureFlag`). local·demo는 `debug/flagOverrides.ts`의 오버라이드(`AsyncStorage`, 재시작 후 유지) 우선, prod는 빌드 값만 사용.
+- `debug/apiLog.ts`: 최근 API 요청 50개. 메모리 보관. prod 번들 미포함.
 
 - `services/ocr.ts`의 `ocrPending`: crop 화면에서 add-confirm 화면으로 OCR 후보를 넘긴다. 프로세스 재시작을 견디지 않는다.
 
