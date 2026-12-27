@@ -4,6 +4,7 @@
  */
 
 import { Colors } from "@/constants/theme";
+import { getNow } from "@/utils/now";
 
 /** Format a Date as "YYYY-MM-DD" in local time (safe for react-native-calendars). */
 export function toISODate(date: Date): string {
@@ -125,12 +126,13 @@ export function getDDayInfo(
   } else {
     // "MM.DD" format — assume current year
     const [month, day] = expirationDate.split(".").map(Number);
-    const now = new Date();
+    const now = getNow();
     target = new Date(now.getFullYear(), month - 1, day);
   }
 
-  // Strip time component for accurate day diff
-  const today = new Date();
+  // Strip time component for accurate day diff. "오늘"은 디버그 메뉴의 기준 날짜
+  // 변경을 따른다(utils/now.ts). 변경이 없으면 new Date() 와 같다.
+  const today = getNow();
   today.setHours(0, 0, 0, 0);
   target.setHours(0, 0, 0, 0);
 

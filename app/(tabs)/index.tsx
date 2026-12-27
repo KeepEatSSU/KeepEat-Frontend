@@ -40,6 +40,7 @@ import {
   useTabBarScroll,
 } from "@/context/TabBarVisibilityContext";
 import { useIngredientMaster } from "@/context/IngredientMasterContext";
+import { useDebugScreenKey } from "@/utils/debugScreenKey";
 import { getDDayInfo } from "@/utils/dateUtils";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -286,7 +287,13 @@ const gridStyles = StyleSheet.create({
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
+// 디버그 목업 전환 시 화면 상태를 비운다(utils/debugScreenKey.ts). prod 는 고정 key.
 export default function FridgeScreen() {
+  const screenKey = useDebugScreenKey("fridge");
+  return <FridgeScreenContent key={screenKey} />;
+}
+
+function FridgeScreenContent() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const cardWidth = getCardWidth(windowWidth);

@@ -36,6 +36,7 @@
 | `frontend/getting-started.md` | 처음 합류한 사람용 요약: 두 앱의 차이, 실행, 배포 명령 | 새 작업자 인계, 실행 방법이 헷갈릴 때 |
 | `frontend/environment-configuration.md` | local/demo/prod 실행, API URL, OAuth callback, EAS 설정 | 환경변수, 앱 variant, 빌드/배포 설정 작업 |
 | `frontend/design-system.md` | 디자인 토큰과 현재 UI 규칙 위치 | UI 구현/리디자인 작업 |
+| `frontend/debug-menu.md` | local·demo 디버그 메뉴 기획과 1·2차 구현 결과: 진입, 기준 날짜 변경 범위, prod 번들 제외 확인, 목업, 플래그 오버라이드, API 로그 | 디버그 메뉴 수정, 날짜 계산에 `getNow()` 적용 여부 판단, 기능 플래그 추가, 목업 화면 추가 |
 
 ## Decisions
 

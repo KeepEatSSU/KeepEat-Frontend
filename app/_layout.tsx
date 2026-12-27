@@ -28,6 +28,7 @@ import { RecipeRecommendationProvider } from "@/context/RecipeRecommendationCont
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { NotificationProvider } from "@/context/NotificationContext";
 import { IngredientMasterProvider } from "@/context/IngredientMasterContext";
+import { debugMenu } from "@/utils/debugMenu";
 import {
   Colors,
   FontSize,
@@ -36,6 +37,10 @@ import {
   Radius,
   Spacing,
 } from "@/constants/theme";
+
+// 디버그 설정 적용 배지. local/demo 에서만 존재하고, 적용 중인 설정이 없으면
+// 렌더하지 않는다(docs/frontend/debug-menu.md "공통 표시 규칙").
+const DebugBadge = debugMenu?.DebugBadge ?? null;
 
 // Required for the in-app browser auth session to dismiss cleanly on iOS
 // after a redirect back to the app. Must run once at module scope, before
@@ -364,7 +369,12 @@ export default function RootLayout() {
                         animation: "slide_from_bottom",
                       }}
                     />
+                    <Stack.Screen
+                      name="debug"
+                      options={{ animation: "slide_from_right" }}
+                    />
                   </Stack>
+                  {DebugBadge ? <DebugBadge /> : null}
                 </IngredientMasterProvider>
               </AuthGate>
               <StatusBar style="dark" />

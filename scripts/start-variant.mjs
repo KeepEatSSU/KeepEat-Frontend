@@ -46,6 +46,8 @@ const child = spawn(expoBinary, ["start", ...process.argv.slice(3)], {
   env: {
     ...process.env,
     APP_ENV: target,
+    // Metro 에 붙는 것은 개발용 앱(com.kp.app.dev, app.config.ts)뿐이다.
+    APP_VARIANT: "dev",
     EXPO_PUBLIC_API_URL: apiUrl,
   },
   stdio: "inherit",

@@ -26,6 +26,7 @@ import {
   type AuthTokens,
 } from "@/services/authSession";
 import { tokenStorage } from "@/services/tokenStorage";
+import { applyDebugTransport } from "@/utils/debugTransport";
 import axios, {
   AxiosHeaders,
   isAxiosError,
@@ -302,7 +303,8 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
     config.headers = headers;
   }
   logRequest(config);
-  return config;
+  // local/demo 디버그 메뉴의 목업 응답·API 로그. prod 에서는 변경 없음.
+  return applyDebugTransport(config);
 });
 
 // ─── Response interceptor: log + 401 → refresh → retry ───────────────────────
@@ -390,10 +392,10 @@ async function requestRefreshTokens(refreshToken: string): Promise<unknown> {
     const { data, status } = await axios.post<unknown>(
       `${API_BASE_URL}${AUTH_ENDPOINTS.refresh}`,
       { refreshToken },
-      {
+      applyDebugTransport({
         timeout: API_TIMEOUT_MS,
         headers: { "Content-Type": "application/json" },
-      },
+      }),
     );
 
     if (__DEV__) {

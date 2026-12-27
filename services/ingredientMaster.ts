@@ -228,3 +228,11 @@ export async function fetchMaster(): Promise<FetchMasterSource> {
     return memorySnapshot ? "cached" : "local-fallback";
   }
 }
+
+/**
+ * 저장된 마스터 캐시(본문 + ETag) 삭제(디버그 메뉴). 메모리 snapshot 은 그대로
+ * 두므로 현재 실행에는 영향이 없고, 다음 실행의 첫 조회가 조건부 요청 없이 나간다.
+ */
+export async function clearMasterCache(): Promise<void> {
+  await AsyncStorage.multiRemove([ETAG_KEY, DATA_KEY]);
+}
