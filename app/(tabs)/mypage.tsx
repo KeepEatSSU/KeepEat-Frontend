@@ -38,6 +38,13 @@ import {
 } from "@/utils/authProvider";
 import { LEGAL_URLS } from "@/constants/config";
 import { formatAppVersion } from "@/utils/appVersion";
+import { APP_ENVIRONMENT, isNonProdEnvironment } from "@/utils/appEnvironment";
+import { DEBUG_MENU_ENABLED } from "@/utils/debugMenu";
+import {
+  INITIAL_TAP_SEQUENCE,
+  registerTap,
+  type TapSequenceOptions,
+} from "@/utils/tapSequence";
 import {
   Colors,
   Spacing,
@@ -50,14 +57,17 @@ const SHOW_DELETE_ACCOUNT = true;
 
 // Production 은 버전만, Demo(local/demo)는 빌드와 OTA update 시각까지 보여 준다.
 // 환경을 알 수 없으면 버전만 보인다. 실행 중에는 바뀌지 않는다(update 는 다음 실행 때 적용).
-const APP_ENVIRONMENT: unknown = Constants.expoConfig?.extra?.appEnvironment;
 const APP_VERSION_LABEL = formatAppVersion({
   version: Constants.expoConfig?.version,
-  detailed: APP_ENVIRONMENT === "demo" || APP_ENVIRONMENT === "local",
+  detailed: isNonProdEnvironment(APP_ENVIRONMENT),
   runtimeVersion: Updates.runtimeVersion,
   updateCreatedAt: Updates.createdAt,
   isEmbeddedLaunch: Updates.isEmbeddedLaunch,
 });
+
+// 디버그 메뉴 진입: "앱 버전" 행 7회 연속 탭(local/demo 한정). 탭 간격이 1초를
+// 넘으면 처음부터 다시 센다. prod 에서는 행이 탭을 받지 않는다.
+const DEBUG_MENU_TAP: TapSequenceOptions = { required: 7, maxIntervalMs: 1_000 };
 
 // 미설정(또는 https가 아님)이면 null — 해당 행을 숨긴다.
 const TERMS_URL = LEGAL_URLS.termsOfService;
@@ -78,6 +88,14 @@ export default function MyPageScreen() {
     useAuth();
   const { showTopToast } = useToast();
   const router = useRouter();
+  const versionTapRef = useRef(INITIAL_TAP_SEQUENCE);
+
+  const handleVersionTap = () => {
+    if (!DEBUG_MENU_ENABLED) return;
+    const result = registerTap(versionTapRef.current, Date.now(), DEBUG_MENU_TAP);
+    versionTapRef.current = result.state;
+    if (result.triggered) router.push("/debug");
+  };
 
   // "기기 알림" 행은 OS 권한의 거울 — 서버 isNotificationEnabled flag는 제어하지
   // 않는다 (종/알림창 히스토리는 권한 무관 항상 저장. 푸시 송신은 OS 권한과 서버
@@ -503,12 +521,23 @@ export default function MyPageScreen() {
 
           {/* 앱 버전 — Demo 에서는 어떤 빌드에 어떤 OTA update 가 올라와 있는지도 보인다. */}
           <View style={styles.divider} />
-          <View style={styles.menuRow} testID="mypage.app-version">
-            <Text style={styles.menuLabel}>앱 버전</Text>
-            <Text style={styles.versionValue} selectable>
-              {APP_VERSION_LABEL}
-            </Text>
-          </View>
+          {DEBUG_MENU_ENABLED ? (
+            <Pressable
+              onPress={handleVersionTap}
+              style={styles.menuRow}
+              testID="mypage.app-version"
+            >
+              <Text style={styles.menuLabel}>앱 버전</Text>
+              <Text style={styles.versionValue}>{APP_VERSION_LABEL}</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.menuRow} testID="mypage.app-version">
+              <Text style={styles.menuLabel}>앱 버전</Text>
+              <Text style={styles.versionValue} selectable>
+                {APP_VERSION_LABEL}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* 로그아웃 */}

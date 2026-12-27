@@ -75,6 +75,11 @@ function assertBundledApiUrl(environment: AppEnvironment): void {
 export default ({ config }: ConfigContext): ExpoConfig => {
   const environment = resolveAppEnvironment(process.env.APP_ENV);
   assertBundledApiUrl(environment);
+  // JS 번들에 환경을 문자열로 인라인한다(EXPO_PUBLIC_* 는 번들 시점에 치환된다).
+  // utils/debugMenu.ts 가 이 값으로 prod 번들에서 디버그 코드를 뺀다. config 를
+  // 평가한 프로세스(expo start/export, eas update)의 환경에만 쓰고 config 출력은
+  // 바꾸지 않는다 — fingerprint(runtimeVersion)에 영향 없음.
+  process.env.EXPO_PUBLIC_APP_ENV = environment;
   const isDemo = environment !== "prod";
   const productionName = requireConfigValue(config.name, "name");
   const slug = requireConfigValue(config.slug, "slug");

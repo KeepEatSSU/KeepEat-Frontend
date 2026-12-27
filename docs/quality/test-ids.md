@@ -70,7 +70,7 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 | `mypage.notification-toggle.switch` | `app/(tabs)/mypage.tsx` | 알림 스위치 | 사용 |
 | `mypage.terms.link` | `app/(tabs)/mypage.tsx` | 설정 카드 "이용약관" 행. URL이 없으면 행이 숨는다 | - |
 | `mypage.privacy-policy.link` | `app/(tabs)/mypage.tsx` | 설정 카드 "개인정보처리방침" 행. URL이 없으면 행이 숨는다 | - |
-| `mypage.app-version` | `app/(tabs)/mypage.tsx` | 설정 카드 "앱 버전" 행. Production 은 버전만. Demo 는 버전 · 빌드(네이티브 해시 앞 7자) · OTA update 시각(적용됐을 때만) | - |
+| `mypage.app-version` | `app/(tabs)/mypage.tsx` | 설정 카드 "앱 버전" 행. Production 은 버전만. Demo 는 버전 · 빌드(네이티브 해시 앞 7자) · OTA update 시각(적용됐을 때만). local·demo 에서는 7회 연속 탭으로 `/debug` 진입 | - |
 | `mypage.logout-button` | `app/(tabs)/mypage.tsx` | 로그아웃. 진행 중에는 텍스트 대신 스피너가 보인다(접근성 라벨 "로그아웃") | 사용 |
 
 ### 식재료 등록 · 레시피 · 조리
@@ -112,6 +112,24 @@ rg -n "id:" e2e/maestro -g "*.yaml"
 
 - 알림함 조회 실패 재시도(빈 상태/ footer). e2e로 검증하려면 `notification-popup.retry`, `notification-popup.load-more-retry` 같은 id 추가가 필요하다.
 - `detail`, `add-confirm`, `crop`, `recipe-detail`, `recipe-swipe`, `cooking-ready`, `cooking-complete`. 현재 카탈로그 flow는 화면 텍스트로 찾는다(`recipe-detail`·`recipe-swipe`는 신고 버튼만 id가 있다).
+
+### 디버그 메뉴 (local·demo 전용)
+
+| testID | 위치 | 의미 | Maestro |
+| --- | --- | --- | --- |
+| `debug.badge` | `debug/DebugBadge.tsx` | 디버그 설정 적용 배지. 적용 중인 설정이 없으면 렌더되지 않는다 | - |
+| `debug.back-button` | `debug/DebugScreen.tsx` | 헤더 뒤로가기 | - |
+| `debug.environment.share-button` | `debug/DebugScreen.tsx` | 환경 정보 공유 | - |
+| `debug.date.input` | `debug/DebugScreen.tsx` | 기준 날짜 입력(YYYY-MM-DD) | - |
+| `debug.date.apply-button` | `debug/DebugScreen.tsx` | 기준 날짜 적용 | - |
+| `debug.date.clear-button` | `debug/DebugScreen.tsx` | 기준 날짜 해제 | - |
+| `debug.push.delay-toggle` | `debug/DebugScreen.tsx` | 즉시/지연 발송 전환 | - |
+| `debug.push.expiry_soon-button`, `debug.push.recipe_ready-button`, `debug.push.notice-button` | `debug/DebugScreen.tsx` | 타입별 테스트 알림 발송 | - |
+| `debug.session.expire-access-button` | `debug/DebugScreen.tsx` | access token 무효화 | - |
+| `debug.session.expire-session-button` | `debug/DebugScreen.tsx` | access·refresh token 무효화 | - |
+| `debug.session.logout-button` | `debug/DebugScreen.tsx` | 로컬 로그아웃 | - |
+| `debug.storage.<항목>-button` | `debug/DebugScreen.tsx` | 항목별 초기화. 항목: `push-permission-prompt`, `push-token-registration`, `ocr-disclosure`, `recent-ingredients`, `ingredient-master`, `recipe-recommendation` | - |
+| `debug.storage.reset-all-button` | `debug/DebugScreen.tsx` | 전체 초기화 | - |
 
 ## 접근성 라벨이 확인된 예
 
