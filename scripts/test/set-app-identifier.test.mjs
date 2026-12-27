@@ -204,6 +204,7 @@ test("Android 규칙 위반을 거부한다", () => {
     ["com.keepeat.fun", /Kotlin 예약어/],
     ["com.keepeat.is", /Kotlin 예약어/],
     ["com.keepeat.app.demo", /demo/],
+    ["com.keepeat.app.dev", /개발용 앱/],
     ["com.example", /com\.example/],
     ["com.example.keepeat", /com\.example/],
     [`${EXPO_PLACEHOLDER}.keepeat`, /placeholder/],
@@ -223,7 +224,7 @@ test("Android 규칙 위반을 거부한다", () => {
 });
 
 test("예약어·예약 접두사와 비슷하지만 다른 값은 막지 않는다", () => {
-  for (const value of ["com.javakeepeat.app", "com.androidkeepeat.app", "com.examples.keepeat", "com.keepeat.newapp", "com.keepeat.demoapp"]) {
+  for (const value of ["com.javakeepeat.app", "com.androidkeepeat.app", "com.examples.keepeat", "com.keepeat.newapp", "com.keepeat.demoapp", "com.keepeat.devapp"]) {
     assert.deepEqual(validateAndroidPackage(value).errors, [], value);
   }
 });
@@ -241,16 +242,18 @@ test("iOS bundle identifier 는 하이픈을 허용하고 밑줄을 거부한다
   assert.match(validateIosBundleId("com.keep_eat.app").errors.join("\n"), /하이픈/);
   assert.match(validateIosBundleId("keepeat").errors.join("\n"), /2개 이상/);
   assert.match(validateIosBundleId("com.keepeat.app.demo").errors.join("\n"), /demo/);
+  assert.match(validateIosBundleId("com.keepeat.app.dev").errors.join("\n"), /개발용 번들/);
   assert.match(validateIosBundleId("com.example.keepeat").errors.join("\n"), /com\.example/);
 });
 
 // ---------------------------------------------------------------------------
 // 치환 경계
 
-test("옛 값 전체만 바꾸고 .demo 접미사는 따라간다", () => {
+test("옛 값 전체만 바꾸고 .demo, .dev 접미사는 따라간다", () => {
   const replacer = createReplacer([{ from: OLD_ANDROID, to: "com.keepeat.app" }]);
   const cases = [
     [`appId: ${OLD_ANDROID}.demo`, "appId: com.keepeat.app.demo"],
+    [`adb install ${OLD_ANDROID}.dev`, "adb install com.keepeat.app.dev"],
     [`(\`${OLD_ANDROID}\`)를`, "(`com.keepeat.app`)를"],
     [`details?id=${OLD_ANDROID}&hl=ko`, "details?id=com.keepeat.app&hl=ko"],
     [`"package": "${OLD_ANDROID}",`, '"package": "com.keepeat.app",'],

@@ -7,7 +7,7 @@
 //   node scripts/set-app-identifier.mjs --android <pkg> --ios <bundleId> [--write]
 //
 // 옵션
-//   --android <pkg>   필수. production package. demo 는 app.config.ts 가 <pkg>.demo 로 만든다.
+//   --android <pkg>   필수. production package. demo 는 app.config.ts 가 <pkg>.demo, 개발용 앱은 <pkg>.dev 로 만든다.
 //   --ios <bundleId>  선택. 주지 않으면 iOS 식별자와 문서의 iOS 값은 그대로 둔다(1.0 은 Android 단독, iOS 보류).
 //   --dry-run         기본값. 바뀔 파일과 줄, 바꾸지 않는 파일과 이유를 출력만 한다.
 //   --write           실제로 쓴다. google-services.json 에 <pkg> 와 <pkg>.demo client 가 모두 있어야 한다.
@@ -18,7 +18,7 @@
 //     예약 네임스페이스(com.example, android, java 등), Play 길이 제한(<pkg>.demo 기준).
 //   - 옛 값은 app.json 에서 읽는다(expo.android.package, expo.ios.bundleIdentifier). 하드코딩하지 않는다.
 //   - `git ls-files`(추적 + 추적 안 된 비무시 파일)로 찾은 텍스트 파일에서 옛 값을 정확히 일치하는 경우만
-//     새 값으로 바꾼다. `<옛 값>.demo` 는 `<새 값>.demo` 가 된다. app.json, e2e/maestro 의 appId,
+//     새 값으로 바꾼다. `<옛 값>.demo` 는 `<새 값>.demo`, `<옛 값>.dev` 는 `<새 값>.dev` 가 된다. app.json, e2e/maestro 의 appId,
 //     README, .env.example, 현재 상태를 설명하는 docs 가 여기에 해당한다.
 //   - 쓰기 후 app.json 의 android.package·scheme, Maestro appId(= <pkg>.demo)를 다시 확인한다.
 //   - app.json 은 마지막에 쓴다. 중간에 쓰기가 실패해도 app.json 에 옛 값이 남아 있어 다시 실행하면 남은 파일을 고친다.
@@ -253,6 +253,11 @@ export function validateAndroidPackage(value) {
       "마지막 세그먼트가 demo — demo 앱은 app.config.ts 가 <pkg>.demo 로 만든다. production 값을 넣는다",
     );
   }
+  if (segments.at(-1) === "dev") {
+    errors.push(
+      "마지막 세그먼트가 dev — 개발용 앱은 app.config.ts 가 <pkg>.dev 로 만든다. production 값을 넣는다",
+    );
+  }
   for (const { prefix, reason } of RESERVED_ANDROID_PREFIXES) {
     if (matchesPrefix(value, prefix)) errors.push(`${prefix}.* 는 쓸 수 없다 — ${reason}`);
   }
@@ -298,6 +303,9 @@ export function validateIosBundleId(value) {
   });
   if (segments.at(-1) === "demo") {
     errors.push("마지막 세그먼트가 demo — demo 번들은 app.config.ts 가 <bundleId>.demo 로 만든다");
+  }
+  if (segments.at(-1) === "dev") {
+    errors.push("마지막 세그먼트가 dev — 개발용 번들은 app.config.ts 가 <bundleId>.dev 로 만든다");
   }
   for (const { prefix, reason } of RESERVED_IOS_PREFIXES) {
     if (matchesPrefix(value, prefix)) errors.push(`${prefix}.* 는 쓸 수 없다 — ${reason}`);
@@ -374,7 +382,8 @@ function escapeRegExp(value) {
 
 /**
  * 옛 값이 식별자 전체로 나올 때만 바꾸는 치환기. 앞에는 식별자 문자나 점이 오면 안 되고,
- * 뒤에는 식별자 문자나 하이픈이 오면 안 된다. 뒤의 점은 허용해 `<옛 값>.demo` → `<새 값>.demo`.
+ * 뒤에는 식별자 문자나 하이픈이 오면 안 된다. 뒤의 점은 허용해 `<옛 값>.demo` → `<새 값>.demo`,
+ * `<옛 값>.dev` → `<새 값>.dev`.
  */
 export function createReplacer(pairs) {
   const sorted = [...pairs].sort((a, b) => b.from.length - a.from.length);
@@ -773,6 +782,7 @@ export function formatNextSteps(plan, { mode }) {
     "  1. 두 환경의 식별자를 확인한다. 출력이 오른쪽과 같아야 한다.",
     `       APP_ENV=prod npx expo config --json | ${print}   → ${pkg} ${scheme}`,
     `       APP_ENV=demo npx expo config --json | ${print}   → ${demo} ${scheme}-demo`,
+    `       APP_VARIANT=dev APP_ENV=demo npx expo config --json | ${print}   → ${pkg}.dev ${scheme}-demo,${scheme}-dev`,
     "  2. 로컬 android/ 는 옛 식별자로 생성돼 있다(namespace, applicationId, java/ 아래 MainActivity.kt 경로).",
     "     지우고 다시 만든다: APP_ENV=demo npx expo prebuild --clean --platform android",
     "     (--clean 이 android/ 를 지우고 새로 만든다. 지금 필요 없으면 rm -rf android 만 해도 된다. ios/ 가 있으면 같은 이유로 지운다.)",
@@ -783,6 +793,7 @@ export function formatNextSteps(plan, { mode }) {
     "       \"Android 스토어 산출물과 제출 프로필\"). demo 의 FCM V1 키도 다시 연결해야 demo 푸시가 온다(확인 필요).",
     "  4. EAS preview Environment 에 파일 변수 GOOGLE_SERVICES_JSON 을 등록해 두었다면 새 google-services.json 으로",
     "     바꾼다. demo 빌드는 그 파일을 우선 쓴다(app.config.ts). 등록 여부는 확인 필요.",
+    `     개발용 앱(${pkg}.dev)은 google-services.json 에 그 client 가 있을 때만 그 파일을 쓴다. 없으면 원격 푸시만 안 된다.`,
     `  5. 새 demo 앱은 기기의 옛 demo 앱(${oldAndroid}${DEMO_SUFFIX})과 다른 앱이다. 새 APK 를 설치하고`,
     `     adb shell pm grant ${demo} android.permission.POST_NOTIFICATIONS 를 다시 한 뒤 Maestro 를 돌린다.`,
     "  6. 백엔드에서 바꿀 값은 없다(docs/quality/backend-code-facts-2026-10-24.md 7.1, BE-PUSH-7 닫힘).",
